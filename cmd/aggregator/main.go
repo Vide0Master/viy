@@ -41,11 +41,14 @@ type options struct {
 // publicAddress is what new agents are told to connect to.
 func publicAddress(flagValue, grpcAddr, hostname string) (string, error) {
 	if flagValue == "" {
-		_, port, err := net.SplitHostPort(grpcAddr)
+		host, port, err := net.SplitHostPort(grpcAddr)
 		if err != nil {
 			return "", fmt.Errorf("--grpc %q: %w", grpcAddr, err)
 		}
-		return net.JoinHostPort(hostname, port), nil
+		if ip := net.ParseIP(host); host == "" || ip.IsUnspecified() {
+			host = hostname
+		}
+		return net.JoinHostPort(host, port), nil
 	}
 	host, port, err := net.SplitHostPort(flagValue)
 	// Spaces and newlines would break the YAML shown to the admin.
