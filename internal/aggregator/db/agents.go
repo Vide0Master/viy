@@ -1,0 +1,85 @@
+package db
+
+import (
+	"context"
+	"crypto/rand"
+	"crypto/sha256"
+	"database/sql"
+	"encoding/base64"
+	"errors"
+	"regexp"
+)
+
+var (
+	ErrBadName  = errors.New("agent name must be 1-64 letters, digits, dots, dashes or underscores")
+	ErrExists   = errors.New("an agent with this name exists")
+	ErrNotFound = errors.New("no such agent")
+)
+
+var nameRe = regexp.MustCompile(`^[A-Za-z0-9._-]{1,64}$`)
+
+// The token is random and long, so a plain hash is enough to store it.
+func hashToken(token string) []byte {
+	sum := sha256.Sum256([]byte(token))
+	return sum[:]
+}
+
+// CreateAgent adds an agent and returns its token, which is not stored.
+func (d *DB) CreateAgent(ctx context.Context, name string) (string, error) {
+	if !nameRe.MatchString(name) || name == "." || name == ".." {
+		return "", ErrBadName
+	}
+	raw := make([]byte, 32)
+	if _, err := rand.Read(raw); err != nil {
+		return "", err
+	}
+	token := "viy_" + base64.RawURLEncoding.EncodeToString(raw)
+	res, err := d.SQL.ExecContext(ctx,
+		`INSERT INTO agents (name, token_hash, created_at) VALUES (?, ?, unixepoch()) ON CONFLICT(name) DO NOTHING`,
+		name, hashToken(token))
+	if err != nil {
+		return "", err
+	}
+	if n, err := res.RowsAffected(); err != nil || n == 0 {
+		return "", errors.Join(ErrExists, err)
+	}
+	return token, nil
+}
+
+func (d *DB) DeleteAgent(ctx context.Context, name string) error {
+	res, err := d.SQL.ExecContext(ctx, `DELETE FROM agents WHERE name = ? COLLATE BINARY`, name)
+	if err != nil {
+		return err
+	}
+	if n, err := res.RowsAffected(); err != nil || n == 0 {
+		return errors.Join(ErrNotFound, err)
+	}
+	return nil
+}
+
+func (d *DB) LookupToken(ctx context.Context, token string) (string, bool, error) {
+	var name string
+	err := d.SQL.QueryRowContext(ctx, `SELECT name FROM agents WHERE token_hash = ?`, hashToken(token)).Scan(&name)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", false, nil
+	}
+	return name, err == nil, err
+}
+
+// Agents returns all agent names, sorted.
+func (d *DB) Agents(ctx context.Context) ([]string, error) {
+	rows, err := d.SQL.QueryContext(ctx, `SELECT name FROM agents ORDER BY name COLLATE BINARY`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var names []string
+	for rows.Next() {
+		var n string
+		if err := rows.Scan(&n); err != nil {
+			return nil, err
+		}
+		names = append(names, n)
+	}
+	return names, rows.Err()
+}
