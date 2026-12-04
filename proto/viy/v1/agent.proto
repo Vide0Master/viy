@@ -1,0 +1,53 @@
+syntax = "proto3";
+
+package viy.v1;
+
+option go_package = "viy/gen/viy/v1;viyv1";
+
+service AgentService {
+  rpc Connect(stream AgentMessage) returns (stream ServerMessage);
+}
+
+message AgentMessage {
+  oneof msg {
+    Hello hello = 1;
+    MetricBatch batch = 2;
+    Heartbeat heartbeat = 3;
+  }
+}
+
+message ServerMessage {
+  oneof msg {
+    Welcome welcome = 1;
+    Ack ack = 2;
+  }
+}
+
+message Hello {
+  string hostname = 1;
+  string os = 2;
+  string version = 3;
+  repeated string modules = 4;
+  int64 unix_ms = 5;
+}
+
+message Sample {
+  string name = 1;
+  int64 unix_ms = 2;
+  double value = 3;
+}
+
+message MetricBatch {
+  uint64 seq = 1;
+  repeated Sample samples = 2;
+}
+
+message Heartbeat {}
+
+message Welcome {
+  string agent_name = 1;
+}
+
+message Ack {
+  uint64 seq = 1;
+}
