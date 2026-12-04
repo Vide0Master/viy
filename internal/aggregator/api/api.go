@@ -1,42 +1,63 @@
-// Package api serves agent state and metrics over HTTP.
+// Package api serves the admin panel and its JSON API.
 package api
 
 import (
 	"encoding/json"
 	"fmt"
+	"io/fs"
 	"net/http"
 	"time"
 
+	"viy/internal/aggregator/auth"
+	"viy/internal/aggregator/db"
 	"viy/internal/aggregator/hub"
 	"viy/internal/aggregator/metrics"
 )
 
-// shortcut: no authentication, the listener must stay on loopback until login exists (plan 5).
-func New(h *hub.Hub, s *metrics.Store) http.Handler {
+type Options struct {
+	DB    *db.DB
+	Auth  *auth.Auth
+	Hub   *hub.Hub
+	Store *metrics.Store
+	// Server and Fingerprint go into the config shown for a new agent.
+	Server, Fingerprint string
+	Static              fs.FS // the built panel; nil serves nothing
+}
+
+func New(o Options) http.Handler {
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /api/agents", func(w http.ResponseWriter, _ *http.Request) {
-		writeJSON(w, h.Agents())
-	})
-	mux.HandleFunc("GET /api/agents/{agent}/metrics", func(w http.ResponseWriter, r *http.Request) {
-		points := s.Series(r.PathValue("agent"), r.URL.Query().Get("name"), time.Now())
+	o.admin(mux)
+	mux.Handle("GET /api/agents", o.protect(func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(w, http.StatusOK, o.Hub.Agents())
+	}))
+	mux.Handle("GET /api/agents/{agent}/metrics", o.protect(func(w http.ResponseWriter, r *http.Request) {
+		points := o.Store.Series(r.PathValue("agent"), r.URL.Query().Get("name"), time.Now())
 		if points == nil {
 			points = []metrics.Point{}
 		}
-		writeJSON(w, points)
+		writeJSON(w, http.StatusOK, points)
+	}))
+	mux.Handle("GET /api/stream", o.protect(o.stream))
+	if o.Static != nil {
+		mux.Handle("GET /", http.FileServerFS(o.Static))
+	}
+	guarded := http.NewCrossOriginProtection().Handler(mux)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// Framing the panel would let another page trick the admin into clicking "revoke".
+		w.Header().Set("Content-Security-Policy", "default-src 'self'; frame-ancestors 'none'")
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		guarded.ServeHTTP(w, r)
 	})
-	mux.HandleFunc("GET /api/stream", func(w http.ResponseWriter, r *http.Request) {
-		stream(w, r, h)
-	})
-	return mux
 }
 
-func writeJSON(w http.ResponseWriter, v any) {
+func writeJSON(w http.ResponseWriter, status int, v any) {
 	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(v) // fails only when the client is gone
 }
 
-func stream(w http.ResponseWriter, r *http.Request, h *hub.Hub) {
-	updates, cancel := h.Subscribe()
+func (o Options) stream(w http.ResponseWriter, r *http.Request) {
+	updates, cancel := o.Hub.Subscribe()
 	defer cancel()
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-cache")
@@ -53,7 +74,7 @@ func stream(w http.ResponseWriter, r *http.Request, h *hub.Hub) {
 	}
 	tick := time.NewTicker(time.Second)
 	defer tick.Stop()
-	ok := send("agents", h.Agents())
+	ok := send("agents", o.Hub.Agents())
 	for ok {
 		select {
 		case <-r.Context().Done():
@@ -61,7 +82,7 @@ func stream(w http.ResponseWriter, r *http.Request, h *hub.Hub) {
 		case u := <-updates:
 			ok = send("metric", u)
 		case <-tick.C:
-			ok = send("agents", h.Agents())
+			ok = o.loggedIn(r) && send("agents", o.Hub.Agents())
 		}
 	}
 }

@@ -1,0 +1,147 @@
+package api
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log"
+	"net/http"
+
+	"viy/internal/aggregator/auth"
+	"viy/internal/aggregator/db"
+)
+
+const (
+	cookieName = "viy_session"
+	maxBody    = 4 << 10
+)
+
+var errorCodes = []struct {
+	err    error
+	status int
+	code   string
+}{
+	{auth.ErrWrongCredentials, 401, "wrong_credentials"},
+	{auth.ErrWrongSecret, 401, "wrong_secret"},
+	{auth.ErrNotSetUp, 401, "wrong_credentials"},
+	{auth.ErrThrottled, 429, "throttled"},
+	{auth.ErrBadEmail, 400, "bad_email"},
+	{auth.ErrPasswordLength, 400, "password_length"},
+	{auth.ErrAlreadySetUp, 409, "already_set_up"},
+	{db.ErrBadName, 400, "bad_name"},
+	{db.ErrExists, 409, "exists"},
+	{db.ErrNotFound, 404, "not_found"},
+}
+
+func writeCode(w http.ResponseWriter, status int, code string) {
+	writeJSON(w, status, map[string]string{"error": code})
+}
+
+func writeError(w http.ResponseWriter, err error) {
+	for _, e := range errorCodes {
+		if errors.Is(err, e.err) {
+			writeCode(w, e.status, e.code)
+			return
+		}
+	}
+	log.Printf("admin API: %v", err)
+	writeCode(w, http.StatusInternalServerError, "internal")
+}
+
+type credentials struct{ Secret, Email, Password, Name string }
+
+func readBody(w http.ResponseWriter, r *http.Request) (c credentials, ok bool) {
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBody)).Decode(&c); err != nil {
+		writeCode(w, http.StatusBadRequest, "bad_request")
+		return c, false
+	}
+	return c, true
+}
+
+func session(r *http.Request) string {
+	c, err := r.Cookie(cookieName)
+	if err != nil {
+		return ""
+	}
+	return c.Value
+}
+
+func (o Options) loggedIn(r *http.Request) bool {
+	s := session(r)
+	return s != "" && o.Auth.Valid(r.Context(), s)
+}
+
+func (o Options) protect(next http.HandlerFunc) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !o.loggedIn(r) {
+			writeCode(w, http.StatusUnauthorized, "unauthorized")
+			return
+		}
+		next(w, r)
+	})
+}
+
+// No Secure flag: the panel is plain HTTP, kept on loopback or a VPN.
+func setCookie(w http.ResponseWriter, value string, maxAge int) {
+	http.SetCookie(w, &http.Cookie{Name: cookieName, Value: value, Path: "/", MaxAge: maxAge,
+		HttpOnly: true, SameSite: http.SameSiteStrictMode})
+}
+
+func (o Options) admin(mux *http.ServeMux) {
+	mux.HandleFunc("GET /api/state", func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, http.StatusOK, map[string]bool{"needsSetup": o.Auth.SetupSecret() != "", "loggedIn": o.loggedIn(r)})
+	})
+	enter := func(action func(*http.Request, credentials) (string, error)) http.HandlerFunc {
+		return func(w http.ResponseWriter, r *http.Request) {
+			c, ok := readBody(w, r)
+			if !ok {
+				return
+			}
+			s, err := action(r, c)
+			if err != nil {
+				writeError(w, err)
+				return
+			}
+			setCookie(w, s, int(auth.SessionTTL.Seconds()))
+			w.WriteHeader(http.StatusNoContent)
+		}
+	}
+	mux.HandleFunc("POST /api/setup", enter(func(r *http.Request, c credentials) (string, error) {
+		return o.Auth.Setup(r.Context(), c.Secret, c.Email, c.Password)
+	}))
+	mux.HandleFunc("POST /api/login", enter(func(r *http.Request, c credentials) (string, error) {
+		return o.Auth.Login(r.Context(), c.Email, c.Password)
+	}))
+	mux.Handle("POST /api/logout", o.protect(func(w http.ResponseWriter, r *http.Request) {
+		if err := o.Auth.Logout(r.Context(), session(r)); err != nil {
+			writeError(w, err)
+			return
+		}
+		setCookie(w, "", -1)
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	mux.Handle("POST /api/agents", o.protect(func(w http.ResponseWriter, r *http.Request) {
+		c, ok := readBody(w, r)
+		if !ok {
+			return
+		}
+		token, err := o.DB.CreateAgent(r.Context(), c.Name)
+		if err != nil {
+			writeError(w, err)
+			return
+		}
+		o.Hub.Add(c.Name)
+		w.Header().Set("Cache-Control", "no-store")
+		writeJSON(w, http.StatusCreated, map[string]string{"name": c.Name, "token": token,
+			"config": fmt.Sprintf("server: %s\ntoken: %s\nfingerprint: %s\n", o.Server, token, o.Fingerprint)})
+	}))
+	mux.Handle("DELETE /api/agents/{agent}", o.protect(func(w http.ResponseWriter, r *http.Request) {
+		name := r.PathValue("agent")
+		if err := o.DB.DeleteAgent(r.Context(), name); err != nil {
+			writeError(w, err)
+			return
+		}
+		o.Hub.Remove(name)
+		w.WriteHeader(http.StatusNoContent)
+	}))
+}
