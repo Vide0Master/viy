@@ -16,3 +16,8 @@ bin/
 *.exe
 data/
 viy-agent.yaml
+
+# admin panel
+web/node_modules/
+web/dist/*
+!web/dist/.gitkeep
