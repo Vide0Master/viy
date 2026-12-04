@@ -20,7 +20,7 @@ Build the admin panel (it is embedded into the aggregator), then start the aggre
 | `--admin` | `127.0.0.1:8080` | listener for the admin panel (plain HTTP) |
 | `--data` | `./data` | database, certificate and setup secret |
 | `--public-address` | listener address, or machine name and port | `host:port` written into new agent configs |
-| `--reset-admin` | | delete the administrator and all sessions, then exit |
+| `--reset-admin` | | delete the administrator and all sessions, then start as usual |
 
 The admin panel speaks plain HTTP. Keep it on 127.0.0.1 or on a VPN address, never on a public one.
 
@@ -28,7 +28,7 @@ The admin panel speaks plain HTTP. Keep it on 127.0.0.1 or on a VPN address, nev
 
 While there is no administrator, every start writes a new setup secret to `data/setup-secret` and prints it to the console. Open http://127.0.0.1:8080, enter that secret, your email and a password.
 
-Forgot the password? Stop the aggregator, run `go run ./cmd/aggregator --reset-admin`, start it again and register with the new secret.
+Forgot the password? Stop the aggregator, start it once with `go run ./cmd/aggregator --reset-admin` and register with the secret it prints. Agents and their keys stay.
 
 ### Add an agent
 

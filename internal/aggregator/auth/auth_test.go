@@ -16,6 +16,8 @@ var ctx = context.Background()
 
 const email, password = "owner@example.com", "correct-horse"
 
+const client = "100.64.0.7"
+
 type env struct {
 	dir string
 	db  *db.DB
@@ -128,7 +130,7 @@ func TestSetupNeedsSecret(t *testing.T) {
 		_, err := a.Setup(ctx, secret, email, password)
 		want(t, err, ErrWrongSecret)
 	}
-	_, err := a.Login(ctx, email, password)
+	_, err := a.Login(ctx, client, email, password)
 	want(t, err, ErrNotSetUp)
 }
 
@@ -164,7 +166,7 @@ func TestPasswordLength(t *testing.T) {
 
 func TestLoginEmailIgnoresCase(t *testing.T) {
 	a, _ := newEnv(t).registered(t)
-	s, err := a.Login(ctx, "Owner@Example.COM", password)
+	s, err := a.Login(ctx, client, "Owner@Example.COM", password)
 	if err != nil || !a.Valid(ctx, s) {
 		t.Fatal(err)
 	}
@@ -172,8 +174,8 @@ func TestLoginEmailIgnoresCase(t *testing.T) {
 
 func TestWrongEmailAndPasswordLookAlike(t *testing.T) {
 	a, _ := newEnv(t).registered(t)
-	_, e1 := a.Login(ctx, "other@example.com", password)
-	_, e2 := a.Login(ctx, email, "wrong-password")
+	_, e1 := a.Login(ctx, client, "other@example.com", password)
+	_, e2 := a.Login(ctx, client, email, "wrong-password")
 	want(t, e1, ErrWrongCredentials)
 	want(t, e2, ErrWrongCredentials)
 }
@@ -202,13 +204,38 @@ func TestThrottle(t *testing.T) {
 	e := newEnv(t)
 	a, _ := e.registered(t)
 	for range 5 {
-		_, err := a.Login(ctx, email, "wrong-password")
+		_, err := a.Login(ctx, client, email, "wrong-password")
 		want(t, err, ErrWrongCredentials)
 	}
-	_, err := a.Login(ctx, email, password)
+	_, err := a.Login(ctx, client, email, password)
 	want(t, err, ErrThrottled)
 	e.now = e.now.Add(61 * time.Second)
-	if _, err := a.Login(ctx, email, password); err != nil {
+	if _, err := a.Login(ctx, client, email, password); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// Someone else guessing must not keep the admin out of their own panel.
+func TestThrottleIsPerClient(t *testing.T) {
+	a, _ := newEnv(t).registered(t)
+	for range 6 {
+		_, _ = a.Login(ctx, "100.64.0.9", email, "wrong-password")
+	}
+	_, err := a.Login(ctx, "100.64.0.9", email, password)
+	want(t, err, ErrThrottled)
+	if _, err := a.Login(ctx, client, email, password); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// The setup secret cannot be guessed, so wrong ones must not block the right one.
+func TestSetupNotThrottled(t *testing.T) {
+	a := newEnv(t).auth(t)
+	for range 20 {
+		_, err := a.Setup(ctx, "no", email, password)
+		want(t, err, ErrWrongSecret)
+	}
+	if _, err := a.Setup(ctx, a.SetupSecret(), email, password); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -221,7 +248,7 @@ func TestSurvivesReopen(t *testing.T) {
 	if !a.Valid(ctx, s) {
 		t.Fatal("session lost")
 	}
-	if _, err := a.Login(ctx, email, password); err != nil {
+	if _, err := a.Login(ctx, client, email, password); err != nil {
 		t.Fatal(err)
 	}
 }

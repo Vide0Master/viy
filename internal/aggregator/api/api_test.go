@@ -138,10 +138,12 @@ func TestSetupLoginFlow(t *testing.T) {
 
 func TestThrottled(t *testing.T) {
 	e := setup(t)
+	e.register(t)
+	wrong := `{"email":"a@b.cd","password":"wrong-password"}`
 	for range 5 {
-		e.expect(t, "POST", "/api/setup", `{"secret":"no"}`, 401, "")
+		e.expect(t, "POST", "/api/login", wrong, 401, "")
 	}
-	e.expect(t, "POST", "/api/setup", `{"secret":"no"}`, 429, `"throttled"`)
+	e.expect(t, "POST", "/api/login", wrong, 429, `"throttled"`)
 }
 
 func TestCreateAgentReturnsConfigOnce(t *testing.T) {

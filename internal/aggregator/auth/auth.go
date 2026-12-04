@@ -44,16 +44,21 @@ type Auth struct {
 	now  func() time.Time
 	path string
 
-	// mu also serialises attempts, so parallel guesses cannot outrun the counter.
-	mu          sync.Mutex
-	secret      string
+	// mu also serialises attempts, so parallel guesses cannot outrun the counters.
+	mu     sync.Mutex
+	secret string
+	// shortcut: one entry per failing client, dropped on success or restart; expire them if the panel ever faces many addresses.
+	attempts map[string]attempts
+}
+
+type attempts struct {
 	failures    int
 	lockedUntil time.Time
 }
 
 // New issues a fresh setup secret on every start until an admin exists.
 func New(d *db.DB, dataDir string, now func() time.Time) (*Auth, error) {
-	a := &Auth{db: d, now: now, path: filepath.Join(dataDir, "setup-secret")}
+	a := &Auth{db: d, now: now, path: filepath.Join(dataDir, "setup-secret"), attempts: map[string]attempts{}}
 	_, _, exists, err := a.admin(context.Background())
 	if err != nil {
 		return nil, err
@@ -81,18 +86,15 @@ func (a *Auth) SetupSecret() string {
 
 func (a *Auth) SecretPath() string { return a.path }
 
-// Setup registers the admin and logs them in.
+// Setup registers the admin and logs them in. It is not throttled: the secret cannot
+// be guessed, and a lockout would let anyone delay the registration.
 func (a *Auth) Setup(ctx context.Context, secret, email, password string) (string, error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if a.secret == "" {
 		return "", ErrAlreadySetUp
 	}
-	if a.now().Before(a.lockedUntil) {
-		return "", ErrThrottled
-	}
 	if subtle.ConstantTimeCompare([]byte(secret), []byte(a.secret)) != 1 {
-		a.fail()
 		return "", ErrWrongSecret
 	}
 	addr, err := mail.ParseAddress(email)
@@ -118,16 +120,17 @@ func (a *Auth) Setup(ctx context.Context, secret, email, password string) (strin
 	if err := tx.Commit(); err != nil {
 		return "", err
 	}
-	a.secret, a.failures = "", 0
+	a.secret = ""
 	// A leftover file is harmless now and is removed on the next start.
 	_ = os.Remove(a.path)
 	return a.newSession(ctx)
 }
 
-func (a *Auth) Login(ctx context.Context, email, password string) (string, error) {
+// Login throttles by client address, so one guesser cannot lock everybody out.
+func (a *Auth) Login(ctx context.Context, client, email, password string) (string, error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	if a.now().Before(a.lockedUntil) {
+	if a.now().Before(a.attempts[client].lockedUntil) {
 		return "", ErrThrottled
 	}
 	wantEmail, hash, exists, err := a.admin(ctx)
@@ -140,10 +143,10 @@ func (a *Auth) Login(ctx context.Context, email, password string) (string, error
 	// The hash is always checked, so timing does not tell whether the email exists.
 	passwordOK := bcrypt.CompareHashAndPassword(hash, []byte(password)) == nil
 	if !passwordOK || strings.ToLower(email) != wantEmail {
-		a.fail()
+		a.fail(client)
 		return "", ErrWrongCredentials
 	}
-	a.failures = 0
+	delete(a.attempts, client)
 	return a.newSession(ctx)
 }
 
@@ -175,10 +178,12 @@ func (a *Auth) admin(ctx context.Context) (email string, passwordHash []byte, ex
 	return string(e), passwordHash, err == nil, err
 }
 
-func (a *Auth) fail() {
-	if a.failures++; a.failures >= maxFailures {
-		a.failures, a.lockedUntil = 0, a.now().Add(lockout)
+func (a *Auth) fail(client string) {
+	c := a.attempts[client]
+	if c.failures++; c.failures >= maxFailures {
+		c = attempts{lockedUntil: a.now().Add(lockout)}
 	}
+	a.attempts[client] = c
 }
 
 func (a *Auth) newSession(ctx context.Context) (string, error) {

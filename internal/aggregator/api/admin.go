@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"net"
 	"net/http"
 
 	"viy/internal/aggregator/auth"
@@ -110,7 +111,12 @@ func (o Options) admin(mux *http.ServeMux) {
 		return o.Auth.Setup(r.Context(), c.Secret, c.Email, c.Password)
 	}))
 	mux.HandleFunc("POST /api/login", enter(func(r *http.Request, c credentials) (string, error) {
-		return o.Auth.Login(r.Context(), c.Email, c.Password)
+		// The port changes with every connection; an unparsable address stays one shared client.
+		client, _, err := net.SplitHostPort(r.RemoteAddr)
+		if err != nil {
+			client = r.RemoteAddr
+		}
+		return o.Auth.Login(r.Context(), client, c.Email, c.Password)
 	}))
 	mux.Handle("POST /api/logout", o.protect(func(w http.ResponseWriter, r *http.Request) {
 		if err := o.Auth.Logout(r.Context(), session(r)); err != nil {
