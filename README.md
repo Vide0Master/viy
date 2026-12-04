@@ -2,34 +2,51 @@
 
 Self-hosted monitoring: a central aggregator and agents on your servers.
 
-Status: early development. Today an agent sends CPU, memory and disk usage to the aggregator, which keeps the last 5 minutes in memory and serves them over HTTP. There is no UI yet.
+Status: early development. Today an agent sends CPU, memory and disk usage to the aggregator, which keeps the last 5 minutes in memory. Agents are managed in an admin panel (English, Ukrainian, Russian); charts and a public status page are not there yet.
 
 ## Try it
 
-Requires Go 1.27 or newer.
+Requires Go 1.27 or newer and Node.js 24 or newer.
 
-Start the aggregator with a token of at least 16 characters:
+Build the admin panel (it is embedded into the aggregator), then start the aggregator:
 
-    go run ./cmd/aggregator --agent myserver=change-me-to-a-long-random-token
+    npm --prefix web ci
+    npm --prefix web run build
+    go run ./cmd/aggregator
 
-It prints the certificate fingerprint. Create `viy-agent.yaml`:
+| Flag | Default | Meaning |
+|------|---------|---------|
+| `--grpc` | `:9443` | listener for agents (TLS) |
+| `--admin` | `127.0.0.1:8080` | listener for the admin panel (plain HTTP) |
+| `--data` | `./data` | database, certificate and setup secret |
+| `--public-address` | listener address, or machine name and port | `host:port` written into new agent configs |
+| `--reset-admin` | | delete the administrator and all sessions, then exit |
 
-    server: localhost:9443
-    token: change-me-to-a-long-random-token
-    fingerprint: sha256:<the printed value>
+The admin panel speaks plain HTTP. Keep it on 127.0.0.1 or on a VPN address, never on a public one.
 
-Start the agent:
+### Register the administrator
+
+While there is no administrator, every start writes a new setup secret to `data/setup-secret` and prints it to the console. Open http://127.0.0.1:8080, enter that secret, your email and a password.
+
+Forgot the password? Stop the aggregator, run `go run ./cmd/aggregator --reset-admin`, start it again and register with the new secret.
+
+### Add an agent
+
+Press "Add agent" in the panel and put the shown block into `viy-agent.yaml`:
+
+    server: myhost:9443
+    token: viy_...
+    fingerprint: sha256:...
+
+The key is shown only once. Then start the agent:
 
     go run ./cmd/agent --config viy-agent.yaml
 
-Look at the data (the HTTP API has no login yet, so keep it on 127.0.0.1):
-
-    curl http://127.0.0.1:8080/api/agents
-    curl "http://127.0.0.1:8080/api/agents/myserver/metrics?name=host.cpu.percent"
-    curl -N http://127.0.0.1:8080/api/stream
+"Revoke" deletes the key and disconnects the agent at once.
 
 ## Development
 
     go test ./...
     go vet ./...
-    go tool buf generate   # after editing proto/
+    go tool buf generate        # after editing proto/
+    npm --prefix web run dev    # panel with hot reload, proxies /api to 127.0.0.1:8080
