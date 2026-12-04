@@ -1,0 +1,185 @@
+// Package link keeps the agent connected to the aggregator.
+package link
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"log"
+	"os"
+	"runtime"
+	"time"
+
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials"
+	"google.golang.org/grpc/keepalive"
+	"google.golang.org/grpc/metadata"
+
+	viyv1 "viy/gen/viy/v1"
+	"viy/internal/agent/config"
+	"viy/internal/pki"
+)
+
+const (
+	bufferBatches  = 3600
+	heartbeatEvery = 5 * time.Second
+	welcomeTimeout = 10 * time.Second
+	minBackoff     = time.Second
+	maxBackoff     = 30 * time.Second
+	// KeepaliveTime is how often an idle connection is probed; the server must allow it.
+	KeepaliveTime = 20 * time.Second
+	version       = "dev"
+)
+
+type Collector func(context.Context) ([]*viyv1.Sample, error)
+
+// Run collects and delivers metrics until ctx ends. Connection failures are
+// logged and retried; only an unusable config returns early.
+func Run(ctx context.Context, cfg config.Config, collect Collector) error {
+	tlsCfg, err := pki.ClientConfig(cfg.Fingerprint)
+	if err != nil {
+		return err
+	}
+	opts := []grpc.DialOption{
+		grpc.WithTransportCredentials(credentials.NewTLS(tlsCfg)),
+		grpc.WithKeepaliveParams(keepalive.ClientParameters{Time: KeepaliveTime, Timeout: 10 * time.Second}),
+	}
+	probe, err := grpc.NewClient(cfg.Server, opts...)
+	if err != nil {
+		return fmt.Errorf("server %q: %w", cfg.Server, err)
+	}
+	_ = probe.Close()
+
+	buf := NewBuffer(bufferBatches)
+	if cfg.Host.Enabled {
+		done := make(chan struct{})
+		defer func() { <-done }()
+		go func() {
+			defer close(done)
+			gather(ctx, cfg.Interval, collect, buf)
+		}()
+	}
+
+	backoff := minBackoff
+	for ctx.Err() == nil {
+		// A fresh connection per attempt keeps this loop the only backoff.
+		err := session(ctx, cfg, opts, buf, func() { backoff = minBackoff })
+		if ctx.Err() != nil {
+			break
+		}
+		log.Printf("connection to %s lost: %v; retrying in %s", cfg.Server, err, backoff)
+		select {
+		case <-ctx.Done():
+		case <-time.After(backoff):
+		}
+		backoff = min(backoff*2, maxBackoff)
+	}
+	return ctx.Err()
+}
+
+func gather(ctx context.Context, every time.Duration, collect Collector, buf *Buffer) {
+	// Tick in the middle of a second, so timer jitter cannot skip or double one.
+	select {
+	case <-ctx.Done():
+		return
+	case <-time.After(time.Until(time.Now().Truncate(time.Second).Add(1500 * time.Millisecond))):
+	}
+	ticker := time.NewTicker(every)
+	defer ticker.Stop()
+	for {
+		if samples, err := collect(ctx); err != nil {
+			log.Printf("collect: %v", err)
+		} else {
+			buf.Push(samples)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+		}
+	}
+}
+
+func session(ctx context.Context, cfg config.Config, opts []grpc.DialOption, buf *Buffer, connected func()) error {
+	conn, err := grpc.NewClient(cfg.Server, opts...)
+	if err != nil {
+		return err
+	}
+	defer conn.Close()
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+
+	welcome := time.AfterFunc(welcomeTimeout, cancel)
+	defer welcome.Stop()
+	stream, err := viyv1.NewAgentServiceClient(conn).Connect(
+		metadata.AppendToOutgoingContext(ctx, "authorization", "Bearer "+cfg.Token))
+	if err != nil {
+		return err
+	}
+	hostname, _ := os.Hostname()
+	hello := &viyv1.Hello{Hostname: hostname, Os: runtime.GOOS, Version: version, UnixMs: time.Now().UnixMilli()}
+	if cfg.Host.Enabled {
+		hello.Modules = []string{"host"}
+	}
+	// A failed Send reports only EOF; the cause comes from Recv.
+	if err := stream.Send(&viyv1.AgentMessage{Msg: &viyv1.AgentMessage_Hello{Hello: hello}}); err != nil && !errors.Is(err, io.EOF) {
+		return err
+	}
+	first, err := stream.Recv()
+	if err != nil {
+		return err
+	}
+	if first.GetWelcome() == nil {
+		return errors.New("server did not send welcome")
+	}
+	welcome.Stop()
+	connected()
+	log.Printf("connected to %s as %s", cfg.Server, first.GetWelcome().AgentName)
+
+	lost := make(chan error, 1)
+	go func() {
+		for {
+			m, err := stream.Recv()
+			if err != nil {
+				lost <- err
+				return
+			}
+			if a := m.GetAck(); a != nil {
+				buf.Ack(a.Seq)
+			}
+		}
+	}()
+
+	heartbeat := time.NewTicker(heartbeatEvery)
+	defer heartbeat.Stop()
+	var sent uint64 // everything unacknowledged is sent again on a new stream
+	send := func(m *viyv1.AgentMessage) error {
+		if err := stream.Send(m); err != nil {
+			if errors.Is(err, io.EOF) {
+				return <-lost
+			}
+			return err
+		}
+		return nil
+	}
+	for {
+		for _, b := range buf.After(sent) {
+			if err := send(&viyv1.AgentMessage{Msg: &viyv1.AgentMessage_Batch{Batch: b}}); err != nil {
+				return err
+			}
+			sent = b.Seq
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case err := <-lost:
+			return err
+		case <-buf.pushed:
+		case <-heartbeat.C:
+			if err := send(&viyv1.AgentMessage{Msg: &viyv1.AgentMessage_Heartbeat{Heartbeat: &viyv1.Heartbeat{}}}); err != nil {
+				return err
+			}
+		}
+	}
+}
