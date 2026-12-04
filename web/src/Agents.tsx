@@ -76,7 +76,7 @@ export function Agents({ t, locale, onSessionLost }: Props) {
           <ul className="divide-y divide-slate-200 rounded-md border border-slate-200">
             {agents.map((a) => (
               <li key={a.Name} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0 flex-1 basis-full sm:basis-0">
                   <div className="font-medium break-all">{a.Name}</div>
                   <div className="text-sm text-slate-500">
                     {a.LastSeen.startsWith('0001')
