@@ -36,7 +36,8 @@ func NewStore(span time.Duration) *Store {
 	return &Store{span: span, series: map[key][]Point{}}
 }
 
-// Add stores p and reports whether it was accepted.
+// Add stores p and reports whether that changed the series: false for a rejected
+// point and for a repeat of a stored one.
 func (s *Store) Add(agent, name string, p Point, now time.Time) bool {
 	p.T = p.T.Truncate(time.Second)
 	if math.IsNaN(p.V) || math.IsInf(p.V, 0) || now.Sub(p.T) > s.span || p.T.Sub(now) > maxAhead {
@@ -47,6 +48,10 @@ func (s *Store) Add(agent, name string, p Point, now time.Time) bool {
 	k := key{agent, name}
 	pts := s.trim(k, now)
 	i, found := slices.BinarySearchFunc(pts, p.T, func(q Point, t time.Time) int { return q.T.Compare(t) })
+	if found && pts[i].V == p.V {
+		s.series[k] = pts
+		return false
+	}
 	if found {
 		pts[i] = p
 	} else {

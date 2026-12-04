@@ -232,3 +232,36 @@ func TestWallClockJumpDoesNotLoseSamples(t *testing.T) {
 		}
 	}
 }
+
+type silent struct {
+	viyv1.UnimplementedAgentServiceServer
+}
+
+func (silent) Connect(s grpc.BidiStreamingServer[viyv1.AgentMessage, viyv1.ServerMessage]) error {
+	<-s.Context().Done()
+	return nil
+}
+
+func TestMissingWelcomeIsNamed(t *testing.T) {
+	old := welcomeTimeout
+	welcomeTimeout = 500 * time.Millisecond
+	t.Cleanup(func() { welcomeTimeout = old })
+	s := newServer(t)
+	ln, err := net.Listen("tcp", s.addr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	g := grpc.NewServer(grpc.Creds(credentials.NewServerTLSFromCert(&s.cert)))
+	viyv1.RegisterAgentServiceServer(g, silent{})
+	go func() { _ = g.Serve(ln) }()
+	t.Cleanup(g.Stop)
+	tlsCfg, err := pki.ClientConfig(s.fingerprint)
+	if err != nil {
+		t.Fatal(err)
+	}
+	opts := []grpc.DialOption{grpc.WithTransportCredentials(credentials.NewTLS(tlsCfg))}
+	err = session(context.Background(), config.Config{Server: s.addr, Token: token}, opts, NewBuffer(1), func() {})
+	if err == nil || !strings.Contains(err.Error(), "no welcome") {
+		t.Fatalf("err %v", err)
+	}
+}

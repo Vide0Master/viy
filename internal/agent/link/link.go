@@ -19,18 +19,20 @@ import (
 	viyv1 "viy/gen/viy/v1"
 	"viy/internal/agent/config"
 	"viy/internal/pki"
+	"viy/internal/wire"
 )
 
 const (
 	bufferBatches  = 3600
 	heartbeatEvery = 5 * time.Second
-	welcomeTimeout = 10 * time.Second
 	minBackoff     = time.Second
 	maxBackoff     = 30 * time.Second
-	// KeepaliveTime is how often an idle connection is probed; the server must allow it.
-	KeepaliveTime = 20 * time.Second
-	version       = "dev"
+	version        = "dev"
 )
+
+var welcomeTimeout = 10 * time.Second // shortened in tests
+
+var errNoWelcome = errors.New("no welcome from the server in time")
 
 type Collector func(context.Context) ([]*viyv1.Sample, error)
 
@@ -43,7 +45,7 @@ func Run(ctx context.Context, cfg config.Config, collect Collector) error {
 	}
 	opts := []grpc.DialOption{
 		grpc.WithTransportCredentials(credentials.NewTLS(tlsCfg)),
-		grpc.WithKeepaliveParams(keepalive.ClientParameters{Time: KeepaliveTime, Timeout: 10 * time.Second}),
+		grpc.WithKeepaliveParams(keepalive.ClientParameters{Time: wire.KeepaliveTime, Timeout: 10 * time.Second}),
 	}
 	probe, err := grpc.NewClient(cfg.Server, opts...)
 	if err != nil {
@@ -64,11 +66,12 @@ func Run(ctx context.Context, cfg config.Config, collect Collector) error {
 	backoff := minBackoff
 	for ctx.Err() == nil {
 		// A fresh connection per attempt keeps this loop the only backoff.
-		err := session(ctx, cfg, opts, buf, func() { backoff = minBackoff })
+		outcome := "failed"
+		err := session(ctx, cfg, opts, buf, func() { backoff, outcome = minBackoff, "lost" })
 		if ctx.Err() != nil {
 			break
 		}
-		log.Printf("connection to %s lost: %v; retrying in %s", cfg.Server, err, backoff)
+		log.Printf("connection to %s %s: %v; retrying in %s", cfg.Server, outcome, err, backoff)
 		select {
 		case <-ctx.Done():
 		case <-time.After(backoff):
@@ -111,15 +114,22 @@ func session(ctx context.Context, cfg config.Config, opts []grpc.DialOption, buf
 		return err
 	}
 	defer conn.Close()
-	ctx, cancel := context.WithCancel(ctx)
-	defer cancel()
+	ctx, cancel := context.WithCancelCause(ctx)
+	defer cancel(nil)
 
-	welcome := time.AfterFunc(welcomeTimeout, cancel)
+	welcome := time.AfterFunc(welcomeTimeout, func() { cancel(errNoWelcome) })
+	// Without this the timeout would surface as a bare "context canceled".
+	named := func(err error) error {
+		if errors.Is(context.Cause(ctx), errNoWelcome) {
+			return errNoWelcome
+		}
+		return err
+	}
 	defer welcome.Stop()
 	stream, err := viyv1.NewAgentServiceClient(conn).Connect(
 		metadata.AppendToOutgoingContext(ctx, "authorization", "Bearer "+cfg.Token))
 	if err != nil {
-		return err
+		return named(err)
 	}
 	hostname, _ := os.Hostname()
 	hello := &viyv1.Hello{Hostname: hostname, Os: runtime.GOOS, Version: version, UnixMs: now().UnixMilli()}
@@ -128,11 +138,11 @@ func session(ctx context.Context, cfg config.Config, opts []grpc.DialOption, buf
 	}
 	// A failed Send reports only EOF; the cause comes from Recv.
 	if err := stream.Send(&viyv1.AgentMessage{Msg: &viyv1.AgentMessage_Hello{Hello: hello}}); err != nil && !errors.Is(err, io.EOF) {
-		return err
+		return named(err)
 	}
 	first, err := stream.Recv()
 	if err != nil {
-		return err
+		return named(err)
 	}
 	if first.GetWelcome() == nil {
 		return errors.New("server did not send welcome")

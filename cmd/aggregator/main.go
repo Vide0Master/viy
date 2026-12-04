@@ -20,11 +20,11 @@ import (
 	"google.golang.org/grpc/keepalive"
 
 	viyv1 "viy/gen/viy/v1"
-	"viy/internal/agent/link"
 	"viy/internal/aggregator/api"
 	"viy/internal/aggregator/hub"
 	"viy/internal/aggregator/metrics"
 	"viy/internal/pki"
+	"viy/internal/wire"
 )
 
 const (
@@ -101,7 +101,9 @@ func run(ctx context.Context, agents []string, grpcAddr, httpAddr, dataDir strin
 	h := hub.New(store, tokens, time.Now)
 	agentServer := grpc.NewServer(
 		grpc.Creds(credentials.NewServerTLSFromCert(&cert)),
-		grpc.KeepaliveEnforcementPolicy(keepalive.EnforcementPolicy{MinTime: link.KeepaliveTime / 2}),
+		grpc.KeepaliveEnforcementPolicy(keepalive.EnforcementPolicy{MinTime: wire.KeepaliveTime / 2}),
+		// Probes quiet agents, so vanished ones do not hold their streams open.
+		grpc.KeepaliveParams(keepalive.ServerParameters{Time: 30 * time.Second, Timeout: 10 * time.Second}),
 	)
 	viyv1.RegisterAgentServiceServer(agentServer, h)
 	web := &http.Server{Handler: api.New(h, store), ReadHeaderTimeout: 10 * time.Second}

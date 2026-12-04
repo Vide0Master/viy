@@ -254,3 +254,17 @@ func TestSmallDelayDoesNotShiftSeconds(t *testing.T) {
 		t.Fatalf("stored %v", got)
 	}
 }
+
+func TestResendPublishesOnce(t *testing.T) {
+	e := setup(t)
+	updates, cancel := e.hub.Subscribe()
+	defer cancel()
+	s := e.connect(t)
+	for seq := uint64(1); seq <= 2; seq++ {
+		send(t, s, batch(seq, e.clock.Now(), 42))
+		recv(t, s)
+	}
+	if len(updates) != 1 {
+		t.Fatalf("%d updates", len(updates))
+	}
+}

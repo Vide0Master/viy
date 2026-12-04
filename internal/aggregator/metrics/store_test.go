@@ -60,3 +60,15 @@ func TestPointJSON(t *testing.T) {
 		t.Fatalf("got %s %v", b, err)
 	}
 }
+
+// A resend after reconnect must not be reported as news.
+func TestUnchangedPointIsNotNews(t *testing.T) {
+	s := NewStore(5 * time.Minute)
+	s.Add("a", "m", Point{now, 1}, now)
+	if s.Add("a", "m", Point{now, 1}, now) {
+		t.Fatal("same point reported as a change")
+	}
+	if !s.Add("a", "m", Point{now, 2}, now) {
+		t.Fatal("changed value not reported")
+	}
+}
