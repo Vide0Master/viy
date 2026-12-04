@@ -103,7 +103,7 @@ func (s *server) start(t *testing.T) *grpc.Server {
 		t.Fatal(err)
 	}
 	g := grpc.NewServer(grpc.Creds(credentials.NewServerTLSFromCert(&s.cert)))
-	viyv1.RegisterAgentServiceServer(g, hub.New(s.store, map[string]string{token: "alpha"}, time.Now))
+	viyv1.RegisterAgentServiceServer(g, hub.New(s.store, func(_ context.Context, got string) (string, bool, error) { return "alpha", got == token, nil }, []string{"alpha"}, time.Now))
 	go func() { _ = g.Serve(ln) }()
 	t.Cleanup(g.Stop)
 	return g

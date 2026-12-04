@@ -98,7 +98,15 @@ func run(ctx context.Context, agents []string, grpcAddr, httpAddr, dataDir strin
 	defer httpListener.Close()
 
 	store := metrics.NewStore(freshSpan)
-	h := hub.New(store, tokens, time.Now)
+	names := make([]string, 0, len(tokens))
+	for _, name := range tokens {
+		names = append(names, name)
+	}
+	lookup := func(_ context.Context, token string) (string, bool, error) {
+		name, ok := tokens[token]
+		return name, ok, nil
+	}
+	h := hub.New(store, lookup, names, time.Now)
 	agentServer := grpc.NewServer(
 		grpc.Creds(credentials.NewServerTLSFromCert(&cert)),
 		grpc.KeepaliveEnforcementPolicy(keepalive.EnforcementPolicy{MinTime: wire.KeepaliveTime / 2}),

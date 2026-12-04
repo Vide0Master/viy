@@ -2,6 +2,7 @@ package hub
 
 import (
 	"context"
+	"errors"
 	"io"
 	"net"
 	"sync"
@@ -49,7 +50,7 @@ func setup(t *testing.T) env {
 	t.Helper()
 	c := &clock{t: time.Date(2026, 12, 4, 12, 0, 0, 0, time.UTC)}
 	store := metrics.NewStore(5 * time.Minute)
-	h := New(store, map[string]string{token: "alpha"}, c.Now)
+	h := New(store, only(token, "alpha"), []string{"alpha"}, c.Now)
 	ln := bufconn.Listen(1 << 20)
 	srv := grpc.NewServer()
 	viyv1.RegisterAgentServiceServer(srv, h)
@@ -266,5 +267,94 @@ func TestResendPublishesOnce(t *testing.T) {
 	}
 	if len(updates) != 1 {
 		t.Fatalf("%d updates", len(updates))
+	}
+}
+
+func only(token, name string) Lookup {
+	return func(_ context.Context, got string) (string, bool, error) { return name, got == token, nil }
+}
+
+func TestRemoveDropsLiveStream(t *testing.T) {
+	e := setup(t)
+	s := e.connect(t)
+	send(t, s, batch(1, e.clock.Now(), 1))
+	recv(t, s)
+	e.hub.Remove("alpha")
+	if _, err := s.Recv(); status.Code(err) != codes.Unauthenticated {
+		t.Fatalf("err %v", err)
+	}
+	if a := e.hub.Agents(); len(a) != 0 {
+		t.Fatalf("agents %+v", a)
+	}
+	if got := e.store.Series("alpha", "m", e.clock.Now()); len(got) != 0 {
+		t.Fatalf("series %v", got)
+	}
+}
+
+func TestNothingIngestedAfterRemove(t *testing.T) {
+	e := setup(t)
+	s := e.connect(t)
+	started := make(chan struct{})
+	go func() {
+		for i := 1; i <= 2000; i++ {
+			if s.Send(batch(uint64(i), e.clock.Now().Add(-time.Duration(i%200)*time.Second), float64(i))) != nil {
+				return
+			}
+			if i == 50 {
+				close(started)
+			}
+		}
+	}()
+	go func() {
+		for {
+			if _, err := s.Recv(); err != nil {
+				return
+			}
+		}
+	}()
+	<-started
+	e.hub.Remove("alpha")
+	time.Sleep(200 * time.Millisecond)
+	if got := e.store.Series("alpha", "m", e.clock.Now()); len(got) != 0 {
+		t.Fatalf("%d points after remove", len(got))
+	}
+}
+
+func TestRemoveDuringConnect(t *testing.T) {
+	e := setup(t)
+	calls := 0
+	e.hub.lookup = func(context.Context, string) (string, bool, error) {
+		calls++
+		if calls == 1 {
+			e.hub.Remove("alpha") // revoked between the key check and the stream registering
+			return "alpha", true, nil
+		}
+		return "", false, nil
+	}
+	s := e.open(t, token)
+	_ = s.Send(hello(e.clock.Now()))
+	if m, err := s.Recv(); status.Code(err) != codes.Unauthenticated {
+		t.Fatalf("got %v, %v", m, err)
+	}
+	if a := e.hub.Agents(); len(a) != 0 {
+		t.Fatalf("agents %+v", a)
+	}
+}
+
+func TestLookupErrorIsUnavailable(t *testing.T) {
+	e := setup(t)
+	e.hub.lookup = func(context.Context, string) (string, bool, error) { return "", false, errors.New("disk") }
+	s := e.open(t, token)
+	_ = s.Send(hello(e.clock.Now()))
+	if _, err := s.Recv(); status.Code(err) != codes.Unavailable {
+		t.Fatalf("err %v", err)
+	}
+}
+
+func TestAddShowsNeverSeenAgent(t *testing.T) {
+	e := setup(t)
+	e.hub.Add("beta")
+	if a := e.hub.Agents(); len(a) != 2 || a[1].Name != "beta" || a[1].Online {
+		t.Fatalf("agents %+v", a)
 	}
 }

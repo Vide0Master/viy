@@ -72,3 +72,13 @@ func TestUnchangedPointIsNotNews(t *testing.T) {
 		t.Fatal("changed value not reported")
 	}
 }
+
+func TestForget(t *testing.T) {
+	s := NewStore(5 * time.Minute)
+	s.Add("a", "m", Point{now, 1}, now)
+	s.Add("b", "m", Point{now, 1}, now)
+	s.Forget("a")
+	if len(s.Series("a", "m", now)) != 0 || len(s.Series("b", "m", now)) != 1 {
+		t.Fatal("wrong series forgotten")
+	}
+}

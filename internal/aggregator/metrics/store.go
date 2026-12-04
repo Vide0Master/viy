@@ -85,3 +85,14 @@ func (s *Store) trim(k key, now time.Time) []Point {
 	s.series[k] = pts
 	return pts
 }
+
+// Forget drops every series of an agent.
+func (s *Store) Forget(agent string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for k := range s.series {
+		if k.agent == agent {
+			delete(s.series, k)
+		}
+	}
+}

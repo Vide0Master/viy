@@ -26,7 +26,7 @@ const token = "test-token-0123456789"
 func setup(t *testing.T) (*hub.Hub, *httptest.Server) {
 	t.Helper()
 	store := metrics.NewStore(5 * time.Minute)
-	h := hub.New(store, map[string]string{token: "alpha"}, time.Now)
+	h := hub.New(store, func(_ context.Context, got string) (string, bool, error) { return "alpha", got == token, nil }, []string{"alpha"}, time.Now)
 	srv := httptest.NewServer(New(h, store))
 	t.Cleanup(srv.Close)
 	return h, srv
