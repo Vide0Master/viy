@@ -1,0 +1,51 @@
+// Package config loads the agent YAML file.
+package config
+
+import (
+	"bytes"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"time"
+
+	"gopkg.in/yaml.v3"
+)
+
+type Config struct {
+	Server      string        `yaml:"server"`
+	Token       string        `yaml:"token"`
+	Fingerprint string        `yaml:"fingerprint"`
+	Interval    time.Duration `yaml:"interval"`
+	Host        struct {
+		Enabled bool `yaml:"enabled"`
+	} `yaml:"host"`
+}
+
+// Load reads path. Unknown keys are errors, so typos do not pass silently.
+func Load(path string) (Config, error) {
+	var c Config
+	c.Interval = time.Second
+	c.Host.Enabled = true
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return c, err
+	}
+	dec := yaml.NewDecoder(bytes.NewReader(data))
+	dec.KnownFields(true)
+	if err := dec.Decode(&c); err != nil && !errors.Is(err, io.EOF) {
+		return c, fmt.Errorf("%s: %w", path, err)
+	}
+	switch {
+	case c.Server == "":
+		err = errors.New("server is required")
+	case c.Token == "":
+		err = errors.New("token is required")
+	case c.Interval < time.Second:
+		err = fmt.Errorf("interval must be at least 1s, got %s", c.Interval)
+	}
+	if err != nil {
+		return c, fmt.Errorf("%s: %w", path, err)
+	}
+	return c, nil
+}
