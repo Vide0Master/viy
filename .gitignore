@@ -1,4 +1,18 @@
+# Claude and agent files
+CLAUDE.md
+CLAUDE.local.md
+.claude/
 .superpowers/
-data/
+docs/superpowers/
+
+# test results
+*.test
+*.out
+coverage/
+test-results/
+
+# build output and local runtime data
 bin/
+*.exe
+data/
 viy-agent.yaml
