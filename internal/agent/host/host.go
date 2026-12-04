@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"os"
 	"runtime"
-	"time"
 
 	"github.com/shirou/gopsutil/v4/cpu"
 	"github.com/shirou/gopsutil/v4/disk"
@@ -15,7 +14,8 @@ import (
 	viyv1 "viy/gen/viy/v1"
 )
 
-// Collect returns CPU, memory and system disk usage. CPU is measured since the previous call.
+// Collect returns CPU, memory and system disk usage; the link stamps the time.
+// CPU is measured since the previous call.
 func Collect(ctx context.Context) ([]*viyv1.Sample, error) {
 	cpus, err := cpu.PercentWithContext(ctx, 0, false)
 	if err != nil || len(cpus) == 0 {
@@ -33,9 +33,8 @@ func Collect(ctx context.Context) ([]*viyv1.Sample, error) {
 	if err != nil {
 		return nil, fmt.Errorf("disk usage of %s: %w", root, err)
 	}
-	at := time.Now().UnixMilli()
 	sample := func(name string, v float64) *viyv1.Sample {
-		return &viyv1.Sample{Name: name, UnixMs: at, Value: min(max(v, 0), 100)}
+		return &viyv1.Sample{Name: name, Value: min(max(v, 0), 100)}
 	}
 	return []*viyv1.Sample{
 		sample("host.cpu.percent", cpus[0]),

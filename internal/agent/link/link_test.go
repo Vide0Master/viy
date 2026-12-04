@@ -208,3 +208,27 @@ func TestMalformedFingerprintIsFatal(t *testing.T) {
 		t.Fatal("want error")
 	}
 }
+
+// An NTP correction moves the wall clock while a stream is open. Sample times
+// must stay on the timeline announced in hello, or every later sample is lost.
+func TestWallClockJumpDoesNotLoseSamples(t *testing.T) {
+	s := newServer(t)
+	s.start(t)
+	cfg := config.Config{Server: s.addr, Token: token, Fingerprint: s.fingerprint, Interval: time.Second}
+	cfg.Host.Enabled = true
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		_ = Run(ctx, cfg, func(context.Context) ([]*viyv1.Sample, error) {
+			jumped := time.Now().Add(3 * time.Hour) // what a collector reading the wall clock would see
+			return []*viyv1.Sample{{Name: "m", UnixMs: jumped.UnixMilli(), Value: 1}}, nil
+		})
+	}()
+	t.Cleanup(func() { cancel(); <-done })
+	for deadline := time.Now().Add(5 * time.Second); len(s.stored()) == 0; time.Sleep(50 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("sample lost after clock jump")
+		}
+	}
+}

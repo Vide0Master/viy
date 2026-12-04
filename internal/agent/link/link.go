@@ -83,7 +83,7 @@ func gather(ctx context.Context, every time.Duration, collect Collector, buf *Bu
 	select {
 	case <-ctx.Done():
 		return
-	case <-time.After(time.Until(time.Now().Truncate(time.Second).Add(1500 * time.Millisecond))):
+	case <-time.After(now().Truncate(time.Second).Add(1500 * time.Millisecond).Sub(now())):
 	}
 	ticker := time.NewTicker(every)
 	defer ticker.Stop()
@@ -91,6 +91,10 @@ func gather(ctx context.Context, every time.Duration, collect Collector, buf *Bu
 		if samples, err := collect(ctx); err != nil {
 			log.Printf("collect: %v", err)
 		} else {
+			at := now().UnixMilli()
+			for _, s := range samples {
+				s.UnixMs = at
+			}
 			buf.Push(samples)
 		}
 		select {
@@ -118,7 +122,7 @@ func session(ctx context.Context, cfg config.Config, opts []grpc.DialOption, buf
 		return err
 	}
 	hostname, _ := os.Hostname()
-	hello := &viyv1.Hello{Hostname: hostname, Os: runtime.GOOS, Version: version, UnixMs: time.Now().UnixMilli()}
+	hello := &viyv1.Hello{Hostname: hostname, Os: runtime.GOOS, Version: version, UnixMs: now().UnixMilli()}
 	if cfg.Host.Enabled {
 		hello.Modules = []string{"host"}
 	}
