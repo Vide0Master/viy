@@ -100,6 +100,8 @@ const en = {
   days: "Fewer days left than",
   certificateDays: "certificate days left",
   restarts: "restarts",
+  reset: { title: "New password", forgot: "Forgot password?", send: "Send the link", sent: "If this address belongs to the administrator, a link is on its way. It works for 30 minutes.", newPassword: "New password", done: "The password is changed." },
+  mail: { title: "Mail", intro: "Used to reset a forgotten password.", from: "Sender address", detect: "Find the server by the address", server: "SMTP server", port: "Port", security: "Encryption", none: "None", login: "Login", unchanged: "Unchanged", pageUrl: "Address of this page", pageUrlHint: "Links in letters start with it.", saved: "Saved", found: "Found. Add the password and save.", notFound: "No server was found for this address. Enter it by hand.", test: "Send a test letter", sent: "The test letter has left.", fields: { server: "A host name or an IP address", port: "1 to 65535", login: "This login is not allowed", password: "Enter the password again", from: "An email address", pageUrl: "https://… (http only for localhost)", email: "Enter the sender address first" } },
   history: {
     past: "Past events",
     title: "History",
@@ -163,6 +165,9 @@ const en = {
     conflict: 'Something else is reading this bot: another program or a webhook. The simplest way out is a new bot.',
   },
   errors: {
+    bad_reset: "This link is no longer valid. Ask for a new one.",
+    no_mail: "Save the mail settings first",
+    mail: "The letter did not leave",
     bad_token: 'Telegram does not accept this token',
     no_token: 'Save a bot token first',
     no_chat: 'No chat is bound',
@@ -290,6 +295,8 @@ const uk: Strings = {
   days: "Залишилося менше днів, ніж",
   certificateDays: "днів сертифіката",
   restarts: "перезапусків",
+  reset: { title: "Новий пароль", forgot: "Забули пароль?", send: "Надіслати посилання", sent: "Якщо це адреса адміністратора, посилання вже в дорозі. Воно діє 30 хвилин.", newPassword: "Новий пароль", done: "Пароль змінено." },
+  mail: { title: "Пошта", intro: "Потрібна для скидання забутого пароля.", from: "Адреса відправника", detect: "Знайти сервер за адресою", server: "SMTP-сервер", port: "Порт", security: "Шифрування", none: "Без", login: "Логін", unchanged: "Без змін", pageUrl: "Адреса цієї сторінки", pageUrlHint: "З неї починаються посилання в листах.", saved: "Збережено", found: "Знайдено. Додайте пароль і збережіть.", notFound: "Для цієї адреси сервер не знайдено. Введіть його вручну.", test: "Надіслати пробний лист", sent: "Пробний лист надіслано.", fields: { server: "Ім’я вузла або IP-адреса", port: "Від 1 до 65535", login: "Такий логін не дозволений", password: "Введіть пароль ще раз", from: "Адреса пошти", pageUrl: "https://… (http лише для localhost)", email: "Спершу введіть адресу відправника" } },
   history: {
     past: "Минулі події",
     title: "Історія",
@@ -353,6 +360,9 @@ const uk: Strings = {
     conflict: 'Цього бота вже читає хтось інший: інша програма або вебхук. Найпростіше створити нового бота.',
   },
   errors: {
+    bad_reset: "Це посилання вже не діє. Попросіть нове.",
+    no_mail: "Спершу збережіть налаштування пошти",
+    mail: "Лист не надіслано",
     bad_token: 'Telegram не приймає цей токен',
     no_token: 'Спочатку збережіть токен бота',
     no_chat: 'Чат не прив’язано',
@@ -478,6 +488,8 @@ const ru: Strings = {
   days: "Осталось меньше дней, чем",
   certificateDays: "дней сертификата",
   restarts: "перезапусков",
+  reset: { title: "Новый пароль", forgot: "Забыли пароль?", send: "Отправить ссылку", sent: "Если это адрес администратора, ссылка уже в пути. Она действует 30 минут.", newPassword: "Новый пароль", done: "Пароль изменён." },
+  mail: { title: "Почта", intro: "Нужна для сброса забытого пароля.", from: "Адрес отправителя", detect: "Найти сервер по адресу", server: "SMTP-сервер", port: "Порт", security: "Шифрование", none: "Без", login: "Логин", unchanged: "Без изменений", pageUrl: "Адрес этой страницы", pageUrlHint: "С него начинаются ссылки в письмах.", saved: "Сохранено", found: "Найдено. Добавьте пароль и сохраните.", notFound: "Для этого адреса сервер не найден. Введите его вручную.", test: "Отправить пробное письмо", sent: "Пробное письмо отправлено.", fields: { server: "Имя узла или IP-адрес", port: "От 1 до 65535", login: "Такой логин не разрешён", password: "Введите пароль ещё раз", from: "Адрес почты", pageUrl: "https://… (http только для localhost)", email: "Сначала введите адрес отправителя" } },
   history: {
     past: "Прошлые события",
     title: "История",
@@ -541,6 +553,9 @@ const ru: Strings = {
     conflict: 'Этого бота уже читает кто-то другой: другая программа или вебхук. Проще всего завести нового бота.',
   },
   errors: {
+    bad_reset: "Эта ссылка больше не действует. Запросите новую.",
+    no_mail: "Сначала сохраните настройки почты",
+    mail: "Письмо не отправлено",
     bad_token: 'Telegram не принимает этот токен',
     no_token: 'Сначала сохраните токен бота',
     no_chat: 'Чат не привязан',

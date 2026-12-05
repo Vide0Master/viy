@@ -2,6 +2,7 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"io/fs"
@@ -15,6 +16,7 @@ import (
 	"github.com/Vide0Master/viy/internal/aggregator/db"
 	"github.com/Vide0Master/viy/internal/aggregator/history"
 	"github.com/Vide0Master/viy/internal/aggregator/hub"
+	"github.com/Vide0Master/viy/internal/aggregator/mailer"
 	"github.com/Vide0Master/viy/internal/aggregator/metrics"
 	"github.com/Vide0Master/viy/internal/aggregator/monitor"
 	"github.com/Vide0Master/viy/internal/aggregator/notify"
@@ -36,6 +38,9 @@ type Options struct {
 	// Server and Fingerprint go into the config shown for a new agent.
 	Server, Fingerprint string
 	Static              fs.FS // the built panel; nil serves nothing
+	// SendMail and DetectMail are the outside world; nil is the real one.
+	SendMail   func(ctx context.Context, m db.Mail, to, subject, body string) error
+	DetectMail func(ctx context.Context, email string) (mailer.Found, bool, error)
 	// TrustedProxies may say who the client is and that it came over HTTPS.
 	TrustedProxies []netip.Prefix
 }
@@ -47,6 +52,7 @@ func New(o Options) http.Handler {
 	changes.routes(mux)
 	o.notifications(mux)
 	o.historyRoutes(mux)
+	o.mailRoutes(mux)
 	mux.Handle("GET /api/changelog", o.protect(func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]string{"text": o.Changelog})
 	}))

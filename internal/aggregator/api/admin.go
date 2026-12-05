@@ -27,6 +27,7 @@ var errorCodes = []struct {
 	{auth.ErrWrongSecret, 401, "wrong_secret"},
 	{auth.ErrNotSetUp, 401, "wrong_credentials"},
 	{auth.ErrThrottled, 429, "throttled"},
+	{auth.ErrBadReset, 401, "bad_reset"},
 	{auth.ErrBadEmail, 400, "bad_email"},
 	{auth.ErrPasswordLength, 400, "password_length"},
 	{auth.ErrAlreadySetUp, 409, "already_set_up"},
@@ -99,7 +100,7 @@ func (o Options) setCookie(w http.ResponseWriter, r *http.Request, value string,
 func (o Options) admin(mux *http.ServeMux, changes *changer) {
 	mux.HandleFunc("GET /api/state", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]any{"needsSetup": o.Auth.SetupSecret() != "", "loggedIn": o.loggedIn(r),
-			"canLogin": o.canLogin(r), "version": version.Version})
+			"canLogin": o.canLogin(r), "canReset": o.canReset(r), "version": version.Version})
 	})
 	enter := func(action func(*http.Request, credentials) (string, error)) http.HandlerFunc {
 		return func(w http.ResponseWriter, r *http.Request) {

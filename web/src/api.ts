@@ -68,28 +68,31 @@ export type Telegram = {
   lastError?: string
 }
 
+export type Mail = { server: string; port: number; security: 'starttls' | 'tls' | 'none'; login: string; password?: string; hasPassword: boolean; from: string; pageUrl: string }
+export type MailGuess = { found: boolean; server: string; port: number; security: Mail['security']; login: string }
+
 export class ApiError extends Error {
-  constructor(public code: ErrorCode, public field = '') {
+  constructor(public code: ErrorCode, public field = '', public detail = '') {
     super(code)
   }
 }
 
 export const errorCode = (e: unknown): ErrorCode => (e instanceof ApiError ? e.code : 'internal')
 
-export async function request<T = void>(method: string, path: string, body?: unknown): Promise<T> {
+export async function request<T = void>(method: string, path: string, body?: unknown, timeout = 15000): Promise<T> {
   let res: Response
   try {
     res = await fetch(path, {
       method,
       body: body === undefined ? undefined : JSON.stringify(body),
-      signal: AbortSignal.timeout(15000),
+      signal: AbortSignal.timeout(timeout),
     })
   } catch {
     throw new ApiError('network')
   }
   if (!res.ok) {
     const data = await res.json().catch(() => null)
-    throw new ApiError(data?.error ?? 'internal', data?.field)
+    throw new ApiError(data?.error ?? 'internal', data?.field, data?.detail)
   }
   return (res.status === 204 ? undefined : await res.json()) as T
 }

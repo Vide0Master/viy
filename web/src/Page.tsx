@@ -5,6 +5,7 @@ import { errorCode, request, type Agent, type Banner, type Config, type ErrorCod
 import { DayBars } from './Chart'
 import { Arrows, Groups, swapped, type Act } from './Groups'
 import { HistorySection, usePolled } from './History'
+import { MailSection } from './Mail'
 import { languages, type Language } from './i18n'
 import { Notifications } from './Notifications'
 import { newCheck, ServicePanel } from './ServicePanel'
@@ -189,6 +190,7 @@ export function AdminView({ language, version, onSessionLost }: { language: Lang
       <Agents t={t} locale={language} version={version} agents={agents} services={config.services} onChanged={() => void reload()} />
       <Notifications language={language} />
       <HistorySection language={language} />
+      <MailSection language={language} />
       <VersionSection language={language} version={version} />
 
       {editing && (

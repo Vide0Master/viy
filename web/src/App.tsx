@@ -5,9 +5,10 @@ import { AgentPage, EventsPage, ServiceHistoryPage, ServicePage } from './Histor
 import { languages, type Language } from './i18n'
 import { Login } from './Login'
 import { AdminView, PublicView } from './Page'
+import { NewPassword } from './Reset'
 import { passwordMayTravel, screen } from './rules'
 
-type Session = { needsSetup: boolean; loggedIn: boolean; canLogin: boolean; version: string }
+type Session = { needsSetup: boolean; loggedIn: boolean; canLogin: boolean; canReset: boolean; version: string }
 
 function savedLanguage(): Language {
   const saved = localStorage.getItem('viy.language')
@@ -52,7 +53,8 @@ export function App() {
       case 'wait':
         return <p>{t.loading}</p>
       case 'login':
-        return <Login key={String(session!.needsSetup)} t={t} register={session!.needsSetup} canLogin={session!.canLogin && passwordMayTravel(location)} onDone={refresh} />
+        return <Login key={String(session!.needsSetup)} t={t} language={language} register={session!.needsSetup} canReset={session!.canReset}
+          canLogin={session!.canLogin && passwordMayTravel(location)} onDone={refresh} />
       case 'admin':
         return admin
     }
@@ -76,6 +78,7 @@ export function App() {
           <Route path="/services/:id" element={<ServicePage language={language} />} />
           <Route path="/events" element={<EventsPage language={language} />} />
           <Route path="/admin" element={view('/admin')} />
+          <Route path="/admin/reset" element={session ? <NewPassword t={t} canLogin={session.canLogin && passwordMayTravel(location)} onDone={refresh} /> : <p>{t.loading}</p>} />
           <Route path="/admin/services/:id" element={view('/admin', <ServiceHistoryPage language={language} onSessionLost={lost} />)} />
           <Route path="/admin/agents/:name" element={view('/admin', <AgentPage language={language} onSessionLost={lost} />)} />
           <Route path="*" element={<Navigate to="/" replace />} />

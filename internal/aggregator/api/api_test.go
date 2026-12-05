@@ -46,6 +46,11 @@ type env struct {
 
 func setup(t *testing.T) *env {
 	t.Helper()
+	return setupWith(t, nil)
+}
+
+func setupWith(t *testing.T, change func(*Options)) *env {
+	t.Helper()
 	dir := t.TempDir()
 	d, err := db.Open(filepath.Join(dir, "viy.db"))
 	if err != nil {
@@ -71,6 +76,9 @@ func setup(t *testing.T) *env {
 	options := Options{History: history.New(d, time.Now), Changelog: "# Changelog\n", Notify: notifier, DB: d, Auth: a, Hub: h, Store: store, Monitor: mon,
 		Server: "viy.example.com:9443", Fingerprint: "sha256:abc",
 		Static: fstest.MapFS{"index.html": {Data: []byte("<title>Viy</title>")}, "assets/app.js": {Data: []byte("console.log(1)")}}}
+	if change != nil {
+		change(&options)
+	}
 	srv := httptest.NewServer(New(options))
 	t.Cleanup(srv.Close)
 	jar, _ := cookiejar.New(nil)
@@ -135,12 +143,12 @@ func TestProtectedRoutesNeedSession(t *testing.T) {
 
 func TestSetupLoginFlow(t *testing.T) {
 	e := setup(t)
-	e.expect(t, "GET", "/api/state", "", 200, `{"canLogin":true,"loggedIn":false,"needsSetup":true,"version":"dev"}`)
+	e.expect(t, "GET", "/api/state", "", 200, `{"canLogin":true,"canReset":false,"loggedIn":false,"needsSetup":true,"version":"dev"}`)
 	e.expect(t, "POST", "/api/setup", `{"secret":"no","email":"a@b.cd","password":"0123456789"}`, 401, `"wrong_secret"`)
 	e.expect(t, "POST", "/api/setup", `{"secret":"`+e.auth.SetupSecret()+`","email":"x","password":"0123456789"}`, 400, `"bad_email"`)
 	e.expect(t, "POST", "/api/setup", `{"secret":"`+e.auth.SetupSecret()+`","email":"a@b.cd","password":"short"}`, 400, `"password_length"`)
 	e.register(t)
-	e.expect(t, "GET", "/api/state", "", 200, `{"canLogin":true,"loggedIn":true,"needsSetup":false,"version":"dev"}`)
+	e.expect(t, "GET", "/api/state", "", 200, `{"canLogin":true,"canReset":false,"loggedIn":true,"needsSetup":false,"version":"dev"}`)
 	e.expect(t, "POST", "/api/setup", `{}`, 409, `"already_set_up"`)
 	e.expect(t, "POST", "/api/logout", "", 204, "")
 	e.expect(t, "GET", "/api/agents", "", 401, "")

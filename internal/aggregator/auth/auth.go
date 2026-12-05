@@ -49,6 +49,7 @@ type Auth struct {
 	secret string
 	// shortcut: one entry per failing client, dropped on success or restart; expire them if the panel ever faces many addresses.
 	attempts map[string]attempts
+	asks     map[string][]time.Time // password reset requests
 }
 
 type attempts struct {
@@ -58,7 +59,7 @@ type attempts struct {
 
 // New issues a fresh setup secret on every start until an admin exists.
 func New(d *db.DB, dataDir string, now func() time.Time) (*Auth, error) {
-	a := &Auth{db: d, now: now, path: filepath.Join(dataDir, "setup-secret"), attempts: map[string]attempts{}}
+	a := &Auth{db: d, now: now, path: filepath.Join(dataDir, "setup-secret"), attempts: map[string]attempts{}, asks: map[string][]time.Time{}}
 	_, _, exists, err := a.admin(context.Background())
 	if err != nil {
 		return nil, err
@@ -164,7 +165,7 @@ func (a *Auth) Logout(ctx context.Context, session string) error {
 
 // Reset removes the admin and every session; agents stay.
 func Reset(ctx context.Context, d *db.DB) error {
-	_, err := d.SQL.ExecContext(ctx, `DELETE FROM sessions; DELETE FROM settings WHERE key IN ('admin_email', 'admin_password')`)
+	_, err := d.SQL.ExecContext(ctx, `DELETE FROM sessions; DELETE FROM settings WHERE key IN ('admin_email', 'admin_password', 'reset')`)
 	return err
 }
 
