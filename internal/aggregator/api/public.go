@@ -30,6 +30,8 @@ type publicGroup struct {
 }
 
 type publicService struct {
+	ID     int64  `json:"id"`
+	View   string `json:"view"`
 	Name   string `json:"name"`
 	Status int64  `json:"status"`
 }
@@ -49,7 +51,7 @@ func publicView(s monitor.Snapshot) publicPage {
 			id = nodata
 		}
 		used[id] = true
-		services[state.Service.Group] = append(services[state.Service.Group], publicService{state.Service.Name, id})
+		services[state.Service.Group] = append(services[state.Service.Group], publicService{state.ID, state.Service.View, state.Service.Name, id})
 	}
 	page := publicPage{Banner: s.Banner, Statuses: []publicStatus{}, Groups: []publicGroup{}}
 	for _, d := range s.Defs {

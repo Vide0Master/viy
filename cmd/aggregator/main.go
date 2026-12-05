@@ -25,6 +25,7 @@ import (
 	"github.com/Vide0Master/viy/internal/aggregator/api"
 	"github.com/Vide0Master/viy/internal/aggregator/auth"
 	"github.com/Vide0Master/viy/internal/aggregator/db"
+	"github.com/Vide0Master/viy/internal/aggregator/history"
 	"github.com/Vide0Master/viy/internal/aggregator/hub"
 	"github.com/Vide0Master/viy/internal/aggregator/metrics"
 	"github.com/Vide0Master/viy/internal/aggregator/monitor"
@@ -145,10 +146,27 @@ func run(ctx context.Context, o options) error {
 	}
 	store := metrics.NewStore(freshSpan)
 	mon := monitor.New(time.Now)
+	recorder := history.New(database, time.Now)
+	memory := filepath.Join(o.data, "history.gob")
+	recorder.Load(memory)
+	tracker, err := history.NewTracker(ctx, database, time.Now)
+	if err != nil {
+		return err
+	}
+	// Runs after the servers have stopped and before the database closes.
+	defer func() {
+		if err := recorder.Close(context.Background(), memory); err != nil {
+			log.Printf("history: %v", err)
+		}
+	}()
+	mon.Record = func(check int64, at time.Time, ms float64, ok bool) { recorder.Add(db.CheckSeries(check), at, ms, ok) }
 	if err := api.Reload(ctx, database, mon); err != nil {
 		return err
 	}
 	h := hub.New(store, database.LookupToken, names, time.Now, mon)
+	h.Record = func(agent, name string, at time.Time, v float64) {
+		recorder.Add(db.AgentSeries(agent, name), at, v, true)
+	}
 	notifier, err := notify.New(ctx, notify.Options{DB: database, Now: time.Now,
 		Snapshot: func() monitor.Snapshot { return mon.Snapshot(h.Capable()) }})
 	if err != nil {
@@ -166,7 +184,7 @@ func run(ctx context.Context, o options) error {
 		log.Print("the admin panel is not built into this binary: run npm --prefix web run build, then build again")
 		panel = nil
 	}
-	webServer := newWebServer(api.New(api.Options{Changelog: updates.Changelog(), Notify: notifier, DB: database, Auth: admin, Hub: h, Store: store, Monitor: mon,
+	webServer := newWebServer(api.New(api.Options{History: recorder, Changelog: updates.Changelog(), Notify: notifier, DB: database, Auth: admin, Hub: h, Store: store, Monitor: mon,
 		Server: server, Fingerprint: fingerprint, Static: panel, TrustedProxies: proxies}))
 
 	fmt.Println("certificate fingerprint:", fingerprint)
@@ -186,6 +204,8 @@ func run(ctx context.Context, o options) error {
 	working, stop := context.WithCancel(ctx)
 	var jobs sync.WaitGroup
 	jobs.Go(func() { notifier.Run(working) })
+	jobs.Go(func() { recorder.Run(working) })
+	jobs.Go(func() { tracker.Run(working, func() monitor.Snapshot { return mon.Snapshot(h.Capable()) }) })
 	defer func() {
 		stop()
 		jobs.Wait()

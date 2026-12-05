@@ -51,6 +51,8 @@ func (r *run) stale() time.Duration {
 
 type Monitor struct {
 	now func() time.Time
+	// Record, if set before the first report, takes every accepted result.
+	Record func(check int64, at time.Time, ms float64, ok bool)
 
 	mu       sync.Mutex
 	defs     []status.Status
@@ -132,6 +134,9 @@ func (m *Monitor) Report(agent string, results []*viyv1.CheckResult, offset time
 		r.history = append(r.history, status.Observation{At: at, OK: res.Ok,
 			Latency: time.Duration(res.LatencyMs) * time.Millisecond, Code: int(res.Code), Error: res.Error})
 		r.sent = append(r.sent, res.UnixMs)
+		if m.Record != nil {
+			m.Record(res.Id, at, float64(res.LatencyMs), res.Ok)
+		}
 		if drop := len(r.history) - status.MaxCount; drop > 0 {
 			r.history, r.sent = r.history[drop:], r.sent[drop:]
 		}

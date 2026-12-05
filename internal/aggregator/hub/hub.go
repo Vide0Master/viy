@@ -57,6 +57,8 @@ type Hub struct {
 	lookup  Lookup
 	now     func() time.Time
 	monitor Monitor // nil hands out no checks
+	// Record, if set before agents connect, takes every new metric.
+	Record func(agent, name string, at time.Time, v float64)
 
 	mu      sync.Mutex
 	agents  map[string]*AgentStatus
@@ -343,6 +345,9 @@ func (h *Hub) ingest(agent string, revoked chan struct{}, b *viyv1.MetricBatch, 
 		p := metrics.Point{T: time.UnixMilli(s.UnixMs).Add(offset).UTC().Truncate(time.Second), V: s.Value}
 		if !h.store.Add(agent, s.Name, p, now) {
 			continue
+		}
+		if h.Record != nil {
+			h.Record(agent, s.Name, p.T, p.V)
 		}
 		for ch := range h.subs {
 			select {

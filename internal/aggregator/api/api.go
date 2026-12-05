@@ -13,6 +13,7 @@ import (
 
 	"github.com/Vide0Master/viy/internal/aggregator/auth"
 	"github.com/Vide0Master/viy/internal/aggregator/db"
+	"github.com/Vide0Master/viy/internal/aggregator/history"
 	"github.com/Vide0Master/viy/internal/aggregator/hub"
 	"github.com/Vide0Master/viy/internal/aggregator/metrics"
 	"github.com/Vide0Master/viy/internal/aggregator/monitor"
@@ -26,6 +27,8 @@ type Options struct {
 	Store *metrics.Store
 	// Monitor holds what the pages show; Reload fills it.
 	Monitor *monitor.Monitor
+	// History keeps what was measured.
+	History *history.Recorder
 	// Changelog is the history of this build.
 	Changelog string
 	// Notify tells Telegram about status changes.
@@ -43,6 +46,7 @@ func New(o Options) http.Handler {
 	o.admin(mux, changes)
 	changes.routes(mux)
 	o.notifications(mux)
+	o.historyRoutes(mux)
 	mux.Handle("GET /api/changelog", o.protect(func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]string{"text": o.Changelog})
 	}))

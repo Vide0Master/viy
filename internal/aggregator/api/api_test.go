@@ -23,6 +23,7 @@ import (
 	viyv1 "github.com/Vide0Master/viy/gen/viy/v1"
 	"github.com/Vide0Master/viy/internal/aggregator/auth"
 	"github.com/Vide0Master/viy/internal/aggregator/db"
+	"github.com/Vide0Master/viy/internal/aggregator/history"
 	"github.com/Vide0Master/viy/internal/aggregator/hub"
 	"github.com/Vide0Master/viy/internal/aggregator/metrics"
 	"github.com/Vide0Master/viy/internal/aggregator/monitor"
@@ -67,7 +68,7 @@ func setup(t *testing.T) *env {
 	if err != nil {
 		t.Fatal(err)
 	}
-	options := Options{Changelog: "# Changelog\n", Notify: notifier, DB: d, Auth: a, Hub: h, Store: store, Monitor: mon,
+	options := Options{History: history.New(d, time.Now), Changelog: "# Changelog\n", Notify: notifier, DB: d, Auth: a, Hub: h, Store: store, Monitor: mon,
 		Server: "viy.example.com:9443", Fingerprint: "sha256:abc",
 		Static: fstest.MapFS{"index.html": {Data: []byte("<title>Viy</title>")}, "assets/app.js": {Data: []byte("console.log(1)")}}}
 	srv := httptest.NewServer(New(options))
