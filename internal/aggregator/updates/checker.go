@@ -31,6 +31,7 @@ var (
 
 	errNotFound  = errors.New("not_found") // no such repository, or it is private
 	errOvertaken = errors.New("the setting changed during the check")
+	errTooMany   = errors.New("GitHub: too many releases to reach the installed version")
 )
 
 type Options struct {
@@ -56,7 +57,7 @@ type View struct {
 // Checker remembers the last answer in memory. mu is never held while asking GitHub.
 type Checker struct {
 	o        Options
-	checking sync.Mutex // one check at a time
+	checking chan struct{} // holds one token: one check at a time
 
 	mu        sync.Mutex
 	enabled   bool
@@ -81,7 +82,7 @@ func New(ctx context.Context, o Options) (*Checker, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Checker{o: o, enabled: enabled}, nil
+	return &Checker{o: o, enabled: enabled, checking: make(chan struct{}, 1)}, nil
 }
 
 // Run checks on schedule until ctx ends.
@@ -104,15 +105,20 @@ func (c *Checker) Check(ctx context.Context) error {
 	if channel(c.o.Installed) == "" {
 		return ErrLocal
 	}
-	c.checking.Lock()
-	defer c.checking.Unlock()
+	// Not a mutex: whoever waits has to be able to leave, or shutdown waits for GitHub.
+	select {
+	case c.checking <- struct{}{}:
+		defer func() { <-c.checking }()
+	case <-ctx.Done():
+		return nil
+	}
 	c.mu.Lock()
 	enabled, gen := c.enabled, c.gen
 	c.mu.Unlock()
 	if !enabled {
 		return ErrOff
 	}
-	all, err := c.fetch(ctx, gen)
+	all, complete, err := c.fetch(ctx, gen)
 	if ctx.Err() != nil {
 		return nil // shutting down, or the admin left
 	}
@@ -127,8 +133,12 @@ func (c *Checker) Check(ctx context.Context) error {
 		c.problem = string(message[:min(len(message), maxMessage)])
 		return nil
 	}
-	c.problem = ""
-	c.latest, c.releases = newer(c.o.Installed, all)
+	latest, releases := newer(c.o.Installed, all)
+	if latest == "" && !complete {
+		c.problem = errTooMany.Error()
+		return nil
+	}
+	c.problem, c.latest, c.releases = "", latest, releases
 	return nil
 }
 
@@ -139,16 +149,15 @@ func (c *Checker) current(gen int) bool {
 }
 
 // fetch reads pages until one reaches what is installed: many dev builds may lie above a release.
-func (c *Checker) fetch(ctx context.Context, gen int) ([]githubRelease, error) {
+func (c *Checker) fetch(ctx context.Context, gen int) (all []githubRelease, complete bool, err error) {
 	installed, _ := parse(c.o.Installed)
-	var all []githubRelease
 	for page := 1; page <= maxPages; page++ {
 		if !c.current(gen) {
-			return nil, errOvertaken
+			return nil, false, errOvertaken
 		}
 		list, err := c.page(ctx, page)
 		if err != nil {
-			return nil, err
+			return nil, false, err
 		}
 		all = append(all, list...)
 		reached := slices.ContainsFunc(list, func(r githubRelease) bool {
@@ -156,10 +165,10 @@ func (c *Checker) fetch(ctx context.Context, gen int) ([]githubRelease, error) {
 			return ok && !installed.less(f.number)
 		})
 		if len(list) < perPage || reached {
-			break
+			return all, true, nil
 		}
 	}
-	return all, nil
+	return all, false, nil
 }
 
 // page sends nothing about this installation but the program's name.

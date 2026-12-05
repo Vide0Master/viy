@@ -246,3 +246,42 @@ func TestRunSchedule(t *testing.T) {
 		t.Fatal("Run did not stop")
 	}
 }
+
+// Running out of pages before reaching what is installed must not read as "nothing newer".
+func TestTooManyReleasesIsNotUpToDate(t *testing.T) {
+	c, _ := setup(t, Options{}, full) // dev builds only, which the release channel skips
+	if v := check(t, c); v.Latest != "" || v.Error == "" {
+		t.Fatalf("%+v", v)
+	}
+	c, _ = setup(t, Options{Installed: "0.1.0-dev.1"}, full)
+	if v := check(t, c); v.Latest == "" || v.Error != "" {
+		t.Fatalf("what was found is still worth telling: %+v", v)
+	}
+}
+
+// A check waiting for another one gives up with its context, so shutdown does not wait for GitHub.
+func TestWaitingCheckStopsWithItsContext(t *testing.T) {
+	entered, release := make(chan struct{}), make(chan struct{})
+	c, _ := setup(t, Options{}, func(w http.ResponseWriter, page int) {
+		close(entered)
+		<-release
+		releases()(w, page)
+	})
+	first := make(chan error)
+	go func() { first <- c.Check(ctx) }()
+	<-entered
+	short, cancel := context.WithTimeout(ctx, 20*time.Millisecond)
+	defer cancel()
+	second := make(chan error)
+	go func() { second <- c.Check(short) }()
+	select {
+	case <-second:
+	case <-time.After(time.Second):
+		t.Error("stuck behind the other check")
+		defer func() { <-second }()
+	}
+	close(release)
+	if err := <-first; err != nil {
+		t.Fatal(err)
+	}
+}
