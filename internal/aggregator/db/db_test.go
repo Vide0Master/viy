@@ -134,3 +134,21 @@ func TestUnknownDelete(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestUpdateChecks(t *testing.T) {
+	ctx := context.Background()
+	d := temp(t)
+	expect := func(want bool) {
+		t.Helper()
+		if on, err := d.UpdateChecks(ctx); err != nil || on != want {
+			t.Fatal(on, err, want)
+		}
+	}
+	expect(true)
+	for _, on := range []bool{false, true} {
+		if err := d.SetUpdateChecks(ctx, on); err != nil {
+			t.Fatal(err)
+		}
+		expect(on)
+	}
+}
