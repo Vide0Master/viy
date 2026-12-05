@@ -24,7 +24,33 @@ CREATE TABLE IF NOT EXISTS checks (id INTEGER PRIMARY KEY AUTOINCREMENT, service
 	revision INTEGER NOT NULL, type TEXT NOT NULL, target TEXT NOT NULL, agent TEXT NOT NULL, interval_s INTEGER NOT NULL,
 	timeout_s INTEGER NOT NULL, expect_code INTEGER NOT NULL, skip_verify INTEGER NOT NULL, overrides TEXT NOT NULL, position INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS notified (service_id INTEGER PRIMARY KEY REFERENCES services(id) ON DELETE CASCADE, status INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS history_hours (series TEXT NOT NULL, hour INTEGER NOT NULL, min REAL NOT NULL, max REAL NOT NULL,
+	sum REAL NOT NULL, n INTEGER NOT NULL, fails INTEGER NOT NULL, PRIMARY KEY (series, hour)) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS events (id INTEGER PRIMARY KEY AUTOINCREMENT, service_id INTEGER NOT NULL REFERENCES services(id) ON DELETE CASCADE,
+	status INTEGER NOT NULL, effect TEXT NOT NULL, at INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS events_by_service ON events (service_id, at);
 `
+
+// added lists the columns that tables of earlier versions lack.
+var added = []struct{ table, column, definition string }{
+	{"services", "view", "TEXT NOT NULL DEFAULT 'history'"},
+}
+
+func (d *DB) migrate() error {
+	for _, a := range added {
+		var n int
+		if err := d.SQL.QueryRow(`SELECT count(*) FROM pragma_table_info(?) WHERE name = ?`, a.table, a.column).Scan(&n); err != nil {
+			return err
+		}
+		if n != 0 {
+			continue
+		}
+		if _, err := d.SQL.Exec("ALTER TABLE " + a.table + " ADD COLUMN " + a.column + " " + a.definition); err != nil {
+			return err
+		}
+	}
+	return nil
+}
 
 type DB struct{ SQL *sql.DB }
 
@@ -44,7 +70,11 @@ func Open(path string) (*DB, error) {
 		return nil, fmt.Errorf("database %s: %w", path, err)
 	}
 	d := &DB{s}
-	if err := d.seed(); err != nil {
+	err = d.migrate()
+	if err == nil {
+		err = d.seed()
+	}
+	if err != nil {
 		_ = s.Close()
 		return nil, fmt.Errorf("database %s: %w", path, err)
 	}

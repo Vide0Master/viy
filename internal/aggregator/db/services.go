@@ -1,6 +1,7 @@
 package db
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"errors"
@@ -37,10 +38,12 @@ type Check struct {
 }
 
 type Service struct {
-	ID     int64   `json:"id"`
-	Name   string  `json:"name"`
-	Group  int64   `json:"group"` // 0 is no group
-	Rule   string  `json:"rule"`  // "all" or "any"
+	ID    int64  `json:"id"`
+	Name  string `json:"name"`
+	Group int64  `json:"group"` // 0 is no group
+	Rule  string `json:"rule"`  // "all" or "any"
+	// View is what visitors get: "history" or "status" alone.
+	View   string  `json:"view"`
 	Checks []Check `json:"checks"`
 }
 
@@ -112,11 +115,11 @@ func (d *DB) Services(ctx context.Context) ([]Service, error) {
 	at := map[int64]int{}
 	err := each(ctx, d.SQL, func(r *sql.Rows) error {
 		s := Service{Checks: []Check{}}
-		err := r.Scan(&s.ID, &s.Name, &s.Group, &s.Rule)
+		err := r.Scan(&s.ID, &s.Name, &s.Group, &s.Rule, &s.View)
 		at[s.ID] = len(out)
 		out = append(out, s)
 		return err
-	}, `SELECT id, name, coalesce(group_id, 0), rule FROM services ORDER BY position, id`)
+	}, `SELECT id, name, coalesce(group_id, 0), rule, view FROM services ORDER BY position, id`)
 	if err != nil {
 		return nil, err
 	}
@@ -137,6 +140,10 @@ func (d *DB) SaveService(ctx context.Context, s *Service) error {
 	}
 	if s.Rule != "all" && s.Rule != "any" {
 		return Invalid{"rule"}
+	}
+	view := cmp.Or(s.View, "history")
+	if view != "history" && view != "status" {
+		return Invalid{"view"}
 	}
 	if len(s.Checks) > maxChecks {
 		return Invalid{"checks"}
@@ -160,16 +167,16 @@ func (d *DB) SaveService(ctx context.Context, s *Service) error {
 			}
 		}
 		if id == 0 {
-			res, err := tx.ExecContext(ctx, `INSERT INTO services (name, group_id, rule, position)
-				VALUES (?, ?, ?, (SELECT coalesce(max(position), 0) + 1 FROM services))`, name, group, s.Rule)
+			res, err := tx.ExecContext(ctx, `INSERT INTO services (name, group_id, rule, view, position)
+				VALUES (?, ?, ?, ?, (SELECT coalesce(max(position), 0) + 1 FROM services))`, name, group, s.Rule, view)
 			if err != nil {
 				return err
 			}
 			if id, err = res.LastInsertId(); err != nil {
 				return err
 			}
-		} else if err := affected(tx.ExecContext(ctx, `UPDATE services SET name = ?, group_id = ?, rule = ? WHERE id = ?`,
-			name, group, s.Rule, id)); err != nil {
+		} else if err := affected(tx.ExecContext(ctx, `UPDATE services SET name = ?, group_id = ?, rule = ?, view = ? WHERE id = ?`,
+			name, group, s.Rule, view, id)); err != nil {
 			return err
 		}
 		old := map[int64]Check{}
@@ -210,7 +217,7 @@ func (d *DB) SaveService(ctx context.Context, s *Service) error {
 	if err != nil {
 		return err
 	}
-	s.ID, s.Checks = id, checks
+	s.ID, s.Checks, s.View = id, checks, view
 	return nil
 }
 
