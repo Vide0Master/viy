@@ -68,10 +68,6 @@ export function App() {
           <option value="uk">Українська</option>
           <option value="ru">Русский</option>
         </select>
-        {!atAdmin && session?.loggedIn && <Link className="button-quiet" to="/admin">{t.admin}</Link>}
-        {/* Before registration "/" only leads back here. */}
-        {atAdmin && session && !session.needsSetup && <Link className="button-quiet" to="/">{t.publicPage}</Link>}
-        {atAdmin && session?.loggedIn && <button className="button-quiet" onClick={logout}>{t.logout}</button>}
       </header>
       <main>
         <Routes>
@@ -84,6 +80,11 @@ export function App() {
       <footer className="mt-10 flex flex-wrap gap-3 text-xs text-slate-500">
         <a className="underline" href="https://github.com/Vide0Master/viy" target="_blank" rel="noreferrer">{t.source}</a>
         {session && <span className="break-all">Viy {session.version}</span>}
+        <span className="flex-1" />
+        {/* Deliberately quiet. "/" reads the same to everybody; before registration it only leads back to "/admin". */}
+        {!atAdmin && <Link className="underline" to="/admin">{t.login}</Link>}
+        {atAdmin && session && !session.needsSetup && <Link className="underline" to="/">{t.publicPage}</Link>}
+        {atAdmin && session?.loggedIn && <button className="cursor-pointer underline" onClick={logout}>{t.logout}</button>}
       </footer>
     </div>
   )
