@@ -7,6 +7,8 @@ import (
 	"io/fs"
 	"net/http"
 	"net/netip"
+	"path"
+	"strings"
 	"time"
 
 	"github.com/Vide0Master/viy/internal/aggregator/auth"
@@ -56,7 +58,7 @@ func New(o Options) http.Handler {
 	}))
 	mux.Handle("GET /api/stream", o.protect(o.stream))
 	if o.Static != nil {
-		mux.Handle("GET /", http.FileServerFS(o.Static))
+		mux.Handle("GET /", pageFiles(o.Static))
 	}
 	guarded := http.NewCrossOriginProtection().Handler(mux)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -64,6 +66,24 @@ func New(o Options) http.Handler {
 		w.Header().Set("Content-Security-Policy", "default-src 'self'; frame-ancestors 'none'")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		guarded.ServeHTTP(w, r)
+	})
+}
+
+// pageFiles serves the built files; any other address gets the page itself, which decides what to show there.
+func pageFiles(static fs.FS) http.Handler {
+	files := http.FileServerFS(static)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		name := strings.Trim(path.Clean(r.URL.Path), "/")
+		first, _, _ := strings.Cut(name, "/")
+		info, err := fs.Stat(static, name)
+		switch {
+		case name == "" || err == nil && !info.IsDir():
+			files.ServeHTTP(w, r)
+		case first == "api" || first == "assets":
+			http.NotFound(w, r)
+		default:
+			http.ServeFileFS(w, r, static, "index.html")
+		}
 	})
 }
 
