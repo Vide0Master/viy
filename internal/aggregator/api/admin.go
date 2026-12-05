@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"log"
-	"net"
 	"net/http"
 
 	"viy/internal/aggregator/auth"
@@ -85,18 +84,23 @@ func (o Options) protect(next http.HandlerFunc) http.Handler {
 	})
 }
 
-// No Secure flag: the panel is plain HTTP, kept on loopback or a VPN.
-func setCookie(w http.ResponseWriter, value string, maxAge int) {
+// Secure only over HTTPS: on the machine itself the page is plain HTTP.
+func (o Options) setCookie(w http.ResponseWriter, r *http.Request, value string, maxAge int) {
 	http.SetCookie(w, &http.Cookie{Name: cookieName, Value: value, Path: "/", MaxAge: maxAge,
-		HttpOnly: true, SameSite: http.SameSiteStrictMode})
+		HttpOnly: true, SameSite: http.SameSiteStrictMode, Secure: o.secure(r)})
 }
 
 func (o Options) admin(mux *http.ServeMux, changes *changer) {
 	mux.HandleFunc("GET /api/state", func(w http.ResponseWriter, r *http.Request) {
-		writeJSON(w, http.StatusOK, map[string]bool{"needsSetup": o.Auth.SetupSecret() != "", "loggedIn": o.loggedIn(r)})
+		writeJSON(w, http.StatusOK, map[string]bool{"needsSetup": o.Auth.SetupSecret() != "", "loggedIn": o.loggedIn(r), "canLogin": o.canLogin(r)})
 	})
 	enter := func(action func(*http.Request, credentials) (string, error)) http.HandlerFunc {
 		return func(w http.ResponseWriter, r *http.Request) {
+			// A password or setup secret sent in the clear is already lost; say so.
+			if !o.canLogin(r) {
+				writeCode(w, http.StatusForbidden, "insecure")
+				return
+			}
 			c, ok := readBody(w, r)
 			if !ok {
 				return
@@ -106,7 +110,7 @@ func (o Options) admin(mux *http.ServeMux, changes *changer) {
 				writeError(w, err)
 				return
 			}
-			setCookie(w, s, int(auth.SessionTTL.Seconds()))
+			o.setCookie(w, r, s, int(auth.SessionTTL.Seconds()))
 			w.WriteHeader(http.StatusNoContent)
 		}
 	}
@@ -114,19 +118,14 @@ func (o Options) admin(mux *http.ServeMux, changes *changer) {
 		return o.Auth.Setup(r.Context(), c.Secret, c.Email, c.Password)
 	}))
 	mux.HandleFunc("POST /api/login", enter(func(r *http.Request, c credentials) (string, error) {
-		// The port changes with every connection; an unparsable address stays one shared client.
-		client, _, err := net.SplitHostPort(r.RemoteAddr)
-		if err != nil {
-			client = r.RemoteAddr
-		}
-		return o.Auth.Login(r.Context(), client, c.Email, c.Password)
+		return o.Auth.Login(r.Context(), o.client(r), c.Email, c.Password)
 	}))
 	mux.Handle("POST /api/logout", o.protect(func(w http.ResponseWriter, r *http.Request) {
 		if err := o.Auth.Logout(r.Context(), session(r)); err != nil {
 			writeError(w, err)
 			return
 		}
-		setCookie(w, "", -1)
+		o.setCookie(w, r, "", -1)
 		w.WriteHeader(http.StatusNoContent)
 	}))
 	mux.Handle("POST /api/agents", o.protect(func(w http.ResponseWriter, r *http.Request) {

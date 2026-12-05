@@ -35,8 +35,16 @@ import (
 const freshSpan = 5 * time.Minute
 
 type options struct {
-	grpc, admin, data, publicAddress string
-	resetAdmin                       bool
+	grpc, web, data, publicAddress string
+	trustedProxies                 []string
+	resetAdmin                     bool
+}
+
+// newWebServer limits how long a client may take to send. There is no write
+// timeout: the live stream stays open.
+func newWebServer(h http.Handler) *http.Server {
+	return &http.Server{Handler: h, ReadHeaderTimeout: 10 * time.Second,
+		ReadTimeout: 30 * time.Second, IdleTimeout: 2 * time.Minute}
 }
 
 // publicAddress is what new agents are told to connect to.
@@ -59,19 +67,14 @@ func publicAddress(flagValue, grpcAddr, hostname string) (string, error) {
 	return flagValue, nil
 }
 
-func isLoopback(addr string) bool {
-	host, _, err := net.SplitHostPort(addr)
-	if err != nil {
-		return false
-	}
-	ip := net.ParseIP(host)
-	return host == "localhost" || ip != nil && ip.IsLoopback()
-}
-
 func main() {
 	var o options
 	flag.StringVar(&o.grpc, "grpc", ":9443", "address agents connect to")
-	flag.StringVar(&o.admin, "admin", "127.0.0.1:8080", "admin panel address (plain HTTP: loopback or VPN only)")
+	flag.StringVar(&o.web, "web", "127.0.0.1:8080", "status page address (plain HTTP; put a reverse proxy with HTTPS in front)")
+	flag.Func("trusted-proxy", "address or CIDR of the reverse proxy; may be repeated", func(v string) error {
+		o.trustedProxies = append(o.trustedProxies, v)
+		return nil
+	})
 	flag.StringVar(&o.data, "data", "./data", "directory for the certificate and database")
 	flag.StringVar(&o.publicAddress, "public-address", "", "host:port written into agent configs (default: this host's name)")
 	flag.BoolVar(&o.resetAdmin, "reset-admin", false, "remove the admin account so it can be registered again; agents stay")
@@ -93,6 +96,10 @@ func run(ctx context.Context, o options) error {
 	if err != nil {
 		return err
 	}
+	proxies, err := api.ParseProxies(o.trustedProxies)
+	if err != nil {
+		return err
+	}
 	cert, fingerprint, err := pki.LoadOrCreate(o.data)
 	if err != nil {
 		return err
@@ -102,7 +109,7 @@ func run(ctx context.Context, o options) error {
 		return err
 	}
 	defer grpcListener.Close()
-	httpListener, err := net.Listen("tcp", o.admin)
+	httpListener, err := net.Listen("tcp", o.web)
 	if err != nil {
 		return err
 	}
@@ -144,22 +151,22 @@ func run(ctx context.Context, o options) error {
 		log.Print("the admin panel is not built into this binary: run npm --prefix web run build, then build again")
 		panel = nil
 	}
-	adminServer := &http.Server{Handler: api.New(api.Options{DB: database, Auth: admin, Hub: h, Store: store, Monitor: mon,
-		Server: server, Fingerprint: fingerprint, Static: panel}), ReadHeaderTimeout: 10 * time.Second}
+	webServer := newWebServer(api.New(api.Options{DB: database, Auth: admin, Hub: h, Store: store, Monitor: mon,
+		Server: server, Fingerprint: fingerprint, Static: panel, TrustedProxies: proxies}))
 
 	fmt.Println("certificate fingerprint:", fingerprint)
-	log.Printf("agents on %s, admin panel on http://%s", grpcListener.Addr(), httpListener.Addr())
-	if !isLoopback(o.admin) {
-		log.Print("warning: the admin panel is plain HTTP, reach it over a VPN only")
+	log.Printf("agents on %s, status page on http://%s", grpcListener.Addr(), httpListener.Addr())
+	if len(proxies) == 0 {
+		log.Print("no --trusted-proxy: signing in works only on this machine, through localhost")
 	}
 	if secret := admin.SetupSecret(); secret != "" {
 		fmt.Printf("no admin yet. setup secret: %s\n(also in %s)\n", secret, admin.SecretPath())
 	}
 	failed := make(chan error, 2)
 	go func() { failed <- agentServer.Serve(grpcListener) }()
-	go func() { failed <- adminServer.Serve(httpListener) }()
+	go func() { failed <- webServer.Serve(httpListener) }()
 	defer agentServer.Stop()
-	defer adminServer.Close()
+	defer webServer.Close()
 	select {
 	case <-ctx.Done():
 		return nil

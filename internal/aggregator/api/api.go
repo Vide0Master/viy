@@ -1,4 +1,4 @@
-// Package api serves the admin panel and its JSON API.
+// Package api serves the pages and their JSON API.
 package api
 
 import (
@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io/fs"
 	"net/http"
+	"net/netip"
 	"time"
 
 	"viy/internal/aggregator/auth"
@@ -25,6 +26,8 @@ type Options struct {
 	// Server and Fingerprint go into the config shown for a new agent.
 	Server, Fingerprint string
 	Static              fs.FS // the built panel; nil serves nothing
+	// TrustedProxies may say who the client is and that it came over HTTPS.
+	TrustedProxies []netip.Prefix
 }
 
 func New(o Options) http.Handler {

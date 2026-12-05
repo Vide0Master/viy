@@ -31,11 +31,12 @@ import (
 const email, password = "owner@example.com", "correct-horse"
 
 type env struct {
-	db     *db.DB
-	auth   *auth.Auth
-	hub    *hub.Hub
-	srv    *httptest.Server
-	client *http.Client
+	db      *db.DB
+	auth    *auth.Auth
+	hub     *hub.Hub
+	srv     *httptest.Server
+	client  *http.Client
+	options Options
 }
 
 func setup(t *testing.T) *env {
@@ -56,12 +57,13 @@ func setup(t *testing.T) *env {
 		t.Fatal(err)
 	}
 	h := hub.New(store, d.LookupToken, nil, time.Now, mon)
-	srv := httptest.NewServer(New(Options{DB: d, Auth: a, Hub: h, Store: store, Monitor: mon,
+	options := Options{DB: d, Auth: a, Hub: h, Store: store, Monitor: mon,
 		Server: "viy.example.com:9443", Fingerprint: "sha256:abc",
-		Static: fstest.MapFS{"index.html": {Data: []byte("<title>Viy</title>")}}}))
+		Static: fstest.MapFS{"index.html": {Data: []byte("<title>Viy</title>")}}}
+	srv := httptest.NewServer(New(options))
 	t.Cleanup(srv.Close)
 	jar, _ := cookiejar.New(nil)
-	return &env{d, a, h, srv, &http.Client{Jar: jar}}
+	return &env{d, a, h, srv, &http.Client{Jar: jar}, options}
 }
 
 func (e *env) do(t *testing.T, method, path, body string, header ...string) (*http.Response, string) {
@@ -122,12 +124,12 @@ func TestProtectedRoutesNeedSession(t *testing.T) {
 
 func TestSetupLoginFlow(t *testing.T) {
 	e := setup(t)
-	e.expect(t, "GET", "/api/state", "", 200, `{"loggedIn":false,"needsSetup":true}`)
+	e.expect(t, "GET", "/api/state", "", 200, `{"canLogin":true,"loggedIn":false,"needsSetup":true}`)
 	e.expect(t, "POST", "/api/setup", `{"secret":"no","email":"a@b.cd","password":"0123456789"}`, 401, `"wrong_secret"`)
 	e.expect(t, "POST", "/api/setup", `{"secret":"`+e.auth.SetupSecret()+`","email":"x","password":"0123456789"}`, 400, `"bad_email"`)
 	e.expect(t, "POST", "/api/setup", `{"secret":"`+e.auth.SetupSecret()+`","email":"a@b.cd","password":"short"}`, 400, `"password_length"`)
 	e.register(t)
-	e.expect(t, "GET", "/api/state", "", 200, `{"loggedIn":true,"needsSetup":false}`)
+	e.expect(t, "GET", "/api/state", "", 200, `{"canLogin":true,"loggedIn":true,"needsSetup":false}`)
 	e.expect(t, "POST", "/api/setup", `{}`, 409, `"already_set_up"`)
 	e.expect(t, "POST", "/api/logout", "", 204, "")
 	e.expect(t, "GET", "/api/agents", "", 401, "")
