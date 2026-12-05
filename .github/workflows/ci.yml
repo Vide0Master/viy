@@ -1,0 +1,46 @@
+name: CI
+
+on:
+  push:
+    branches-ignore: [dev] # publish.yml runs these checks itself
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - run: npm --prefix web ci
+      - run: npm --prefix web test
+      # Before any Go step: the page is embedded into the aggregator.
+      - run: npm --prefix web run build
+      - run: go vet ./...
+      - if: runner.os == 'Linux'
+        run: go test -race ./...
+      - if: runner.os != 'Linux'
+        run: go test ./...
+      - run: go build ./...
+      - name: Generated protocol code matches proto/
+        if: runner.os == 'Linux'
+        run: |
+          go tool buf generate
+          git diff --exit-code -- gen
+      - if: runner.os == 'Linux'
+        run: sh scripts/version_test.sh
