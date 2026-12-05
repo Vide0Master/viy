@@ -3,6 +3,7 @@ import { request } from './api'
 import { languages, type Language } from './i18n'
 import { Login } from './Login'
 import { AdminView, PublicView } from './Page'
+import { passwordMayTravel } from './rules'
 
 type Session = { needsSetup: boolean; loggedIn: boolean; canLogin: boolean }
 
@@ -63,7 +64,7 @@ export function App() {
         {session?.loggedIn ? (
           <AdminView language={language} onSessionLost={lost} />
         ) : session && signingIn ? (
-          <Login key={String(session.needsSetup)} t={t} register={session.needsSetup} canLogin={session.canLogin} onDone={refresh} />
+          <Login key={String(session.needsSetup)} t={t} register={session.needsSetup} canLogin={session.canLogin && passwordMayTravel(location)} onDone={refresh} />
         ) : session?.needsSetup ? null : (
           <PublicView language={language} />
         )}

@@ -2,9 +2,8 @@ import { useState, type FormEvent } from 'react'
 import { ApiError, errorCode, request, type Effect, type ErrorCode, type Kind, type Status } from './api'
 import { Arrows, ConfirmButton, swapped, type Act } from './Groups'
 import { languages, type Language } from './i18n'
+import { newStatus } from './rules'
 import { icons, StatusBadge, StatusIcon, statusName } from './StatusBadge'
-
-const newStatus: Status = { id: 0, name: '', icon: 'info', color: '#6b7280', effect: 'degraded', condition: { kind: 'failure', count: 1 } }
 
 type Props = { language: Language; statuses: Status[]; act: Act; onSaved: () => void }
 

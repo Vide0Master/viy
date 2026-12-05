@@ -109,6 +109,7 @@ If the proxy runs elsewhere (another machine, a container), give `--web` an addr
 ## Development
 
     go test ./...
+    npm --prefix web test
     go vet ./...
     go tool buf generate        # after editing proto/
     npm --prefix web run dev    # page with hot reload, proxies /api to 127.0.0.1:8080
