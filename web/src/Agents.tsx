@@ -1,10 +1,11 @@
 import { useRef, useState, type FormEvent } from 'react'
-import { errorCode, request, type Agent, type ErrorCode } from './api'
+import { errorCode, request, type Agent, type ErrorCode, type Service } from './api'
 import type { Strings } from './i18n'
 
-type Props = { t: Strings; locale: string; agents: Agent[]; onChanged: () => void }
+type Props = { t: Strings; locale: string; agents: Agent[]; services: Service[]; onChanged: () => void }
 
-export function Agents({ t, locale, agents, onChanged }: Props) {
+export function Agents({ t, locale, agents, services, onChanged }: Props) {
+  const checksOf = (name: string) => services.flatMap((s) => s.checks).filter((c) => c.agent === name).length
   const [created, setCreated] = useState<{ name: string; config: string }>()
   const [revoking, setRevoking] = useState<string>()
   const [error, setError] = useState<ErrorCode>()
@@ -59,7 +60,10 @@ export function Agents({ t, locale, agents, onChanged }: Props) {
               <span className={a.Online ? 'text-green-700' : 'text-orange-700'}>{a.Online ? t.online : t.offline}</span>
               {revoking === a.Name ? (
                 <span className="flex basis-full flex-wrap items-center justify-end gap-2">
-                  <span className="text-sm">{t.revokeAsk}</span>
+                  <span className="text-sm">
+                      {t.revokeAsk}
+                      {checksOf(a.Name) > 0 && ` ${t.revokeChecks}: ${checksOf(a.Name)}.`}
+                    </span>
                   <button className="button-danger" onClick={() => revoke(a.Name)}>{t.revokeYes}</button>
                   <button className="button-quiet" onClick={() => setRevoking(undefined)}>{t.cancel}</button>
                 </span>

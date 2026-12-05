@@ -5,6 +5,7 @@ import { Arrows, Groups, swapped, type Act } from './Groups'
 import { languages, type Language } from './i18n'
 import { newCheck, ServicePanel } from './ServicePanel'
 import { StatusBadge } from './StatusBadge'
+import { Statuses } from './Statuses'
 
 const bannerColor: Record<Banner, string> = {
   ok: 'bg-green-700', degraded: 'bg-amber-700', partial: 'bg-orange-700', major: 'bg-red-700', nodata: 'bg-slate-600',
@@ -170,7 +171,8 @@ export function AdminView({ language, onSessionLost }: { language: Language; onS
       </button>
 
       <Groups t={t} groups={config.groups} act={act} />
-      <Agents t={t} locale={language} agents={agents} onChanged={() => void reload()} />
+      <Statuses language={language} statuses={config.statuses} act={act} onSaved={() => void reload()} />
+      <Agents t={t} locale={language} agents={agents} services={config.services} onChanged={() => void reload()} />
 
       {editing && (
         <ServicePanel key={editing.id} language={language} service={editing} config={config} agents={agents}
