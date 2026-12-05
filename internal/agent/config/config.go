@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strconv"
 	"time"
 
 	"gopkg.in/yaml.v3"
@@ -24,6 +25,12 @@ type Config struct {
 	Checks struct {
 		Enabled bool `yaml:"enabled"`
 	} `yaml:"checks"`
+	// Docker lets container checks read the Docker socket. Whoever can use that
+	// socket controls the host, so it is off until asked for.
+	Docker struct {
+		Enabled bool   `yaml:"enabled"`
+		Socket  string `yaml:"socket"`
+	} `yaml:"docker"`
 }
 
 // Load reads path. Unknown keys are errors, so typos do not pass silently.
@@ -33,6 +40,7 @@ func Load(path string) (Config, error) {
 	c.Interval = time.Second
 	c.Host.Enabled = true
 	c.Checks.Enabled = true
+	c.Docker.Socket = "/var/run/docker.sock"
 	data, err := os.ReadFile(path)
 	if err != nil && !(errors.Is(err, os.ErrNotExist) && os.Getenv("VIY_SERVER") != "") {
 		return c, err
@@ -45,6 +53,11 @@ func Load(path string) (Config, error) {
 	for name, field := range map[string]*string{"VIY_SERVER": &c.Server, "VIY_TOKEN": &c.Token, "VIY_FINGERPRINT": &c.Fingerprint} {
 		if v := os.Getenv(name); v != "" {
 			*field = v
+		}
+	}
+	if v := os.Getenv("VIY_DOCKER"); v != "" {
+		if c.Docker.Enabled, err = strconv.ParseBool(v); err != nil {
+			return c, fmt.Errorf("VIY_DOCKER must be true or false, got %q", v)
 		}
 	}
 	err = nil

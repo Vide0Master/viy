@@ -64,6 +64,10 @@ message CheckSpec {
   uint32 timeout_s = 6;
   uint32 expect_code = 7;
   bool skip_verify = 8;
+  // expect is a piece of a TLS banner or a value a DNS answer must hold.
+  string expect = 9;
+  string record = 10;
+  string resolver = 11;
 }
 
 // CheckList replaces everything the agent was checking before.
@@ -79,4 +83,13 @@ message CheckResult {
   uint32 latency_ms = 5;
   uint32 code = 6;
   string error = 7;
+  int64 cert_expires_unix = 8;
+  Container container = 9;
+}
+
+message Container {
+  string state = 1;
+  uint32 restarts = 2;
+  double cpu_percent = 3;
+  uint64 memory_bytes = 4;
 }

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { bindCommand, buildOf, compareUrl, dayLevel, differs, niceTop, segments, stepOf, newStatus, parseNotes, passwordMayTravel, readComparison, screen } from './rules.ts'
+import { bindCommand, buildOf, compareUrl, dayLevel, daysLeft, memorySize, differs, niceTop, segments, stepOf, newStatus, parseNotes, passwordMayTravel, readComparison, screen } from './rules.ts'
 
 // "/" is what a guest sees, signed in or not; the password form and the controls exist only at "/admin".
 test('which screen an address shows', () => {
@@ -95,4 +95,13 @@ test('the step of a graph is the usual distance between its points', () => {
   const at = (...ts) => ts.map((t) => ({ t }))
   assert.equal(stepOf(at(0, 60, 120, 600, 660)), 60)
   assert.equal(stepOf(at(5)), 0)
+})
+
+test('whole days left on a certificate', () => {
+  const now = Date.parse('2026-12-06T12:00:00Z')
+  assert.deepEqual(['2026-12-20T12:00:00Z', '2026-12-07T11:00:00Z', '2026-12-05T12:00:00Z'].map((at) => daysLeft(at, now)), [14, 0, -1])
+})
+
+test('memory is told in megabytes or gigabytes', () => {
+  assert.deepEqual([0, 5 * 1024 ** 2, 1536 * 1024 ** 2].map(memorySize), ['0 MiB', '5 MiB', '1.5 GiB'])
 })

@@ -34,6 +34,9 @@ CREATE INDEX IF NOT EXISTS events_by_service ON events (service_id, at);
 // added lists the columns that tables of earlier versions lack.
 var added = []struct{ table, column, definition string }{
 	{"services", "view", "TEXT NOT NULL DEFAULT 'history'"},
+	{"checks", "expect", "TEXT NOT NULL DEFAULT ''"},
+	{"checks", "record", "TEXT NOT NULL DEFAULT ''"},
+	{"checks", "resolver", "TEXT NOT NULL DEFAULT ''"},
 }
 
 func (d *DB) migrate() error {

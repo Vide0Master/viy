@@ -539,15 +539,19 @@ func (x *Ack) GetSeq() uint64 {
 
 // CheckSpec is one probe an agent has to run.
 type CheckSpec struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            int64                  `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
-	Revision      int64                  `protobuf:"varint,2,opt,name=revision,proto3" json:"revision,omitempty"`
-	Type          string                 `protobuf:"bytes,3,opt,name=type,proto3" json:"type,omitempty"`
-	Target        string                 `protobuf:"bytes,4,opt,name=target,proto3" json:"target,omitempty"`
-	IntervalS     uint32                 `protobuf:"varint,5,opt,name=interval_s,json=intervalS,proto3" json:"interval_s,omitempty"`
-	TimeoutS      uint32                 `protobuf:"varint,6,opt,name=timeout_s,json=timeoutS,proto3" json:"timeout_s,omitempty"`
-	ExpectCode    uint32                 `protobuf:"varint,7,opt,name=expect_code,json=expectCode,proto3" json:"expect_code,omitempty"`
-	SkipVerify    bool                   `protobuf:"varint,8,opt,name=skip_verify,json=skipVerify,proto3" json:"skip_verify,omitempty"`
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	Id         int64                  `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	Revision   int64                  `protobuf:"varint,2,opt,name=revision,proto3" json:"revision,omitempty"`
+	Type       string                 `protobuf:"bytes,3,opt,name=type,proto3" json:"type,omitempty"`
+	Target     string                 `protobuf:"bytes,4,opt,name=target,proto3" json:"target,omitempty"`
+	IntervalS  uint32                 `protobuf:"varint,5,opt,name=interval_s,json=intervalS,proto3" json:"interval_s,omitempty"`
+	TimeoutS   uint32                 `protobuf:"varint,6,opt,name=timeout_s,json=timeoutS,proto3" json:"timeout_s,omitempty"`
+	ExpectCode uint32                 `protobuf:"varint,7,opt,name=expect_code,json=expectCode,proto3" json:"expect_code,omitempty"`
+	SkipVerify bool                   `protobuf:"varint,8,opt,name=skip_verify,json=skipVerify,proto3" json:"skip_verify,omitempty"`
+	// expect is a piece of a TLS banner or a value a DNS answer must hold.
+	Expect        string `protobuf:"bytes,9,opt,name=expect,proto3" json:"expect,omitempty"`
+	Record        string `protobuf:"bytes,10,opt,name=record,proto3" json:"record,omitempty"`
+	Resolver      string `protobuf:"bytes,11,opt,name=resolver,proto3" json:"resolver,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -638,6 +642,27 @@ func (x *CheckSpec) GetSkipVerify() bool {
 	return false
 }
 
+func (x *CheckSpec) GetExpect() string {
+	if x != nil {
+		return x.Expect
+	}
+	return ""
+}
+
+func (x *CheckSpec) GetRecord() string {
+	if x != nil {
+		return x.Record
+	}
+	return ""
+}
+
+func (x *CheckSpec) GetResolver() string {
+	if x != nil {
+		return x.Resolver
+	}
+	return ""
+}
+
 // CheckList replaces everything the agent was checking before.
 type CheckList struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -684,16 +709,18 @@ func (x *CheckList) GetChecks() []*CheckSpec {
 }
 
 type CheckResult struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            int64                  `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
-	Revision      int64                  `protobuf:"varint,2,opt,name=revision,proto3" json:"revision,omitempty"`
-	UnixMs        int64                  `protobuf:"varint,3,opt,name=unix_ms,json=unixMs,proto3" json:"unix_ms,omitempty"`
-	Ok            bool                   `protobuf:"varint,4,opt,name=ok,proto3" json:"ok,omitempty"`
-	LatencyMs     uint32                 `protobuf:"varint,5,opt,name=latency_ms,json=latencyMs,proto3" json:"latency_ms,omitempty"`
-	Code          uint32                 `protobuf:"varint,6,opt,name=code,proto3" json:"code,omitempty"`
-	Error         string                 `protobuf:"bytes,7,opt,name=error,proto3" json:"error,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	Id              int64                  `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	Revision        int64                  `protobuf:"varint,2,opt,name=revision,proto3" json:"revision,omitempty"`
+	UnixMs          int64                  `protobuf:"varint,3,opt,name=unix_ms,json=unixMs,proto3" json:"unix_ms,omitempty"`
+	Ok              bool                   `protobuf:"varint,4,opt,name=ok,proto3" json:"ok,omitempty"`
+	LatencyMs       uint32                 `protobuf:"varint,5,opt,name=latency_ms,json=latencyMs,proto3" json:"latency_ms,omitempty"`
+	Code            uint32                 `protobuf:"varint,6,opt,name=code,proto3" json:"code,omitempty"`
+	Error           string                 `protobuf:"bytes,7,opt,name=error,proto3" json:"error,omitempty"`
+	CertExpiresUnix int64                  `protobuf:"varint,8,opt,name=cert_expires_unix,json=certExpiresUnix,proto3" json:"cert_expires_unix,omitempty"`
+	Container       *Container             `protobuf:"bytes,9,opt,name=container,proto3" json:"container,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *CheckResult) Reset() {
@@ -775,6 +802,88 @@ func (x *CheckResult) GetError() string {
 	return ""
 }
 
+func (x *CheckResult) GetCertExpiresUnix() int64 {
+	if x != nil {
+		return x.CertExpiresUnix
+	}
+	return 0
+}
+
+func (x *CheckResult) GetContainer() *Container {
+	if x != nil {
+		return x.Container
+	}
+	return nil
+}
+
+type Container struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	State         string                 `protobuf:"bytes,1,opt,name=state,proto3" json:"state,omitempty"`
+	Restarts      uint32                 `protobuf:"varint,2,opt,name=restarts,proto3" json:"restarts,omitempty"`
+	CpuPercent    float64                `protobuf:"fixed64,3,opt,name=cpu_percent,json=cpuPercent,proto3" json:"cpu_percent,omitempty"`
+	MemoryBytes   uint64                 `protobuf:"varint,4,opt,name=memory_bytes,json=memoryBytes,proto3" json:"memory_bytes,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Container) Reset() {
+	*x = Container{}
+	mi := &file_viy_v1_agent_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Container) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Container) ProtoMessage() {}
+
+func (x *Container) ProtoReflect() protoreflect.Message {
+	mi := &file_viy_v1_agent_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Container.ProtoReflect.Descriptor instead.
+func (*Container) Descriptor() ([]byte, []int) {
+	return file_viy_v1_agent_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *Container) GetState() string {
+	if x != nil {
+		return x.State
+	}
+	return ""
+}
+
+func (x *Container) GetRestarts() uint32 {
+	if x != nil {
+		return x.Restarts
+	}
+	return 0
+}
+
+func (x *Container) GetCpuPercent() float64 {
+	if x != nil {
+		return x.CpuPercent
+	}
+	return 0
+}
+
+func (x *Container) GetMemoryBytes() uint64 {
+	if x != nil {
+		return x.MemoryBytes
+	}
+	return 0
+}
+
 var File_viy_v1_agent_proto protoreflect.FileDescriptor
 
 const file_viy_v1_agent_proto_rawDesc = "" +
@@ -810,7 +919,7 @@ const file_viy_v1_agent_proto_rawDesc = "" +
 	"\n" +
 	"agent_name\x18\x01 \x01(\tR\tagentName\"\x17\n" +
 	"\x03Ack\x12\x10\n" +
-	"\x03seq\x18\x01 \x01(\x04R\x03seq\"\xe1\x01\n" +
+	"\x03seq\x18\x01 \x01(\x04R\x03seq\"\xad\x02\n" +
 	"\tCheckSpec\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x1a\n" +
 	"\brevision\x18\x02 \x01(\x03R\brevision\x12\x12\n" +
@@ -822,9 +931,13 @@ const file_viy_v1_agent_proto_rawDesc = "" +
 	"\vexpect_code\x18\a \x01(\rR\n" +
 	"expectCode\x12\x1f\n" +
 	"\vskip_verify\x18\b \x01(\bR\n" +
-	"skipVerify\"6\n" +
+	"skipVerify\x12\x16\n" +
+	"\x06expect\x18\t \x01(\tR\x06expect\x12\x16\n" +
+	"\x06record\x18\n" +
+	" \x01(\tR\x06record\x12\x1a\n" +
+	"\bresolver\x18\v \x01(\tR\bresolver\"6\n" +
 	"\tCheckList\x12)\n" +
-	"\x06checks\x18\x01 \x03(\v2\x11.viy.v1.CheckSpecR\x06checks\"\xab\x01\n" +
+	"\x06checks\x18\x01 \x03(\v2\x11.viy.v1.CheckSpecR\x06checks\"\x88\x02\n" +
 	"\vCheckResult\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x1a\n" +
 	"\brevision\x18\x02 \x01(\x03R\brevision\x12\x17\n" +
@@ -833,7 +946,15 @@ const file_viy_v1_agent_proto_rawDesc = "" +
 	"\n" +
 	"latency_ms\x18\x05 \x01(\rR\tlatencyMs\x12\x12\n" +
 	"\x04code\x18\x06 \x01(\rR\x04code\x12\x14\n" +
-	"\x05error\x18\a \x01(\tR\x05error2J\n" +
+	"\x05error\x18\a \x01(\tR\x05error\x12*\n" +
+	"\x11cert_expires_unix\x18\b \x01(\x03R\x0fcertExpiresUnix\x12/\n" +
+	"\tcontainer\x18\t \x01(\v2\x11.viy.v1.ContainerR\tcontainer\"\x81\x01\n" +
+	"\tContainer\x12\x14\n" +
+	"\x05state\x18\x01 \x01(\tR\x05state\x12\x1a\n" +
+	"\brestarts\x18\x02 \x01(\rR\brestarts\x12\x1f\n" +
+	"\vcpu_percent\x18\x03 \x01(\x01R\n" +
+	"cpuPercent\x12!\n" +
+	"\fmemory_bytes\x18\x04 \x01(\x04R\vmemoryBytes2J\n" +
 	"\fAgentService\x12:\n" +
 	"\aConnect\x12\x14.viy.v1.AgentMessage\x1a\x15.viy.v1.ServerMessage(\x010\x01B-Z+github.com/Vide0Master/viy/gen/viy/v1;viyv1b\x06proto3"
 
@@ -849,7 +970,7 @@ func file_viy_v1_agent_proto_rawDescGZIP() []byte {
 	return file_viy_v1_agent_proto_rawDescData
 }
 
-var file_viy_v1_agent_proto_msgTypes = make([]protoimpl.MessageInfo, 11)
+var file_viy_v1_agent_proto_msgTypes = make([]protoimpl.MessageInfo, 12)
 var file_viy_v1_agent_proto_goTypes = []any{
 	(*AgentMessage)(nil),  // 0: viy.v1.AgentMessage
 	(*ServerMessage)(nil), // 1: viy.v1.ServerMessage
@@ -862,6 +983,7 @@ var file_viy_v1_agent_proto_goTypes = []any{
 	(*CheckSpec)(nil),     // 8: viy.v1.CheckSpec
 	(*CheckList)(nil),     // 9: viy.v1.CheckList
 	(*CheckResult)(nil),   // 10: viy.v1.CheckResult
+	(*Container)(nil),     // 11: viy.v1.Container
 }
 var file_viy_v1_agent_proto_depIdxs = []int32{
 	2,  // 0: viy.v1.AgentMessage.hello:type_name -> viy.v1.Hello
@@ -873,13 +995,14 @@ var file_viy_v1_agent_proto_depIdxs = []int32{
 	3,  // 6: viy.v1.MetricBatch.samples:type_name -> viy.v1.Sample
 	10, // 7: viy.v1.MetricBatch.results:type_name -> viy.v1.CheckResult
 	8,  // 8: viy.v1.CheckList.checks:type_name -> viy.v1.CheckSpec
-	0,  // 9: viy.v1.AgentService.Connect:input_type -> viy.v1.AgentMessage
-	1,  // 10: viy.v1.AgentService.Connect:output_type -> viy.v1.ServerMessage
-	10, // [10:11] is the sub-list for method output_type
-	9,  // [9:10] is the sub-list for method input_type
-	9,  // [9:9] is the sub-list for extension type_name
-	9,  // [9:9] is the sub-list for extension extendee
-	0,  // [0:9] is the sub-list for field type_name
+	11, // 9: viy.v1.CheckResult.container:type_name -> viy.v1.Container
+	0,  // 10: viy.v1.AgentService.Connect:input_type -> viy.v1.AgentMessage
+	1,  // 11: viy.v1.AgentService.Connect:output_type -> viy.v1.ServerMessage
+	11, // [11:12] is the sub-list for method output_type
+	10, // [10:11] is the sub-list for method input_type
+	10, // [10:10] is the sub-list for extension type_name
+	10, // [10:10] is the sub-list for extension extendee
+	0,  // [0:10] is the sub-list for field type_name
 }
 
 func init() { file_viy_v1_agent_proto_init() }
@@ -903,7 +1026,7 @@ func file_viy_v1_agent_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_viy_v1_agent_proto_rawDesc), len(file_viy_v1_agent_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   11,
+			NumMessages:   12,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

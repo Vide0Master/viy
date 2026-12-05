@@ -7,11 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
-	"net"
-	"net/url"
 	"slices"
-	"strconv"
-	"strings"
 
 	"github.com/Vide0Master/viy/internal/status"
 )
@@ -26,7 +22,7 @@ type Group struct {
 type Check struct {
 	ID       int64  `json:"id"`
 	Revision int64  `json:"revision"`
-	Type     string `json:"type"` // "http" or "tcp"
+	Type     string `json:"type"` // "http", "tcp", "tls", "dns" or "docker"
 	Target   string `json:"target"`
 	Agent    string `json:"agent"`    // "" is nobody
 	Interval int    `json:"interval"` // seconds
@@ -35,6 +31,10 @@ type Check struct {
 	ExpectCode int                       `json:"expectCode"`
 	SkipVerify bool                      `json:"skipVerify"`
 	Overrides  map[int64]status.Override `json:"overrides,omitempty"`
+	// Expect is a piece of a TLS banner or a value a DNS answer must hold.
+	Expect   string `json:"expect"`
+	Record   string `json:"record"`   // DNS record type
+	Resolver string `json:"resolver"` // DNS server, "" is the agent's own
 }
 
 type Service struct {
@@ -94,7 +94,7 @@ func loadChecks(ctx context.Context, q rowQuerier, add func(service int64, c Che
 		var service int64
 		var overrides string
 		if err := r.Scan(&service, &c.ID, &c.Revision, &c.Type, &c.Target, &c.Agent, &c.Interval, &c.Timeout,
-			&c.ExpectCode, &c.SkipVerify, &overrides); err != nil {
+			&c.ExpectCode, &c.SkipVerify, &overrides, &c.Expect, &c.Record, &c.Resolver); err != nil {
 			return err
 		}
 		if err := fromJSON(overrides, &c.Overrides); err != nil {
@@ -105,7 +105,7 @@ func loadChecks(ctx context.Context, q rowQuerier, add func(service int64, c Che
 		}
 		add(service, c)
 		return nil
-	}, `SELECT service_id, id, revision, type, target, agent, interval_s, timeout_s, expect_code, skip_verify, overrides
+	}, `SELECT service_id, id, revision, type, target, agent, interval_s, timeout_s, expect_code, skip_verify, overrides, expect, record, resolver
 		FROM checks `+where+` ORDER BY position, id`, args...)
 }
 
@@ -224,6 +224,7 @@ func (d *DB) SaveService(ctx context.Context, s *Service) error {
 func same(a, b Check) bool {
 	return a.Type == b.Type && a.Target == b.Target && a.Agent == b.Agent && a.Interval == b.Interval &&
 		a.Timeout == b.Timeout && a.ExpectCode == b.ExpectCode && a.SkipVerify == b.SkipVerify &&
+		a.Expect == b.Expect && a.Record == b.Record && a.Resolver == b.Resolver &&
 		maps.Equal(a.Overrides, b.Overrides)
 }
 
@@ -232,14 +233,15 @@ func writeCheck(ctx context.Context, tx *sql.Tx, service int64, c *Check, positi
 	if err != nil {
 		return err
 	}
-	args := []any{service, c.Revision, c.Type, c.Target, c.Agent, c.Interval, c.Timeout, c.ExpectCode, c.SkipVerify, overrides, position}
+	args := []any{service, c.Revision, c.Type, c.Target, c.Agent, c.Interval, c.Timeout, c.ExpectCode, c.SkipVerify, overrides, position,
+		c.Expect, c.Record, c.Resolver}
 	if c.ID != 0 {
 		_, err = tx.ExecContext(ctx, `UPDATE checks SET service_id = ?, revision = ?, type = ?, target = ?, agent = ?, interval_s = ?,
-			timeout_s = ?, expect_code = ?, skip_verify = ?, overrides = ?, position = ? WHERE id = ?`, append(args, c.ID)...)
+			timeout_s = ?, expect_code = ?, skip_verify = ?, overrides = ?, position = ?, expect = ?, record = ?, resolver = ? WHERE id = ?`, append(args, c.ID)...)
 		return err
 	}
 	res, err := tx.ExecContext(ctx, `INSERT INTO checks (service_id, revision, type, target, agent, interval_s, timeout_s,
-		expect_code, skip_verify, overrides, position) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, args...)
+		expect_code, skip_verify, overrides, position, expect, record, resolver) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, args...)
 	if err != nil {
 		return err
 	}
@@ -250,22 +252,8 @@ func writeCheck(ctx context.Context, tx *sql.Tx, service int64, c *Check, positi
 // checkCheck validates one check and normalises it.
 func checkCheck(ctx context.Context, tx *sql.Tx, c *Check, i int) error {
 	bad := func(field string) error { return Invalid{fmt.Sprintf("checks.%d.%s", i, field)} }
-	c.Target = strings.TrimSpace(c.Target)
-	switch c.Type {
-	case "http":
-		u, err := url.Parse(c.Target)
-		if err != nil || u.Scheme != "http" && u.Scheme != "https" || u.Hostname() == "" || strings.ContainsAny(c.Target, " \t\r\n") {
-			return bad("target")
-		}
-	case "tcp":
-		host, port, err := net.SplitHostPort(c.Target)
-		n, errPort := strconv.Atoi(port)
-		if err != nil || errPort != nil || host == "" || n < 1 || n > 65535 || strings.ContainsAny(c.Target, " \t\r\n/") {
-			return bad("target")
-		}
-		c.ExpectCode, c.SkipVerify = 0, false
-	default:
-		return bad("type")
+	if field := checkTarget(c); field != "" {
+		return bad(field)
 	}
 	if c.Interval < 5 || c.Interval > 3600 {
 		return bad("interval")
@@ -292,7 +280,7 @@ func checkCheck(ctx context.Context, tx *sql.Tx, c *Check, i int) error {
 func checkOverrides(ctx context.Context, tx *sql.Tx, c *Check, bad func(string) error) error {
 	kept := map[int64]status.Override{}
 	for id, o := range c.Overrides {
-		if o.Count < 0 || o.Count > status.MaxCount || o.Millis < 0 || o.Millis > status.MaxMillis {
+		if o.Count < 0 || o.Count > status.MaxCount || o.Millis < 0 || o.Millis > status.MaxMillis || o.Days < 0 || o.Days > status.MaxDays {
 			return bad("overrides")
 		}
 		if o.Codes != "" {

@@ -24,16 +24,44 @@ func (d *DB) seed() error {
 	ctx := context.Background()
 	return d.tx(ctx, func(tx *sql.Tx) error {
 		var n int
-		if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM statuses`).Scan(&n); err != nil || n != 0 {
+		if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM statuses`).Scan(&n); err != nil {
 			return err
 		}
-		for i, s := range status.Builtins() {
-			if err := insertStatus(ctx, tx, &s, i); err != nil {
-				return err
+		if n == 0 {
+			for i, s := range status.Builtins() {
+				if err := insertStatus(ctx, tx, &s, i); err != nil {
+					return err
+				}
 			}
 		}
-		return nil
+		return addExpiring(ctx, tx, n != 0)
 	})
+}
+
+// addExpiring gives an earlier installation the certificate status, once: one
+// the admin deleted must not come back.
+func addExpiring(ctx context.Context, tx *sql.Tx, earlier bool) error {
+	res, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO settings (key, value) VALUES ('builtin.expiring', 'true')`)
+	if err != nil {
+		return err
+	}
+	if added, err := res.RowsAffected(); err != nil || added == 0 || !earlier {
+		return err
+	}
+	// Just before "up", so it shows on a check that otherwise passes.
+	var position int
+	if err := tx.QueryRowContext(ctx, `SELECT position FROM statuses WHERE builtin = 'up'`).Scan(&position); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE statuses SET position = position + 1 WHERE position >= ?`, position); err != nil {
+		return err
+	}
+	for _, s := range status.Builtins() {
+		if s.Builtin == "expiring" {
+			return insertStatus(ctx, tx, &s, position)
+		}
+	}
+	return nil
 }
 
 func insertStatus(ctx context.Context, tx *sql.Tx, s *status.Status, position int) error {
@@ -159,7 +187,7 @@ func (d *DB) DeleteStatus(ctx context.Context, id int64) error {
 		if err != nil {
 			return err
 		}
-		if builtin != "" && builtin != "slow" {
+		if builtin != "" && builtin != "slow" && builtin != "expiring" {
 			return ErrBuiltin
 		}
 		if _, err := tx.ExecContext(ctx, `DELETE FROM statuses WHERE id = ?`, id); err != nil {

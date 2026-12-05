@@ -13,17 +13,17 @@ export type Agent = {
 }
 
 export type Effect = 'ok' | 'degraded' | 'outage'
-export type Kind = 'success' | 'failure' | 'slower' | 'code'
-export type Override = { count?: number; ms?: number; codes?: string }
+export type Kind = 'success' | 'failure' | 'slower' | 'code' | 'expiring'
+export type Override = { count?: number; ms?: number; codes?: string; days?: number }
 export type StatusLook = {
   id: number
-  builtin?: 'down' | 'slow' | 'up' | 'nodata'
+  builtin?: 'down' | 'slow' | 'expiring' | 'up' | 'nodata'
   name: string
   translations?: Record<string, string>
   icon: string
   color: string
 }
-export type Status = StatusLook & { effect: Effect | ''; condition: { kind: Kind | ''; count: number; ms?: number; codes?: string } }
+export type Status = StatusLook & { effect: Effect | ''; condition: { kind: Kind | ''; count: number; ms?: number; codes?: string; days?: number } }
 export type Banner = 'ok' | 'degraded' | 'partial' | 'major' | 'nodata'
 export type PublicPage = {
   banner: Banner
@@ -37,7 +37,7 @@ export type ServiceHistory = Uptime & { name: string; checks: { id: number; type
 export type HistorySettings = { days: number; pageDays: number }
 export type Check = {
   id?: number
-  type: 'http' | 'tcp'
+  type: 'http' | 'tcp' | 'tls' | 'dns' | 'docker'
   target: string
   agent: string
   interval: number
@@ -45,11 +45,15 @@ export type Check = {
   expectCode: number
   skipVerify: boolean
   overrides?: Record<string, Override>
+  expect: string
+  record: string
+  resolver: string
 }
+export type Container = { state: string; restarts: number; cpuPercent: number; memoryBytes: number }
 export type Service = { id: number; name: string; group: number; rule: 'all' | 'any'; view: 'history' | 'status'; checks: Check[] }
 export type Group = { id: number; name: string }
 export type Config = { statuses: Status[]; groups: Group[]; services: Service[] }
-export type Observation = { at: string; ok: boolean; latencyNs: number; code?: number; error?: string }
+export type Observation = { at: string; ok: boolean; latencyNs: number; code?: number; error?: string; certExpires?: string; container?: Container }
 export type CheckState = { id: number; status: number; last?: Observation }
 export type LiveState = { banner: Banner; services: { id: number; status: number; checks: CheckState[] }[] }
 

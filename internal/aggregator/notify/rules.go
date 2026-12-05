@@ -11,9 +11,9 @@ import (
 var icons = map[status.Effect]string{status.OK: "🟩", status.Degraded: "⚠️", status.Outage: "‼️"}
 
 var builtinNames = map[string]map[string]string{
-	"en": {"down": "Down", "slow": "Slow", "up": "Operational", "nodata": "No data"},
-	"uk": {"down": "Не працює", "slow": "Повільно", "up": "Працює", "nodata": "Немає даних"},
-	"ru": {"down": "Не работает", "slow": "Медленно", "up": "Работает", "nodata": "Нет данных"},
+	"en": {"down": "Down", "slow": "Slow", "expiring": "Certificate expires soon", "up": "Operational", "nodata": "No data"},
+	"uk": {"down": "Не працює", "slow": "Повільно", "expiring": "Сертифікат скоро закінчується", "up": "Працює", "nodata": "Немає даних"},
+	"ru": {"down": "Не работает", "slow": "Медленно", "expiring": "Сертификат скоро истекает", "up": "Работает", "nodata": "Нет данных"},
 }
 
 // definition finds a status by ID; 0, or one that is gone, is "no data".

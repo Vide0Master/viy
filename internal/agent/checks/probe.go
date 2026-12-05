@@ -20,8 +20,16 @@ const (
 	maxError       = 200
 )
 
-// Probe runs one check once. The caller stamps the time.
+// Prober runs checks. Docker is nil unless this agent may read the Docker socket.
+type Prober struct{ Docker *Docker }
+
+// Probe runs one check once, without Docker.
 func Probe(ctx context.Context, spec *viyv1.CheckSpec) *viyv1.CheckResult {
+	return Prober{}.Probe(ctx, spec)
+}
+
+// Probe runs one check once. The caller stamps the time.
+func (p Prober) Probe(ctx context.Context, spec *viyv1.CheckSpec) *viyv1.CheckResult {
 	timeout := time.Duration(spec.TimeoutS) * time.Second
 	if timeout <= 0 {
 		timeout = defaultTimeout
@@ -36,10 +44,19 @@ func Probe(ctx context.Context, spec *viyv1.CheckSpec) *viyv1.CheckResult {
 		err = probeHTTP(ctx, spec, r)
 	case "tcp":
 		err = probeTCP(ctx, spec.Target)
+	case "tls":
+		err = probeTLS(ctx, spec, r)
+	case "dns":
+		err = probeDNS(ctx, spec)
+	case "docker":
+		err = p.Docker.probe(ctx, spec.Target, r)
 	default:
 		err = fmt.Errorf("this agent cannot run %q checks", spec.Type)
 	}
-	r.LatencyMs = uint32(time.Since(start).Milliseconds())
+	// A Docker check times itself: gathering CPU figures takes a second of its own.
+	if spec.Type != "docker" {
+		r.LatencyMs = uint32(time.Since(start).Milliseconds())
+	}
 	if r.Ok = err == nil; !r.Ok {
 		r.Error = short(err.Error())
 	}
@@ -86,6 +103,9 @@ func probeHTTP(ctx context.Context, spec *viyv1.CheckSpec, r *viyv1.CheckResult)
 		return err
 	}
 	_ = res.Body.Close()
+	if res.TLS != nil {
+		r.CertExpiresUnix = expiry(res.TLS.PeerCertificates)
+	}
 	r.Code = uint32(res.StatusCode)
 	ok := res.StatusCode >= 200 && res.StatusCode < 400
 	if spec.ExpectCode != 0 {

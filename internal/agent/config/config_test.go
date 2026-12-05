@@ -83,6 +83,24 @@ func TestEnvironmentWithoutFile(t *testing.T) {
 	}
 }
 
+func TestDockerIsOffUntilAsked(t *testing.T) {
+	c, err := load(t, base)
+	if err != nil || c.Docker.Enabled || c.Docker.Socket != "/var/run/docker.sock" {
+		t.Fatalf("got %+v, %v", c.Docker, err)
+	}
+	if c, err = load(t, base+"docker:\n  enabled: true\n  socket: /run/x.sock\n"); err != nil || !c.Docker.Enabled || c.Docker.Socket != "/run/x.sock" {
+		t.Fatalf("got %+v, %v", c.Docker, err)
+	}
+	t.Setenv("VIY_DOCKER", "true")
+	if c, err = load(t, base); err != nil || !c.Docker.Enabled {
+		t.Fatalf("got %+v, %v", c.Docker, err)
+	}
+	t.Setenv("VIY_DOCKER", "yes please")
+	if _, err = load(t, base); err == nil || !strings.Contains(err.Error(), "VIY_DOCKER") {
+		t.Fatal(err)
+	}
+}
+
 func TestEnvironmentOverridesFile(t *testing.T) {
 	t.Setenv("VIY_TOKEN", "fresh")
 	t.Setenv("VIY_FINGERPRINT", "")

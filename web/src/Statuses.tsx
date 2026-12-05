@@ -133,13 +133,19 @@ function StatusEditor({ language, status, onClose, onSaved }: { language: Langua
           <label className={label}>
             {t.condition}
             <select className="input font-normal" value={draft.condition.kind} onChange={(e) => setCondition({ kind: e.target.value as Kind })}>
-              {(['success', 'failure', 'slower', 'code'] as const).map((v) => <option key={v} value={v}>{t.kinds[v]}</option>)}
+              {(['success', 'failure', 'slower', 'code', 'expiring'] as const).map((v) => <option key={v} value={v}>{t.kinds[v]}</option>)}
             </select>
           </label>
           {draft.condition.kind === 'slower' && (
             <label className={label}>
               {t.slowerThan}
               <input type="number" className="input font-normal" value={draft.condition.ms || ''} onChange={(e) => setCondition({ ms: Number(e.target.value) })} />
+            </label>
+          )}
+          {draft.condition.kind === 'expiring' && (
+            <label className={label}>
+              {t.days}
+              <input type="number" className="input font-normal" value={draft.condition.days || ''} placeholder="14" onChange={(e) => setCondition({ days: Number(e.target.value) })} />
             </label>
           )}
           {draft.condition.kind === 'code' && (

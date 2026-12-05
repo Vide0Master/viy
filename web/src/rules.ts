@@ -96,3 +96,10 @@ export function niceTop(max: number) {
   const unit = 10 ** Math.floor(Math.log10(max))
   return [1, 2, 5, 10].map((m) => m * unit).find((top) => top >= max)!
 }
+
+export const daysLeft = (until: string, now: number) => Math.floor((Date.parse(until) - now) / 86_400_000)
+
+export function memorySize(bytes: number) {
+  const mib = bytes / 1024 ** 2
+  return mib < 1024 ? `${Math.round(mib)} MiB` : `${Math.round((mib / 1024) * 10) / 10} GiB`
+}

@@ -3,6 +3,7 @@ package db
 import (
 	"database/sql"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -168,5 +169,40 @@ func TestHistorySettings(t *testing.T) {
 		if d.SaveHistory(ctx, bad) == nil {
 			t.Fatal("accepted", bad)
 		}
+	}
+}
+
+// An installation from an earlier version gets the certificate status once; deleting it sticks.
+func TestExpiringStatusIsAddedOnce(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "viy.db")
+	d := open(t, path)
+	for _, q := range []string{`DELETE FROM statuses WHERE builtin = 'expiring'`, `DELETE FROM settings WHERE key = 'builtin.expiring'`} {
+		if _, err := d.SQL.Exec(q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	d.Close()
+	d = open(t, path)
+	names := func() (out []string) {
+		all, err := d.Statuses(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, s := range all {
+			out = append(out, s.Builtin)
+		}
+		return out
+	}
+	if got := strings.Join(names(), " "); got != "down slow expiring up nodata" {
+		t.Fatal(got)
+	}
+	all, _ := d.Statuses(ctx)
+	if err := d.DeleteStatus(ctx, all[2].ID); err != nil {
+		t.Fatal(err)
+	}
+	d.Close()
+	d = open(t, path)
+	if got := strings.Join(names(), " "); got != "down slow up nodata" {
+		t.Fatal(got)
 	}
 }

@@ -67,8 +67,20 @@ func Run(ctx context.Context, cfg config.Config, collect Collector) error {
 	// One scheduler for the whole run: checks carry on while the aggregator is away.
 	var sched *checks.Scheduler
 	if cfg.Checks.Enabled {
-		sched = checks.New(ctx, checks.Probe, buf.PushResult, now)
+		var prober checks.Prober
+		if cfg.Docker.Enabled {
+			prober.Docker = checks.NewDocker(cfg.Docker.Socket)
+		}
+		sched = checks.New(ctx, prober.Probe, buf.PushResult, now)
 		defer sched.Close()
+		if prober.Docker != nil {
+			watching := make(chan struct{})
+			defer func() { <-watching }()
+			go func() {
+				defer close(watching)
+				prober.Docker.Watch(ctx, sched.Poke)
+			}()
+		}
 	}
 
 	backoff := minBackoff

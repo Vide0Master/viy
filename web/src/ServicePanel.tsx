@@ -2,10 +2,14 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'rea
 import { ApiError, errorCode, request, type Agent, type Check, type CheckState, type Config, type ErrorCode, type Override, type Service } from './api'
 import { ConfirmButton } from './Groups'
 import { languages, type Language } from './i18n'
+import { daysLeft, memorySize } from './rules'
 import { StatusBadge, statusName } from './StatusBadge'
 
 export const newCheck = (agent = ''): Check =>
-  ({ type: 'http', target: '', agent, interval: 30, timeout: 5, expectCode: 0, skipVerify: false })
+  ({ type: 'http', target: '', agent, interval: 30, timeout: 5, expectCode: 0, skipVerify: false, expect: '', record: 'A', resolver: '' })
+
+const placeholders = { http: 'https://example.com/health', tcp: 'example.com:5432', tls: 'example.com:465', dns: 'example.com', docker: 'web' }
+const records = ['A', 'AAAA', 'CNAME', 'MX', 'TXT', 'NS']
 
 type Props = {
   language: Language
@@ -38,7 +42,7 @@ export function ServicePanel({ language, service, config, agents, live, onClose,
     const own: Record<string, Override> = draft.checks[i].overrides ?? {}
     const next: Override = { ...own[status], ...change }
     const overrides: Record<string, Override> = { ...own, [status]: next }
-    if (!next.count && !next.ms && !next.codes) delete overrides[status]
+    if (!next.count && !next.ms && !next.codes && !next.days) delete overrides[status]
     setCheck(i, { overrides })
   }
 
@@ -116,18 +120,33 @@ export function ServicePanel({ language, service, config, agents, live, onClose,
               <legend className="px-1 font-semibold">{t.check} {i + 1}</legend>
               {hint(`${at}.id`)}
               {field(t.type, `${at}.type`, (
-                <select className="input" value={c.type} onChange={(e) => setCheck(i, { type: e.target.value as Check['type'] })}>
+                <select className="input" value={c.type} onChange={(e) => setCheck(i, { type: e.target.value as Check['type'], record: c.record || 'A' })}>
                   <option value="http">HTTP</option>
                   <option value="tcp">TCP</option>
+                  <option value="tls">TLS</option>
+                  <option value="dns">DNS</option>
+                  <option value="docker">Docker</option>
                 </select>
               ))}
               {field(t.target, `${at}.target`, (
                 <>
                   <input className="input font-mono text-sm" value={c.target} onChange={(e) => setCheck(i, { target: e.target.value })}
-                    placeholder={c.type === 'http' ? 'https://example.com/health' : 'example.com:25565'} />
-                  <span className="text-sm text-slate-500">{t.targetHint}</span>
+                    placeholder={placeholders[c.type]} />
+                  <span className="text-sm text-slate-500">{c.type === 'docker' ? t.dockerHint : t.targetHint}</span>
                 </>
               ))}
+              {c.type === 'dns' && (
+                <>
+                  {field(t.record, `${at}.record`, (
+                    <select className="input" value={c.record} onChange={(e) => setCheck(i, { record: e.target.value })}>
+                      {records.map((r) => <option key={r} value={r}>{r}</option>)}
+                    </select>
+                  ))}
+                  {field(t.expectValue, `${at}.expect`, <input className="input font-mono text-sm" value={c.expect} onChange={(e) => setCheck(i, { expect: e.target.value })} />)}
+                  {field(t.resolver, `${at}.resolver`, <input className="input font-mono text-sm" value={c.resolver} placeholder="1.1.1.1" onChange={(e) => setCheck(i, { resolver: e.target.value })} />)}
+                </>
+              )}
+              {c.type === 'tls' && field(t.expectBanner, `${at}.expect`, <input className="input font-mono text-sm" value={c.expect} onChange={(e) => setCheck(i, { expect: e.target.value })} />)}
               {field(t.agent, `${at}.agent`, (
                 <select className="input" value={c.agent} onChange={(e) => setCheck(i, { agent: e.target.value })}>
                   <option value="">{t.noAgent}</option>
@@ -138,14 +157,12 @@ export function ServicePanel({ language, service, config, agents, live, onClose,
                 {field(t.interval, `${at}.interval`, number(c.interval, (n) => setCheck(i, { interval: n })))}
                 {field(t.timeout, `${at}.timeout`, number(c.timeout, (n) => setCheck(i, { timeout: n })))}
               </div>
-              {c.type === 'http' && (
-                <>
-                  {field(t.expectCode, `${at}.expectCode`, number(c.expectCode, (n) => setCheck(i, { expectCode: n })))}
-                  <label className="flex items-center gap-2 text-sm">
-                    <input type="checkbox" checked={c.skipVerify} onChange={(e) => setCheck(i, { skipVerify: e.target.checked })} />
-                    {t.skipVerify}
-                  </label>
-                </>
+              {c.type === 'http' && field(t.expectCode, `${at}.expectCode`, number(c.expectCode, (n) => setCheck(i, { expectCode: n })))}
+              {(c.type === 'http' || c.type === 'tls') && (
+                <label className="flex items-center gap-2 text-sm">
+                  <input type="checkbox" checked={c.skipVerify} onChange={(e) => setCheck(i, { skipVerify: e.target.checked })} />
+                  {t.skipVerify}
+                </label>
               )}
               <details open={error?.field === `${at}.overrides` || undefined}>
                 <summary className="cursor-pointer text-sm font-medium">{t.thresholds}</summary>
@@ -169,6 +186,13 @@ export function ServicePanel({ language, service, config, agents, live, onClose,
                               placeholder={String(s.condition.ms)} onChange={(e) => setOverride(i, s.id, { ms: Number(e.target.value) })} />
                           </label>
                         )}
+                        {s.condition.kind === 'expiring' && (
+                          <label className="flex flex-col text-sm">
+                            {t.days}
+                            <input type="number" className="input" aria-label={`${label}: ${t.days}`} value={own?.days || ''}
+                              placeholder={String(s.condition.days)} onChange={(e) => setOverride(i, s.id, { days: Number(e.target.value) })} />
+                          </label>
+                        )}
                         {s.condition.kind === 'code' && (
                           <label className="flex flex-col text-sm">
                             {t.codes}
@@ -188,6 +212,12 @@ export function ServicePanel({ language, service, config, agents, live, onClose,
                     <span className="break-words">
                       {seen.last.ok ? t.passed : t.failed} · {Math.round(seen.last.latencyNs / 1e6)} {t.ms}
                       {seen.last.code ? ` · ${t.code} ${seen.last.code}` : ''} · {new Date(seen.last.at).toLocaleTimeString(language)}
+                      {seen.last.certExpires && ` · ${t.certificateDays}: ${daysLeft(seen.last.certExpires, Date.now())}`}
+                      {seen.last.container && (
+                        <span className="block">
+                          {seen.last.container.state} · {t.restarts}: {seen.last.container.restarts} · CPU {Math.round(seen.last.container.cpuPercent * 10) / 10}% · {memorySize(seen.last.container.memoryBytes)}
+                        </span>
+                      )}
                       {seen.last.error && <span className="block text-red-700">{seen.last.error}</span>}
                     </span>
                   ) : t.noResult}

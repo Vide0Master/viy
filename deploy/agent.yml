@@ -16,6 +16,10 @@ services:
       VIY_TOKEN: ${VIY_TOKEN:?set VIY_TOKEN in .env}
       VIY_FINGERPRINT: ${VIY_FINGERPRINT:?set VIY_FINGERPRINT in .env}
       VIY_DISK_PATH: /host/disk
+      VIY_DOCKER: ${VIY_DOCKER:-}
+    # For Docker checks, uncomment this and the socket below; see .env.example.
+    #group_add: ["${VIY_DOCKER_GID}"]
     volumes:
       # Any file on the server's system disk shows how full that disk is.
       - /etc/hostname:/host/disk:ro
+      #- /var/run/docker.sock:/var/run/docker.sock

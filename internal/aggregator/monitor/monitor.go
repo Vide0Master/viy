@@ -97,7 +97,8 @@ func (m *Monitor) Specs(agent string) []*viyv1.CheckSpec {
 				continue
 			}
 			out = append(out, &viyv1.CheckSpec{Id: c.ID, Revision: c.Revision, Type: c.Type, Target: c.Target,
-				IntervalS: uint32(c.Interval), TimeoutS: uint32(c.Timeout), ExpectCode: uint32(c.ExpectCode), SkipVerify: c.SkipVerify})
+				IntervalS: uint32(c.Interval), TimeoutS: uint32(c.Timeout), ExpectCode: uint32(c.ExpectCode), SkipVerify: c.SkipVerify,
+				Expect: c.Expect, Record: c.Record, Resolver: c.Resolver})
 		}
 	}
 	return out
@@ -131,8 +132,7 @@ func (m *Monitor) Report(agent string, results []*viyv1.CheckResult, offset time
 				r.history, r.sent, r.state = nil, nil, 0
 			}
 		}
-		r.history = append(r.history, status.Observation{At: at, OK: res.Ok,
-			Latency: time.Duration(res.LatencyMs) * time.Millisecond, Code: int(res.Code), Error: res.Error})
+		r.history = append(r.history, observation(at, res))
 		r.sent = append(r.sent, res.UnixMs)
 		if m.Record != nil {
 			m.Record(res.Id, at, float64(res.LatencyMs), res.Ok)
@@ -142,6 +142,18 @@ func (m *Monitor) Report(agent string, results []*viyv1.CheckResult, offset time
 		}
 		r.state = status.Evaluate(m.defs, r.check.Overrides, r.history, r.state)
 	}
+}
+
+func observation(at time.Time, res *viyv1.CheckResult) status.Observation {
+	o := status.Observation{At: at, OK: res.Ok,
+		Latency: time.Duration(res.LatencyMs) * time.Millisecond, Code: int(res.Code), Error: res.Error}
+	if res.CertExpiresUnix > 0 {
+		o.CertExpires = time.Unix(res.CertExpiresUnix, 0).UTC()
+	}
+	if c := res.Container; c != nil {
+		o.Container = &status.Container{State: c.State, Restarts: int(c.Restarts), CPU: c.CpuPercent, Memory: c.MemoryBytes}
+	}
+	return o
 }
 
 // Snapshot is the page as of now. capable names the agents that are online and run checks.
