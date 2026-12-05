@@ -1,9 +1,9 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router'
-import { errorCode, request, type ErrorCode, type HistorySettings, type PublicService, type ServiceHistory } from './api'
+import { errorCode, request, type ErrorCode, type HistorySettings, type PastEvents, type PublicService, type ServiceHistory } from './api'
 import { Chart, DayBars, SpanPicker, type Span } from './Chart'
 import { languages, type Language } from './i18n'
-import type { Point } from './rules'
+import { groupByDay, type Point } from './rules'
 import { StatusBadge, statusName } from './StatusBadge'
 
 /** Asks again every few seconds: often for the freshest range, rarely for long ones. */
@@ -75,6 +75,36 @@ export function ServicePage({ language }: { language: Language }) {
           </ul>
         </>
       )}
+    </div>
+  )
+}
+
+/** What happened lately, day by day. */
+export function EventsPage({ language }: { language: Language }) {
+  const t = languages[language]
+  const { data, error } = usePolled<PastEvents>('/api/public/events', 60)
+  const look = (status: number) => data?.statuses.find((s) => s.id === status || (status === 0 && s.builtin === 'nodata'))
+  return (
+    <div className="flex flex-col gap-5">
+      <Link className="text-sm underline" to="/">← {t.publicPage}</Link>
+      <h1 className="text-xl font-semibold">{t.history.past}</h1>
+      {error && <p role="alert" className="text-red-700">{t.errors[error]}</p>}
+      {!data && !error && <p>{t.loading}</p>}
+      {data?.events.length === 0 && <p className="text-slate-500">{t.history.noChanges}</p>}
+      {data && groupByDay(data.events).map((day) => (
+        <section key={day[0].at} className="flex flex-col gap-1">
+          <h2 className="font-semibold">{new Date(day[0].at).toLocaleDateString(language, { dateStyle: 'long' })}</h2>
+          <ul className="divide-y divide-slate-200 rounded-md border border-slate-200">
+            {day.map((e) => (
+              <li key={`${e.service}-${e.at}-${e.status}`} className="flex flex-wrap items-center gap-3 px-4 py-2 text-sm">
+                <span className="text-slate-500">{new Date(e.at).toLocaleTimeString(language, { timeStyle: 'short' })}</span>
+                <Link className="min-w-0 flex-1 font-medium break-words hover:underline" to={`/services/${e.service}`}>{e.name}</Link>
+                <StatusBadge status={look(e.status)} language={language} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
     </div>
   )
 }

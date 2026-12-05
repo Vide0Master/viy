@@ -3,17 +3,21 @@ package notify
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log"
+	"strings"
 	"sync"
 	"time"
 
 	"github.com/Vide0Master/viy/internal/aggregator/db"
 	"github.com/Vide0Master/viy/internal/aggregator/monitor"
+	"github.com/Vide0Master/viy/internal/status"
 )
 
 const (
 	spacing  = time.Second // between two messages
 	maxPause = 5 * time.Minute
+	maxLines = 30 // of one message; the rest follow in the next
 )
 
 type Options struct {
@@ -95,7 +99,7 @@ func (n *Notifier) bindLocked(ctx context.Context, t db.Telegram, sent map[int64
 	return nil
 }
 
-// Step is one round: it sends at most one message.
+// Step is one round: it sends at most one message, with every change due.
 func (n *Notifier) Step(ctx context.Context) {
 	n.poll(ctx)
 	n.mu.Lock()
@@ -104,47 +108,44 @@ func (n *Notifier) Step(ctx context.Context) {
 	if t.ChatID == 0 {
 		return
 	}
-	snapshot := n.o.Snapshot()
-	service, message := n.compare(ctx, gen, snapshot, t.Language)
-	if service == 0 {
+	lines := n.compare(ctx, gen, n.o.Snapshot(), t.Language)
+	if len(lines) == 0 {
 		return
 	}
-	err := n.client(t).sendMessage(ctx, t.ChatID, t.ThreadID, message.text)
+	texts := make([]string, len(lines))
+	for i, l := range lines {
+		texts[i] = l.text
+	}
+	message, err := n.client(t).sendMessage(ctx, t.ChatID, t.ThreadID, strings.Join(texts, "\n"))
 	if ctx.Err() != nil && err != nil {
 		return // shutting down
 	}
-	n.mu.Lock()
-	defer n.mu.Unlock()
-	if gen != n.gen {
-		return
+	edits := n.remember(ctx, gen, t.Language, lines, message, err)
+	for id, text := range edits {
+		// shortcut: an edit that fails is not retried; the recovery itself has been told.
+		if err := n.client(t).editMessage(ctx, t.ChatID, id, text); err != nil {
+			log.Printf("notifications: %v", err)
+		}
 	}
-	if err == nil {
-		// Remembered only now, so a message that never left is tried again.
-		err = n.o.DB.SetNotified(context.WithoutCancel(ctx), service, message.status)
-	}
-	if err != nil {
-		n.failed(ctx, err)
-		return
-	}
-	n.succeeded()
 }
 
 type outgoing struct {
-	status int64
-	text   string
+	service, status int64
+	effect          status.Effect
+	text            string
 }
 
-// compare remembers the silent changes and picks the message to send now; service 0 is none.
-func (n *Notifier) compare(ctx context.Context, gen int, s monitor.Snapshot, language string) (service int64, out outgoing) {
+// compare remembers the silent changes and picks what to send now.
+func (n *Notifier) compare(ctx context.Context, gen int, s monitor.Snapshot, language string) []outgoing {
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	if gen != n.gen {
-		return 0, out
+		return nil
 	}
 	sent, err := n.o.DB.Notified(ctx)
 	if err != nil {
 		n.failed(ctx, err)
-		return 0, out
+		return nil
 	}
 	now := n.o.Now()
 	// Also during a pause: "no data" is counted from when it began.
@@ -152,13 +153,74 @@ func (n *Notifier) compare(ctx context.Context, gen int, s monitor.Snapshot, lan
 	for id, status := range quiet {
 		if err := n.o.DB.SetNotified(ctx, id, status); err != nil {
 			n.failed(ctx, err)
-			return 0, out
+			return nil
 		}
 	}
-	if due == nil || now.Before(n.notBefore) {
-		return 0, out
+	if now.Before(n.notBefore) {
+		return nil
 	}
-	return due.ID, outgoing{due.Status, text(s, *due, language)}
+	var out []outgoing
+	for _, service := range due[:min(len(due), maxLines)] {
+		out = append(out, outgoing{service.ID, service.Status, definition(s.Defs, service.Status).Effect, text(s, service, language)})
+	}
+	return out
+}
+
+// remember records what the chat now knows and returns the earlier messages to rewrite.
+func (n *Notifier) remember(ctx context.Context, gen int, language string, lines []outgoing, message int64, sendErr error) map[int64]string {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	if gen != n.gen {
+		return nil
+	}
+	if sendErr != nil {
+		n.failed(ctx, sendErr)
+		return nil
+	}
+	// Remembered only now, so a message that never left is tried again.
+	ctx = context.WithoutCancel(ctx)
+	now := n.o.Now()
+	edits := map[int64]string{}
+	var card []db.CardLine
+	problem := false
+	for i, l := range lines {
+		if err := n.o.DB.SetNotified(ctx, l.service, l.status); err != nil {
+			n.failed(ctx, err)
+			return nil
+		}
+		open := l.effect == status.Degraded || l.effect == status.Outage
+		problem = problem || open
+		card = append(card, db.CardLine{Message: message, Position: i, Service: l.service, Line: l.text, Open: open, At: now.Unix()})
+		if l.effect != status.OK {
+			continue
+		}
+		changed, err := n.o.DB.CloseCards(ctx, l.service, func(at int64) string {
+			return fmt.Sprintf(recoveredMarks[language], (now.Unix()-at)/60)
+		})
+		if err != nil {
+			n.failed(ctx, err)
+			return nil
+		}
+		for _, old := range changed {
+			edits[old[0].Message] = rewrite(old)
+		}
+	}
+	if problem {
+		if err := n.o.DB.SaveCard(ctx, card); err != nil {
+			n.failed(ctx, err)
+			return nil
+		}
+	}
+	n.succeeded()
+	return edits
+}
+
+func rewrite(card []db.CardLine) string {
+	lines := make([]string, len(card))
+	for i, l := range card {
+		lines[i] = l.Line + l.Mark
+	}
+	return strings.Join(lines, "\n")
 }
 
 // succeeded and failed set when the next message may go; mu is held.

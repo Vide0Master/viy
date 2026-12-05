@@ -34,6 +34,7 @@ export type Uptime = { uptime: number | null; days: DayTotals[] }
 export type PublicHistory = { pageDays: number; services: Record<string, Uptime> }
 export type PublicService = Uptime & { name: string; status: number; statuses: StatusLook[]; points: Point[]; events: { at: number; status: number }[] }
 export type ServiceHistory = Uptime & { name: string; checks: { id: number; type: string; target: string; agent: string; points: Point[] }[] }
+export type PastEvents = { statuses: StatusLook[]; events: { at: number; service: number; name: string; status: number }[] }
 export type HistorySettings = { days: number; pageDays: number }
 export type Check = {
   id?: number

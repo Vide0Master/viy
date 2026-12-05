@@ -1,6 +1,7 @@
 package api
 
 import (
+	"cmp"
 	"errors"
 	"net/http"
 	"slices"
@@ -10,6 +11,7 @@ import (
 	"github.com/Vide0Master/viy/internal/aggregator/db"
 	"github.com/Vide0Master/viy/internal/aggregator/history"
 	"github.com/Vide0Master/viy/internal/aggregator/monitor"
+	"github.com/Vide0Master/viy/internal/status"
 )
 
 type serviceHistory struct {
@@ -39,7 +41,58 @@ type checkHistory struct {
 	Points []history.Point `json:"points"`
 }
 
-const maxEvents = 100
+const (
+	maxEvents     = 100 // on the page of one service
+	maxPastEvents = 500
+)
+
+type pastEvent struct {
+	At      int64  `json:"at"` // unix milliseconds
+	Service int64  `json:"service"`
+	Name    string `json:"name"`
+	Status  int64  `json:"status"`
+}
+
+// publicEvents lists what happened on the days the page draws, newest first.
+func (o Options) publicEvents(w http.ResponseWriter, r *http.Request) {
+	settings, events, now, err := o.days(r)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	since := now.UTC().Truncate(24*time.Hour).AddDate(0, 0, 1-settings.PageDays).Unix()
+	s := o.snapshot()
+	past := []pastEvent{}
+	for _, service := range s.Services {
+		if service.Service.View != "history" {
+			continue
+		}
+		for _, e := range events[service.ID] {
+			if e.At >= since {
+				past = append(past, pastEvent{e.At * 1000, service.ID, service.Service.Name, e.Status})
+			}
+		}
+	}
+	slices.SortStableFunc(past, func(a, b pastEvent) int { return cmp.Compare(b.At, a.At) })
+	past = past[:min(len(past), maxPastEvents)]
+	used := map[int64]bool{}
+	for _, e := range past {
+		used[e.Status] = true
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	writeJSON(w, http.StatusOK, map[string]any{"statuses": usedStatuses(s, used), "events": past})
+}
+
+// usedStatuses describes the statuses named in events; 0 stands for "no data".
+func usedStatuses(s monitor.Snapshot, used map[int64]bool) []publicStatus {
+	out := []publicStatus{}
+	for _, d := range s.Defs {
+		if used[d.ID] || d.Builtin == "nodata" && used[0] {
+			out = append(out, statusView(d))
+		}
+	}
+	return out
+}
 
 // days reads the events behind the day bars of every service.
 func (o Options) days(r *http.Request) (db.History, map[int64][]db.Event, time.Time, error) {
@@ -118,7 +171,7 @@ func (o Options) publicService(w http.ResponseWriter, r *http.Request) {
 		writeError(w, err)
 		return
 	}
-	out := publicDetail{Name: service.Service.Name, Status: service.Status, Statuses: []publicStatus{},
+	out := publicDetail{Name: service.Service.Name, Status: service.Status,
 		Points: history.Combine(all), Events: []publicEvent{}, serviceHistory: bars(events[service.ID], settings.PageDays, now)}
 	used := map[int64]bool{service.Status: true}
 	list := events[service.ID]
@@ -126,18 +179,11 @@ func (o Options) publicService(w http.ResponseWriter, r *http.Request) {
 		out.Events = append(out.Events, publicEvent{list[i].At * 1000, list[i].Status})
 		used[list[i].Status] = true
 	}
-	for _, d := range s.Defs {
-		if d.Builtin == "nodata" {
-			if used[0] {
-				out.Statuses = append(out.Statuses, statusView(d))
-			}
-			if out.Status == 0 {
-				out.Status = d.ID
-			}
-		} else if used[d.ID] {
-			out.Statuses = append(out.Statuses, statusView(d))
-		}
+	if i := slices.IndexFunc(s.Defs, func(d status.Status) bool { return d.Builtin == "nodata" }); i >= 0 && out.Status == 0 {
+		out.Status = s.Defs[i].ID
+		used[out.Status] = true
 	}
+	out.Statuses = usedStatuses(s, used)
 	w.Header().Set("Cache-Control", "no-store")
 	writeJSON(w, http.StatusOK, out)
 }
@@ -145,6 +191,7 @@ func (o Options) publicService(w http.ResponseWriter, r *http.Request) {
 func (o Options) historyRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/public/history", o.publicHistory)
 	mux.HandleFunc("GET /api/public/services/{id}", o.publicService)
+	mux.HandleFunc("GET /api/public/events", o.publicEvents)
 	mux.Handle("GET /api/services/{id}/history", o.protect(func(w http.ResponseWriter, r *http.Request) {
 		_, service := o.find(r)
 		if service == nil {

@@ -91,3 +91,30 @@ func TestAdminHistory(t *testing.T) {
 	}
 	e.expect(t, "PUT", "/api/history/settings", `{"days":1,"pageDays":30}`, 401, "")
 }
+
+func TestPastEvents(t *testing.T) {
+	e := setup(t)
+	e.register(t)
+	open, _ := e.watched(t, "history")
+	closed, _ := e.watched(t, "status")
+	old := time.Now().AddDate(0, 0, -200).Unix()
+	if err := e.db.AddEvent(t.Context(), db.Event{Service: open, Status: 1, Effect: "outage", At: old}); err != nil {
+		t.Fatal(err)
+	}
+	e.expect(t, "POST", "/api/logout", "", 204, "")
+	body := e.expect(t, "GET", "/api/public/events", "", 200, `"name":"site history"`)
+	var out struct {
+		Statuses []struct{ ID int64 }
+		Events   []struct {
+			Service, Status, At int64
+			Name                string
+		}
+	}
+	if err := json.Unmarshal([]byte(body), &out); err != nil {
+		t.Fatal(err)
+	}
+	// The hidden service and what happened before the page's days stay out.
+	if len(out.Events) != 1 || out.Events[0].Service != open || out.Events[0].Status != 3 || len(out.Statuses) != 1 || out.Statuses[0].ID != 3 {
+		t.Fatal(closed, body)
+	}
+}

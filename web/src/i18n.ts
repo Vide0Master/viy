@@ -101,6 +101,7 @@ const en = {
   certificateDays: "certificate days left",
   restarts: "restarts",
   history: {
+    past: "Past events",
     title: "History",
     period: "Period",
     spans: { "5m": "5 min", "1h": "1 hour", "24h": "24 hours", "7d": "7 days", "30d": "30 days", "90d": "90 days" },
@@ -290,6 +291,7 @@ const uk: Strings = {
   certificateDays: "днів сертифіката",
   restarts: "перезапусків",
   history: {
+    past: "Минулі події",
     title: "Історія",
     period: "Період",
     spans: { "5m": "5 хв", "1h": "1 година", "24h": "24 години", "7d": "7 днів", "30d": "30 днів", "90d": "90 днів" },
@@ -477,6 +479,7 @@ const ru: Strings = {
   certificateDays: "дней сертификата",
   restarts: "перезапусков",
   history: {
+    past: "Прошлые события",
     title: "История",
     period: "Период",
     spans: { "5m": "5 мин", "1h": "1 час", "24h": "24 часа", "7d": "7 дней", "30d": "30 дней", "90d": "90 дней" },

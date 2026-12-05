@@ -16,6 +16,12 @@ var builtinNames = map[string]map[string]string{
 	"ru": {"down": "Не работает", "slow": "Медленно", "expiring": "Сертификат скоро истекает", "up": "Работает", "nodata": "Нет данных"},
 }
 
+var recoveredMarks = map[string]string{
+	"en": " → ✅ recovered after %d min",
+	"uk": " → ✅ відновлено через %d хв",
+	"ru": " → ✅ восстановлено через %d мин",
+}
+
 // definition finds a status by ID; 0, or one that is gone, is "no data".
 func definition(defs []status.Status, id int64) status.Status {
 	i := slices.IndexFunc(defs, func(d status.Status) bool { return d.ID == id })
@@ -67,9 +73,9 @@ func seed(s monitor.Snapshot) map[int64]int64 {
 }
 
 // next compares the page with what the chat knows. quiet is to be remembered
-// without a word; due is the first change to tell now. noData keeps since when
+// without a word; due are the changes to tell now. noData keeps since when
 // each service has had none.
-func next(s monitor.Snapshot, sent map[int64]int64, noData map[int64]time.Time, now time.Time) (quiet map[int64]int64, due *monitor.ServiceState) {
+func next(s monitor.Snapshot, sent map[int64]int64, noData map[int64]time.Time, now time.Time) (quiet map[int64]int64, due []monitor.ServiceState) {
 	quiet = map[int64]int64{}
 	for _, service := range s.Services {
 		if len(service.Checks) == 0 {
@@ -102,8 +108,8 @@ func next(s monitor.Snapshot, sent map[int64]int64, noData map[int64]time.Time, 
 			}
 			report = now.Sub(since) > service.NoDataGrace
 		}
-		if report && due == nil {
-			due = &service
+		if report {
+			due = append(due, service)
 		}
 	}
 	return quiet, due

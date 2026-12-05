@@ -29,6 +29,8 @@ CREATE TABLE IF NOT EXISTS history_hours (series TEXT NOT NULL, hour INTEGER NOT
 CREATE TABLE IF NOT EXISTS events (id INTEGER PRIMARY KEY AUTOINCREMENT, service_id INTEGER NOT NULL REFERENCES services(id) ON DELETE CASCADE,
 	status INTEGER NOT NULL, effect TEXT NOT NULL, at INTEGER NOT NULL);
 CREATE INDEX IF NOT EXISTS events_by_service ON events (service_id, at);
+CREATE TABLE IF NOT EXISTS cards (message INTEGER NOT NULL, position INTEGER NOT NULL, service_id INTEGER NOT NULL, line TEXT NOT NULL,
+	mark TEXT NOT NULL, open INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (message, position)) WITHOUT ROWID;
 `
 
 // added lists the columns that tables of earlier versions lack.

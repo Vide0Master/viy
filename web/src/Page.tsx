@@ -78,6 +78,7 @@ export function PublicView({ language }: { language: Language }) {
           </ul>
         </section>
       ))}
+      {page.groups.length > 0 && <Link className="self-start text-sm underline" to="/events">{t.history.past}</Link>}
     </div>
   )
 }

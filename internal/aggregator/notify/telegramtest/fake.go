@@ -15,8 +15,8 @@ import (
 const Token = "123456:TEST-token_for_fake"
 
 type Sent struct {
-	Chat, Thread int64
-	Text         string
+	Chat, Thread, ID int64
+	Text             string
 }
 
 type hold struct{ entered, released chan struct{} }
@@ -26,6 +26,7 @@ type Fake struct {
 
 	mu      sync.Mutex
 	sent    []Sent
+	edited  []Sent
 	updates []map[string]any
 	fail    map[string][]string
 	holds   map[string]hold
@@ -48,6 +49,13 @@ func (f *Fake) Sent() []Sent {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return slices.Clone(f.sent)
+}
+
+// Edited lists the edits of sent messages, oldest first.
+func (f *Fake) Edited() []Sent {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return slices.Clone(f.edited)
 }
 
 // Push queues one update, given as its JSON without update_id.
@@ -87,10 +95,11 @@ func (f *Fake) Calls(method string) int {
 func (f *Fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	token, method, _ := strings.Cut(strings.TrimPrefix(r.URL.Path, "/bot"), "/")
 	var in struct {
-		ChatID   int64  `json:"chat_id"`
-		ThreadID int64  `json:"message_thread_id"`
-		Text     string `json:"text"`
-		Offset   int    `json:"offset"`
+		ChatID    int64  `json:"chat_id"`
+		MessageID int64  `json:"message_id"`
+		ThreadID  int64  `json:"message_thread_id"`
+		Text      string `json:"text"`
+		Offset    int    `json:"offset"`
 	}
 	data, _ := io.ReadAll(r.Body)
 	_ = json.Unmarshal(data, &in)
@@ -127,7 +136,11 @@ func (f *Fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			result = []any{}
 		}
 	case method == "sendMessage":
-		f.sent = append(f.sent, Sent{in.ChatID, in.ThreadID, in.Text})
+		id := int64(len(f.sent) + 1)
+		f.sent = append(f.sent, Sent{in.ChatID, in.ThreadID, id, in.Text})
+		result = map[string]any{"message_id": id}
+	case method == "editMessageText":
+		f.edited = append(f.edited, Sent{in.ChatID, 0, in.MessageID, in.Text})
 	}
 	_ = json.NewEncoder(w).Encode(map[string]any{"ok": true, "result": result})
 }

@@ -70,6 +70,17 @@ export type Point = { t: number; min: number; avg: number; max: number; n: numbe
 
 export const dayLevel = (d: DayTotals) => (d.down ? 'down' : d.degraded ? 'degraded' : d.up ? 'up' : 'none')
 
+// Events, newest first, split by the day they happened where the reader is.
+export function groupByDay<E extends { at: number }>(events: E[]): E[][] {
+  const days: E[][] = []
+  for (const e of [...events].sort((a, b) => b.at - a.at)) {
+    const last = days.at(-1)
+    if (last && new Date(last[0].at).toDateString() === new Date(e.at).toDateString()) last.push(e)
+    else days.push([e])
+  }
+  return days
+}
+
 // The usual distance between points; checks have their own intervals, so it is read off the data.
 export function stepOf(points: { t: number }[]) {
   const gaps = points.slice(1).map((p, i) => p.t - points[i].t).sort((a, b) => a - b)

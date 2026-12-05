@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, Navigate, Route, Routes, useLocation } from 'react-router'
 import { request } from './api'
-import { AgentPage, ServiceHistoryPage, ServicePage } from './History'
+import { AgentPage, EventsPage, ServiceHistoryPage, ServicePage } from './History'
 import { languages, type Language } from './i18n'
 import { Login } from './Login'
 import { AdminView, PublicView } from './Page'
@@ -74,6 +74,7 @@ export function App() {
         <Routes>
           <Route path="/" element={view('/')} />
           <Route path="/services/:id" element={<ServicePage language={language} />} />
+          <Route path="/events" element={<EventsPage language={language} />} />
           <Route path="/admin" element={view('/admin')} />
           <Route path="/admin/services/:id" element={view('/admin', <ServiceHistoryPage language={language} onSessionLost={lost} />)} />
           <Route path="/admin/agents/:name" element={view('/admin', <AgentPage language={language} onSessionLost={lost} />)} />

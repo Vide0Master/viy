@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { bindCommand, buildOf, compareUrl, dayLevel, daysLeft, memorySize, differs, niceTop, segments, stepOf, newStatus, parseNotes, passwordMayTravel, readComparison, screen } from './rules.ts'
+import { bindCommand, buildOf, compareUrl, dayLevel, daysLeft, memorySize, groupByDay, differs, niceTop, segments, stepOf, newStatus, parseNotes, passwordMayTravel, readComparison, screen } from './rules.ts'
 
 // "/" is what a guest sees, signed in or not; the password form and the controls exist only at "/admin".
 test('which screen an address shows', () => {
@@ -104,4 +104,11 @@ test('whole days left on a certificate', () => {
 
 test('memory is told in megabytes or gigabytes', () => {
   assert.deepEqual([0, 5 * 1024 ** 2, 1536 * 1024 ** 2].map(memorySize), ['0 MiB', '5 MiB', '1.5 GiB'])
+})
+
+test('events are listed under the day they happened, newest first', () => {
+  const at = (day, hour) => new Date(2026, 11, day, hour).getTime()
+  const days = groupByDay([{ at: at(6, 9) }, { at: at(6, 1) }, { at: at(4, 23) }])
+  assert.deepEqual(days.map((d) => [new Date(d[0].at).getDate(), d.length]), [[6, 2], [4, 1]])
+  assert.deepEqual(groupByDay([]), [])
 })
