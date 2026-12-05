@@ -6,6 +6,7 @@ export type Agent = {
   Name: string
   Hostname: string
   OS: string
+  Version: string
   Online: boolean
   LastSeen: string
 }
@@ -54,6 +55,16 @@ export type Telegram = {
   code?: string
   codeExpires?: string
   lastError?: string
+}
+
+export type Updates = {
+  installed: string
+  channel: 'release' | 'dev' | ''
+  enabled: boolean
+  latest: string
+  releases: { version: string; url: string; notes: string }[]
+  checkedAt?: string
+  error?: string
 }
 
 export class ApiError extends Error {

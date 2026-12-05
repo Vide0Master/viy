@@ -172,6 +172,8 @@ If the proxy runs elsewhere (another machine, a container), give the page an add
 
 Choose the channel or an exact version with `VIY_TAG` in `.env`. Small features and fixes raise the third number; when many have gathered, the second one goes up. Keep agents no newer than the aggregator. Going back to an older version is not supported yet.
 
+The page tells the signed-in administrator when a newer version of the installed channel exists, with its notes; visitors see nothing of this, and nothing is updated by itself. For that the aggregator asks `api.github.com` for the list of releases a minute after starting and then every six hours, sending nothing but the program's name. Turn it off under "Version" on the page. A local build without a version number never asks.
+
 ## Development
 
 Requires Go 1.27 or newer and Node.js 24 or newer. Build the page first: it is embedded into the aggregator.

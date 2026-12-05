@@ -7,6 +7,7 @@ import { Notifications } from './Notifications'
 import { newCheck, ServicePanel } from './ServicePanel'
 import { StatusBadge } from './StatusBadge'
 import { Statuses } from './Statuses'
+import { UpdateNotice, useUpdates, VersionSection } from './Updates'
 
 const bannerColor: Record<Banner, string> = {
   ok: 'bg-green-700', degraded: 'bg-amber-700', partial: 'bg-orange-700', major: 'bg-red-700', nodata: 'bg-slate-600',
@@ -80,6 +81,7 @@ export function AdminView({ language, onSessionLost }: { language: Language; onS
   const [editing, setEditing] = useState<Service>()
   const [error, setError] = useState<ErrorCode>()
   const [offline, setOffline] = useState(false)
+  const versions = useUpdates()
 
   const reload = useCallback(async () => {
     try {
@@ -133,6 +135,7 @@ export function AdminView({ language, onSessionLost }: { language: Language; onS
   return (
     <div className="flex flex-col gap-6">
       {offline && <p role="alert" className="rounded-md border border-orange-300 bg-orange-50 px-4 py-2">{t.stale}</p>}
+      <UpdateNotice language={language} view={versions.view} />
       {config.services.length > 0 && <BannerBar banner={live.banner} language={language} />}
       {error && <p role="alert" className="text-red-700">{t.errors[error]}</p>}
 
@@ -174,8 +177,9 @@ export function AdminView({ language, onSessionLost }: { language: Language; onS
 
       <Groups t={t} groups={config.groups} act={act} />
       <Statuses language={language} statuses={config.statuses} act={act} onSaved={() => void reload()} />
-      <Agents t={t} locale={language} agents={agents} services={config.services} onChanged={() => void reload()} />
+      <Agents t={t} locale={language} version={versions.view?.installed ?? ''} agents={agents} services={config.services} onChanged={() => void reload()} />
       <Notifications language={language} />
+      <VersionSection language={language} versions={versions} />
 
       {editing && (
         <ServicePanel key={editing.id} language={language} service={editing} config={config} agents={agents}

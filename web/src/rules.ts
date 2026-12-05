@@ -9,6 +9,22 @@ export const newStatus: Status =
 // Named, so that in a group Telegram's privacy mode cannot keep it from the bot.
 export const bindCommand = (bot: string, code: string) => `/bind@${bot} ${code}`
 
+export type Block = { kind: 'heading' | 'item' | 'text'; parts: { bold: boolean; text: string }[] }
+
+// Release notes come from outside: headings, items and bold are all that is understood.
+export function parseNotes(text: string): Block[] {
+  return text.split('\n').map((l) => l.trimEnd()).filter(Boolean).map((line) => {
+    const marker = /^(#{1,6}|-) /.exec(line)?.[0] ?? ''
+    const kind: Block['kind'] = marker === '' ? 'text' : marker === '- ' ? 'item' : 'heading'
+    // Odd pieces sat between a pair of "**"; an unpaired one stays as it is.
+    const pieces = line.slice(marker.length).split(/\*\*(.+?)\*\*/)
+    return { kind, parts: pieces.map((text, i) => ({ bold: i % 2 === 1, text })).filter((p) => p.text) }
+  })
+}
+
+// An agent that never connected has no version to compare.
+export const differs = (agent: string, aggregator: string) => agent !== '' && agent !== aggregator
+
 export function passwordMayTravel({ protocol, hostname }: { protocol: string; hostname: string }) {
   return protocol === 'https:' || hostname === 'localhost' || hostname === '[::1]' || /^127(\.\d{1,3}){3}$/.test(hostname)
 }

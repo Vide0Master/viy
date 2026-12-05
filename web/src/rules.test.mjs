@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { bindCommand, newStatus, passwordMayTravel } from './rules.ts'
+import { bindCommand, differs, newStatus, parseNotes, passwordMayTravel } from './rules.ts'
 
 // A new status is checked first. If its starting condition could hold by itself,
 // saving it with just a name would hide "Down" on every check.
@@ -20,4 +20,18 @@ test('a password is asked for only over HTTPS or on this machine', () => {
 // In a group, Telegram's privacy mode may keep a plain /command from the bot; a named one always arrives.
 test('the binding command names the bot', () => {
   assert.equal(bindCommand('viy_bot', 'ABCD2345'), '/bind@viy_bot ABCD2345')
+})
+
+// Release notes come from GitHub: only headings, items and bold are understood, the rest stays literal text.
+test('release notes become blocks of plain text', () => {
+  const blocks = parseNotes(['## 0.1.1 — d', '', '### Fixes\r', '- **agent:** A <img src=x> [l](javascript:1)', 'text **a'].join('\n'))
+  assert.deepEqual(blocks.map((b) => b.kind), ['heading', 'heading', 'item', 'text'])
+  assert.deepEqual(blocks[2].parts, [{ bold: true, text: 'agent:' }, { bold: false, text: ' A <img src=x> [l](javascript:1)' }])
+  assert.deepEqual(blocks[3].parts, [{ bold: false, text: 'text **a' }])
+})
+
+test('an agent version is marked only when it is known and differs from the aggregator', () => {
+  assert.equal(differs('', '0.1.0'), false)
+  assert.equal(differs('0.1.0', '0.1.0'), false)
+  assert.equal(differs('0.0.9', '0.1.0'), true)
 })

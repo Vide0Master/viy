@@ -1,10 +1,11 @@
 import { useRef, useState, type FormEvent } from 'react'
 import { errorCode, request, type Agent, type ErrorCode, type Service } from './api'
 import type { Strings } from './i18n'
+import { differs } from './rules'
 
-type Props = { t: Strings; locale: string; agents: Agent[]; services: Service[]; onChanged: () => void }
+type Props = { t: Strings; locale: string; version: string; agents: Agent[]; services: Service[]; onChanged: () => void }
 
-export function Agents({ t, locale, agents, services, onChanged }: Props) {
+export function Agents({ t, locale, version, agents, services, onChanged }: Props) {
   const checksOf = (name: string) => services.flatMap((s) => s.checks).filter((c) => c.agent === name).length
   const [created, setCreated] = useState<{ name: string; config: string }>()
   const [revoking, setRevoking] = useState<string>()
@@ -56,6 +57,12 @@ export function Agents({ t, locale, agents, services, onChanged }: Props) {
                     ? t.never
                     : `${a.Hostname} · ${a.OS} · ${t.lastSeen}: ${new Date(a.LastSeen).toLocaleString(locale)}`}
                 </div>
+                {a.Version && (
+                  <div className="text-sm break-all text-slate-500">
+                    Viy {a.Version}
+                    {version && differs(a.Version, version) && <span className="text-orange-700"> · {t.versions.differs}</span>}
+                  </div>
+                )}
               </div>
               <span className={a.Online ? 'text-green-700' : 'text-orange-700'}>{a.Online ? t.online : t.offline}</span>
               {revoking === a.Name ? (
