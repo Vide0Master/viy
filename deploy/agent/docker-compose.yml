@@ -1,10 +1,14 @@
 # An agent for one more server. Put the block shown by "Add agent" into viy-agent.yaml next to this file.
+# Built from this clone of the repository; "sh scripts/update.sh agent" updates and starts it.
 name: viy-agent
 
 services:
   agent:
-    image: ghcr.io/vide0master/viy-agent:${VIY_TAG:-release}
-    pull_policy: always
+    build:
+      context: ../..
+      target: agent
+      args:
+        VERSION: ${VIY_VERSION:-dev}
     network_mode: host
     restart: unless-stopped
     environment:

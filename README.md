@@ -6,49 +6,45 @@ Status: early development. Agents run HTTP and TCP checks, and a web page shows 
 
 ## Install with Docker
 
-You need a Linux server with Docker and its Compose plugin. Images are built for amd64 and arm64.
+You need a Linux server with Docker, its Compose plugin and git. The server builds Viy itself from a clone of this repository (a full one: the version number is counted from its history).
 
-    mkdir viy && cd viy
-    curl -fsSLO https://raw.githubusercontent.com/Vide0Master/viy/release/deploy/aggregator/docker-compose.yml
-    curl -fsSL -o .env https://raw.githubusercontent.com/Vide0Master/viy/release/deploy/aggregator/.env.example
+    git clone https://github.com/Vide0Master/viy.git
+    cd viy
+    cp deploy/aggregator/.env.example deploy/aggregator/.env
 
-Set `VIY_PUBLIC_ADDRESS` in `.env` to the address agents will connect to, for example `viy.example.com:9443`, and open TCP port 9443 in your firewall. Then start the aggregator:
+Set `VIY_PUBLIC_ADDRESS` in `deploy/aggregator/.env` to the address agents will connect to, for example `viy.example.com:9443`, and open TCP port 9443 in your firewall. Then build and start the aggregator (the first build takes a few minutes):
 
-    docker compose up -d
+    sh scripts/update.sh aggregator
+    cd deploy/aggregator
     docker compose logs aggregator
 
 The log shows a setup secret. The status page listens on the server's loopback only, so for the first sign-in forward it to your computer:
 
     ssh -L 8080:127.0.0.1:8080 you@server
 
-Open http://localhost:8080/admin and enter the secret, your email and a password. `/` is the page visitors see; signing in and everything you can change are at `/admin`. To reach the page from anywhere, see [Putting it on the internet](#putting-it-on-the-internet).
+Open http://localhost:8080/admin and enter the secret, your email and a password. `/` is the page visitors see; signing in and everything you can change are at `/admin`, also reached by the small link at the bottom of the page. To reach the page from anywhere, see [Putting it on the internet](#putting-it-on-the-internet).
 
-To watch the aggregator's own server, press "Add agent" at `/admin`, save the shown block as `viy-agent.yaml` next to `docker-compose.yml`, make it readable for the container's user only, and start the agent:
+To watch the aggregator's own server, press "Add agent" at `/admin`, save the shown block as `deploy/aggregator/viy-agent.yaml`, make it readable for the container's user only, and run the update again, which now starts the agent too:
 
-    sudo chown 65532 viy-agent.yaml && sudo chmod 400 viy-agent.yaml
-    docker compose --profile agent up -d
+    sudo chown 65532 deploy/aggregator/viy-agent.yaml && sudo chmod 400 deploy/aggregator/viy-agent.yaml
+    sh scripts/update.sh aggregator
 
 The aggregator never checks anything itself. For checks from outside your servers, this agent is the one to use.
 
 ### An agent on another server
 
-    mkdir viy-agent && cd viy-agent
-    curl -fsSLO https://raw.githubusercontent.com/Vide0Master/viy/release/deploy/agent/docker-compose.yml
+Clone the repository there as above. Press "Add agent" at `/admin`, save the shown block as `deploy/agent/viy-agent.yaml`, then:
 
-Press "Add agent" at `/admin`, save the shown block as `viy-agent.yaml` in this folder, then:
-
-    sudo chown 65532 viy-agent.yaml && sudo chmod 400 viy-agent.yaml
-    docker compose up -d
+    sudo chown 65532 deploy/agent/viy-agent.yaml && sudo chmod 400 deploy/agent/viy-agent.yaml
+    sh scripts/update.sh agent
 
 The agent uses the host network, so its checks can reach services of that server on `127.0.0.1`. The only file of the server it sees is `/etc/hostname`, through which it measures how full the system disk is.
 
 ### Updating, backup, forgotten password
 
-Update to the newest build of your channel with one command (add `--profile agent` on the aggregator's server):
+Update with the same command you installed with, in the clone: `sh scripts/update.sh aggregator` or `sh scripts/update.sh agent`. It pulls the branch you are on, builds and restarts what changed. Update the aggregator first.
 
-    docker compose up -d
-
-The Compose files ask for a newer image every time they bring containers up, so this needs the registry to be reachable. A plain `docker compose restart` or a reboot keeps the version that is installed. To stay on one version, name it in `.env`, for example `VIY_TAG=0.0.1`. Installed with a Compose file without `pull_policy`? Download the new one first.
+The commands below run in `deploy/aggregator`.
 
 The volume `viy_data` holds the database and the certificate. Losing it means registering again and giving every agent a new key and fingerprint. To copy it:
 
@@ -65,9 +61,11 @@ Forgot the password? Remove the administrator, then register again with the secr
 
 ## Without Docker
 
-Each [release](https://github.com/Vide0Master/viy/releases) has archives for Linux (amd64, arm64) and Windows (amd64) with `viy-aggregator`, `viy-agent` and their licenses. Check the download:
+Build the programs from a clone with Go and Node.js (see [Development](#development)):
 
-    sha256sum -c SHA256SUMS --ignore-missing
+    npm --prefix web ci
+    npm --prefix web run build
+    go build -ldflags "-X github.com/Vide0Master/viy/internal/version.Version=$(sh scripts/version.sh)" -o bin/ ./cmd/aggregator ./cmd/agent
 
 Aggregator flags:
 
@@ -166,14 +164,16 @@ If the proxy runs elsewhere (another machine, a container), give the page an add
 
 ## Versions and channels
 
-| Channel | Built from | Image tags | Version |
-|---------|-----------|------------|---------|
-| `release` | a tag `vX.Y.Z` on the `release` branch | `release`, `X.Y.Z` | `0.1.0` |
-| `dev` | every push to the `dev` branch | `dev`, `X.Y.Z-dev.N` | `0.1.1-dev.4` |
+| Channel | You are on | Version |
+|---------|-----------|---------|
+| `release` | a tag, for example `git checkout v0.1.0` | `0.1.0` |
+| `dev` | a branch, `release` or `dev` | `0.1.1-dev.4` |
 
-Choose the channel or an exact version with `VIY_TAG` in `.env`. Small features and fixes raise the third number; when many have gathered, the second one goes up. Keep agents no newer than the aggregator. Going back to an older version is not supported yet.
+The branch `release` moves less often than `dev`; switch with `git checkout dev`. On a tag `scripts/update.sh` pulls nothing, so the server stays at that version. Small features and fixes raise the third number; when many have gathered, the second one goes up. Keep agents no newer than the aggregator. Going back to an older version is not supported yet.
 
-The page tells the signed-in administrator when a newer version of the installed channel exists, with its notes; visitors see nothing of this, and nothing is updated by itself. For that the aggregator asks `api.github.com` for the list of releases a minute after starting and then every six hours, sending nothing but the program's name. Turn it off under "Version" at `/admin`. A local build without a version number never asks.
+What changed is written in [CHANGELOG.md](CHANGELOG.md), and releases on GitHub are made by hand.
+
+The page tells the signed-in administrator when a newer version of the installed channel exists, with its notes; visitors see nothing of this, and nothing is updated by itself. For that the aggregator asks `api.github.com` for the list of releases a minute after starting and then every six hours, sending nothing but the program's name. Turn it off under "Version" at `/admin`. A build without a version number never asks.
 
 ## Development
 
@@ -190,11 +190,12 @@ Checks:
     go vet ./...
     npm --prefix web test
     sh scripts/version_test.sh
+    sh scripts/update_test.sh
     sh scripts/deploy_test.sh
     go tool buf generate        # after editing proto/
     npm --prefix web run dev    # page with hot reload, proxies /api to 127.0.0.1:8080
 
-Work happens on `dev`, and pull requests target it. `release` only moves forward to a commit of `dev`. Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/); release notes are built from them.
+Work happens on `dev`, and pull requests target it. `release` only moves forward to a commit of `dev`. Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/). There are no cloud checks: run the ones above before pushing, and add to CHANGELOG.md what an owner would notice.
 
 ## Security
 

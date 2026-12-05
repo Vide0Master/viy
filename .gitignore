@@ -22,8 +22,9 @@ web/node_modules/
 web/dist/*
 !web/dist/.gitkeep
 
-# written by publish.yml before a build
+# the image build copies CHANGELOG.md here
 internal/aggregator/updates/changelog/CHANGELOG.md
 
 # deployment settings
 .env
+docker-compose.override.yml

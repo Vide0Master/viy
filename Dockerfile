@@ -14,6 +14,7 @@ WORKDIR /src
 COPY go.mod go.sum ./
 COPY cmd cmd
 COPY internal internal
+COPY CHANGELOG.md internal/aggregator/updates/changelog/
 COPY gen gen
 COPY scripts scripts
 COPY web/embed.go web/
