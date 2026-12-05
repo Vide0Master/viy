@@ -14,6 +14,7 @@ import (
 	"github.com/Vide0Master/viy/internal/aggregator/hub"
 	"github.com/Vide0Master/viy/internal/aggregator/metrics"
 	"github.com/Vide0Master/viy/internal/aggregator/monitor"
+	"github.com/Vide0Master/viy/internal/aggregator/notify"
 )
 
 type Options struct {
@@ -23,6 +24,8 @@ type Options struct {
 	Store *metrics.Store
 	// Monitor holds what the pages show; Reload fills it.
 	Monitor *monitor.Monitor
+	// Notify tells Telegram about status changes.
+	Notify *notify.Notifier
 	// Server and Fingerprint go into the config shown for a new agent.
 	Server, Fingerprint string
 	Static              fs.FS // the built panel; nil serves nothing
@@ -35,6 +38,7 @@ func New(o Options) http.Handler {
 	changes := &changer{Options: o}
 	o.admin(mux, changes)
 	changes.routes(mux)
+	o.notifications(mux)
 	mux.HandleFunc("GET /api/public", o.public)
 	mux.Handle("GET /api/agents", o.protect(func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusOK, o.Hub.Agents())

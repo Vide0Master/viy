@@ -41,6 +41,9 @@ func New(t testing.TB) *Fake {
 
 func (f *Fake) URL() string { return f.srv.URL }
 
+// Close makes Telegram unreachable.
+func (f *Fake) Close() { f.srv.Close() }
+
 func (f *Fake) Sent() []Sent {
 	f.mu.Lock()
 	defer f.mu.Unlock()

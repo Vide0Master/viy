@@ -26,6 +26,8 @@ import (
 	"github.com/Vide0Master/viy/internal/aggregator/hub"
 	"github.com/Vide0Master/viy/internal/aggregator/metrics"
 	"github.com/Vide0Master/viy/internal/aggregator/monitor"
+	"github.com/Vide0Master/viy/internal/aggregator/notify"
+	"github.com/Vide0Master/viy/internal/aggregator/notify/telegramtest"
 )
 
 const email, password = "owner@example.com", "correct-horse"
@@ -37,6 +39,8 @@ type env struct {
 	srv     *httptest.Server
 	client  *http.Client
 	options Options
+
+	telegram *telegramtest.Fake
 }
 
 func setup(t *testing.T) *env {
@@ -57,13 +61,19 @@ func setup(t *testing.T) *env {
 		t.Fatal(err)
 	}
 	h := hub.New(store, d.LookupToken, nil, time.Now, mon)
-	options := Options{DB: d, Auth: a, Hub: h, Store: store, Monitor: mon,
+	telegram := telegramtest.New(t)
+	notifier, err := notify.New(context.Background(), notify.Options{DB: d, Now: time.Now, BaseURL: telegram.URL(),
+		Snapshot: func() monitor.Snapshot { return mon.Snapshot(h.Capable()) }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	options := Options{Notify: notifier, DB: d, Auth: a, Hub: h, Store: store, Monitor: mon,
 		Server: "viy.example.com:9443", Fingerprint: "sha256:abc",
 		Static: fstest.MapFS{"index.html": {Data: []byte("<title>Viy</title>")}}}
 	srv := httptest.NewServer(New(options))
 	t.Cleanup(srv.Close)
 	jar, _ := cookiejar.New(nil)
-	return &env{d, a, h, srv, &http.Client{Jar: jar}, options}
+	return &env{d, a, h, srv, &http.Client{Jar: jar}, options, telegram}
 }
 
 func (e *env) do(t *testing.T, method, path, body string, header ...string) (*http.Response, string) {

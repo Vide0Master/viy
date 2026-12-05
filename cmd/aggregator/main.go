@@ -27,6 +27,7 @@ import (
 	"github.com/Vide0Master/viy/internal/aggregator/hub"
 	"github.com/Vide0Master/viy/internal/aggregator/metrics"
 	"github.com/Vide0Master/viy/internal/aggregator/monitor"
+	"github.com/Vide0Master/viy/internal/aggregator/notify"
 	"github.com/Vide0Master/viy/internal/pki"
 	"github.com/Vide0Master/viy/internal/version"
 	"github.com/Vide0Master/viy/internal/wire"
@@ -146,6 +147,11 @@ func run(ctx context.Context, o options) error {
 		return err
 	}
 	h := hub.New(store, database.LookupToken, names, time.Now, mon)
+	notifier, err := notify.New(ctx, notify.Options{DB: database, Now: time.Now,
+		Snapshot: func() monitor.Snapshot { return mon.Snapshot(h.Capable()) }})
+	if err != nil {
+		return err
+	}
 	agentServer := grpc.NewServer(
 		grpc.Creds(credentials.NewServerTLSFromCert(&cert)),
 		grpc.KeepaliveEnforcementPolicy(keepalive.EnforcementPolicy{MinTime: wire.KeepaliveTime / 2}),
@@ -158,7 +164,7 @@ func run(ctx context.Context, o options) error {
 		log.Print("the admin panel is not built into this binary: run npm --prefix web run build, then build again")
 		panel = nil
 	}
-	webServer := newWebServer(api.New(api.Options{DB: database, Auth: admin, Hub: h, Store: store, Monitor: mon,
+	webServer := newWebServer(api.New(api.Options{Notify: notifier, DB: database, Auth: admin, Hub: h, Store: store, Monitor: mon,
 		Server: server, Fingerprint: fingerprint, Static: panel, TrustedProxies: proxies}))
 
 	fmt.Println("certificate fingerprint:", fingerprint)
@@ -174,6 +180,17 @@ func run(ctx context.Context, o options) error {
 	go func() { failed <- webServer.Serve(httpListener) }()
 	defer agentServer.Stop()
 	defer webServer.Close()
+	// Stopped and waited for before the database closes.
+	notifying, stopNotifying := context.WithCancel(ctx)
+	notified := make(chan struct{})
+	go func() {
+		defer close(notified)
+		notifier.Run(notifying)
+	}()
+	defer func() {
+		stopNotifying()
+		<-notified
+	}()
 	select {
 	case <-ctx.Done():
 		return nil

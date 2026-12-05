@@ -9,6 +9,7 @@ import (
 
 	"github.com/Vide0Master/viy/internal/aggregator/auth"
 	"github.com/Vide0Master/viy/internal/aggregator/db"
+	"github.com/Vide0Master/viy/internal/aggregator/notify"
 	"github.com/Vide0Master/viy/internal/version"
 )
 
@@ -33,6 +34,10 @@ var errorCodes = []struct {
 	{db.ErrExists, 409, "exists"},
 	{db.ErrNotFound, 404, "not_found"},
 	{db.ErrBuiltin, 409, "builtin"},
+	{notify.ErrBadToken, 400, "bad_token"},
+	{notify.ErrNoToken, 409, "no_token"},
+	{notify.ErrNoChat, 409, "no_chat"},
+	{notify.ErrTelegram, 502, "telegram"},
 }
 
 func writeCode(w http.ResponseWriter, status int, code string) {
