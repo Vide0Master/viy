@@ -2,7 +2,7 @@
 
 Self-hosted monitoring: a central aggregator and agents on your servers.
 
-Status: early development. Agents run HTTP and TCP checks, and one web page shows the current state of your services to everyone; signed in, you edit it in place. Interface in English, Ukrainian and Russian. It can tell a Telegram chat about status changes. History, charts and other check types are not there yet.
+Status: early development. Agents run HTTP and TCP checks, and a web page shows the current state of your services to everyone; you manage them at `/admin`. Interface in English, Ukrainian and Russian. It can tell a Telegram chat about status changes. History, charts and other check types are not there yet.
 
 ## Install with Docker
 
@@ -21,9 +21,9 @@ The log shows a setup secret. The status page listens on the server's loopback o
 
     ssh -L 8080:127.0.0.1:8080 you@server
 
-Open http://localhost:8080, press "Sign in", enter the secret, your email and a password. To reach the page from anywhere, see [Putting it on the internet](#putting-it-on-the-internet).
+Open http://localhost:8080/admin and enter the secret, your email and a password. `/` is the page visitors see; signing in and everything you can change are at `/admin`. To reach the page from anywhere, see [Putting it on the internet](#putting-it-on-the-internet).
 
-To watch the aggregator's own server, press "Add agent", save the shown block as `viy-agent.yaml` next to `docker-compose.yml`, make it readable for the container's user only, and start the agent:
+To watch the aggregator's own server, press "Add agent" at `/admin`, save the shown block as `viy-agent.yaml` next to `docker-compose.yml`, make it readable for the container's user only, and start the agent:
 
     sudo chown 65532 viy-agent.yaml && sudo chmod 400 viy-agent.yaml
     docker compose --profile agent up -d
@@ -35,7 +35,7 @@ The aggregator never checks anything itself. For checks from outside your server
     mkdir viy-agent && cd viy-agent
     curl -fsSLO https://raw.githubusercontent.com/Vide0Master/viy/release/deploy/agent/docker-compose.yml
 
-Press "Add agent" on the page, save the shown block as `viy-agent.yaml` in this folder, then:
+Press "Add agent" at `/admin`, save the shown block as `viy-agent.yaml` in this folder, then:
 
     sudo chown 65532 viy-agent.yaml && sudo chmod 400 viy-agent.yaml
     docker compose up -d
@@ -116,7 +116,7 @@ Results are kept in memory: after a restart of the aggregator services show "No 
 
 ## Telegram notifications
 
-1. Create a bot with [@BotFather](https://t.me/BotFather) and paste its token under "Telegram notifications" on the page.
+1. Create a bot with [@BotFather](https://t.me/BotFather) and paste its token under "Telegram notifications" at `/admin`.
 2. Press "Bind a chat" and send the shown `/bind@yourbot CODE` to a private chat with the bot, a group, a topic, or a channel where the bot is an administrator. The code works once, for ten minutes.
 3. "Send a test" checks that messages arrive.
 
@@ -172,7 +172,7 @@ If the proxy runs elsewhere (another machine, a container), give the page an add
 
 Choose the channel or an exact version with `VIY_TAG` in `.env`. Small features and fixes raise the third number; when many have gathered, the second one goes up. Keep agents no newer than the aggregator. Going back to an older version is not supported yet.
 
-The page tells the signed-in administrator when a newer version of the installed channel exists, with its notes; visitors see nothing of this, and nothing is updated by itself. For that the aggregator asks `api.github.com` for the list of releases a minute after starting and then every six hours, sending nothing but the program's name. Turn it off under "Version" on the page. A local build without a version number never asks.
+The page tells the signed-in administrator when a newer version of the installed channel exists, with its notes; visitors see nothing of this, and nothing is updated by itself. For that the aggregator asks `api.github.com` for the list of releases a minute after starting and then every six hours, sending nothing but the program's name. Turn it off under "Version" at `/admin`. A local build without a version number never asks.
 
 ## Development
 

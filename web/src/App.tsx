@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
+import { Link, Navigate, Route, Routes, useLocation } from 'react-router'
 import { request } from './api'
 import { languages, type Language } from './i18n'
 import { Login } from './Login'
 import { AdminView, PublicView } from './Page'
-import { passwordMayTravel } from './rules'
+import { passwordMayTravel, screen } from './rules'
 
 type Session = { needsSetup: boolean; loggedIn: boolean; canLogin: boolean; version: string }
 
@@ -15,7 +16,7 @@ function savedLanguage(): Language {
 export function App() {
   const [language, setLanguage] = useState(savedLanguage)
   const [session, setSession] = useState<Session>()
-  const [signingIn, setSigningIn] = useState(false)
+  const atAdmin = /^\/admin\/?$/i.test(useLocation().pathname)
   const t = languages[language]
 
   useEffect(() => {
@@ -25,10 +26,7 @@ export function App() {
 
   const refresh = useCallback(() => {
     request<Session>('GET', '/api/state')
-      .then((s) => {
-        setSession(s)
-        if (s.loggedIn) setSigningIn(false)
-      })
+      .then(setSession)
       // The public view reports an unreachable server itself; just keep asking.
       .catch(() => setTimeout(refresh, 3000))
   }, [])
@@ -44,6 +42,21 @@ export function App() {
     lost()
   }
 
+  function view(at: '/' | '/admin') {
+    switch (screen(at, session)) {
+      case 'public':
+        return <PublicView language={language} />
+      case 'toAdmin':
+        return <Navigate to="/admin" replace />
+      case 'wait':
+        return <p>{t.loading}</p>
+      case 'login':
+        return <Login key={String(session!.needsSetup)} t={t} register={session!.needsSetup} canLogin={session!.canLogin && passwordMayTravel(location)} onDone={refresh} />
+      case 'admin':
+        return <AdminView language={language} onSessionLost={lost} />
+    }
+  }
+
   return (
     <div className="mx-auto max-w-3xl px-4 py-6">
       <header className="mb-8 flex flex-wrap items-center gap-3">
@@ -55,19 +68,17 @@ export function App() {
           <option value="uk">Українська</option>
           <option value="ru">Русский</option>
         </select>
-        {session?.loggedIn && <button className="button-quiet" onClick={logout}>{t.logout}</button>}
-        {session && !session.loggedIn && (
-          <button className="button-quiet" onClick={() => setSigningIn(!signingIn)}>{signingIn ? t.back : t.login}</button>
-        )}
+        {!atAdmin && session?.loggedIn && <Link className="button-quiet" to="/admin">{t.admin}</Link>}
+        {/* Before registration "/" only leads back here. */}
+        {atAdmin && session && !session.needsSetup && <Link className="button-quiet" to="/">{t.publicPage}</Link>}
+        {atAdmin && session?.loggedIn && <button className="button-quiet" onClick={logout}>{t.logout}</button>}
       </header>
       <main>
-        {session?.loggedIn ? (
-          <AdminView language={language} onSessionLost={lost} />
-        ) : session && signingIn ? (
-          <Login key={String(session.needsSetup)} t={t} register={session.needsSetup} canLogin={session.canLogin && passwordMayTravel(location)} onDone={refresh} />
-        ) : session?.needsSetup ? null : (
-          <PublicView language={language} />
-        )}
+        <Routes>
+          <Route path="/" element={view('/')} />
+          <Route path="/admin" element={view('/admin')} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
       </main>
       {/* AGPL-3.0: whoever uses Viy over a network is offered its source. */}
       <footer className="mt-10 flex flex-wrap gap-3 text-xs text-slate-500">

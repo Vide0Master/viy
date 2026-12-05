@@ -1,6 +1,15 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { bindCommand, differs, newStatus, parseNotes, passwordMayTravel } from './rules.ts'
+import { bindCommand, differs, newStatus, parseNotes, passwordMayTravel, screen } from './rules.ts'
+
+// "/" is what a guest sees, signed in or not; the password form and the controls exist only at "/admin".
+test('which screen an address shows', () => {
+  const guest = { loggedIn: false, needsSetup: false }
+  const admin = { loggedIn: true, needsSetup: false }
+  const fresh = { loggedIn: false, needsSetup: true }
+  assert.deepEqual([undefined, guest, admin, fresh].map((s) => screen('/', s)), ['public', 'public', 'public', 'toAdmin'])
+  assert.deepEqual([undefined, guest, admin, fresh].map((s) => screen('/admin', s)), ['wait', 'login', 'admin', 'login'])
+})
 
 // A new status is checked first. If its starting condition could hold by itself,
 // saving it with just a name would hide "Down" on every check.

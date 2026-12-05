@@ -25,6 +25,13 @@ export function parseNotes(text: string): Block[] {
 // An agent that never connected has no version to compare.
 export const differs = (agent: string, aggregator: string) => agent !== '' && agent !== aggregator
 
+// "/" shows what a guest sees to everybody; signing in and managing happen at "/admin".
+export function screen(at: '/' | '/admin', session?: { loggedIn: boolean; needsSetup: boolean }) {
+  if (at === '/') return session?.needsSetup && !session.loggedIn ? 'toAdmin' : 'public'
+  if (!session) return 'wait'
+  return session.loggedIn ? 'admin' : 'login'
+}
+
 export function passwordMayTravel({ protocol, hostname }: { protocol: string; hostname: string }) {
   return protocol === 'https:' || hostname === 'localhost' || hostname === '[::1]' || /^127(\.\d{1,3}){3}$/.test(hostname)
 }
