@@ -2,9 +2,9 @@ import { useState, type FormEvent } from 'react'
 import { errorCode, request, type ErrorCode } from './api'
 import type { Strings } from './i18n'
 
-type Props = { t: Strings; register: boolean; onDone: () => void }
+type Props = { t: Strings; register: boolean; canLogin: boolean; onDone: () => void }
 
-export function Login({ t, register, onDone }: Props) {
+export function Login({ t, register, canLogin, onDone }: Props) {
   const [error, setError] = useState<ErrorCode>()
   const [busy, setBusy] = useState(false)
 
@@ -22,6 +22,9 @@ export function Login({ t, register, onDone }: Props) {
       setBusy(false)
     }
   }
+
+  // The server would refuse it anyway; do not let a password leave in the clear.
+  if (!canLogin) return <p role="alert" className="mx-auto max-w-sm">{t.errors.insecure}</p>
 
   return (
     <form onSubmit={submit} className="mx-auto flex max-w-sm flex-col gap-4">

@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Agents } from './Agents'
 import { request } from './api'
 import { languages, type Language } from './i18n'
 import { Login } from './Login'
+import { AdminView, PublicView } from './Page'
 
-type Screen = 'loading' | 'unreachable' | 'register' | 'login' | 'agents'
+type Session = { needsSetup: boolean; loggedIn: boolean; canLogin: boolean }
 
 function savedLanguage(): Language {
   const saved = localStorage.getItem('viy.language')
@@ -13,7 +13,8 @@ function savedLanguage(): Language {
 
 export function App() {
   const [language, setLanguage] = useState(savedLanguage)
-  const [screen, setScreen] = useState<Screen>('loading')
+  const [session, setSession] = useState<Session>()
+  const [signingIn, setSigningIn] = useState(false)
   const t = languages[language]
 
   useEffect(() => {
@@ -22,17 +23,18 @@ export function App() {
   }, [language])
 
   const refresh = useCallback(() => {
-    request<{ needsSetup: boolean; loggedIn: boolean }>('GET', '/api/state')
-      .then((s) => setScreen(s.needsSetup ? 'register' : s.loggedIn ? 'agents' : 'login'))
-      .catch(() => {
-        setScreen('unreachable')
-        setTimeout(refresh, 3000)
+    request<Session>('GET', '/api/state')
+      .then((s) => {
+        setSession(s)
+        if (s.loggedIn) setSigningIn(false)
       })
+      // The public view reports an unreachable server itself; just keep asking.
+      .catch(() => setTimeout(refresh, 3000))
   }, [])
   useEffect(refresh, [refresh])
 
   const lost = useCallback(() => {
-    setScreen('loading')
+    setSession(undefined)
     refresh()
   }, [refresh])
 
@@ -52,15 +54,19 @@ export function App() {
           <option value="uk">Українська</option>
           <option value="ru">Русский</option>
         </select>
-        {screen === 'agents' && <button className="button-quiet" onClick={logout}>{t.logout}</button>}
+        {session?.loggedIn && <button className="button-quiet" onClick={logout}>{t.logout}</button>}
+        {session && !session.loggedIn && (
+          <button className="button-quiet" onClick={() => setSigningIn(!signingIn)}>{signingIn ? t.back : t.login}</button>
+        )}
       </header>
       <main>
-        {screen === 'loading' && <p>{t.loading}</p>}
-        {screen === 'unreachable' && <p role="alert">{t.errors.network}</p>}
-        {(screen === 'register' || screen === 'login') && (
-          <Login key={screen} t={t} register={screen === 'register'} onDone={refresh} />
+        {session?.loggedIn ? (
+          <AdminView language={language} onSessionLost={lost} />
+        ) : session && signingIn ? (
+          <Login key={String(session.needsSetup)} t={t} register={session.needsSetup} canLogin={session.canLogin} onDone={refresh} />
+        ) : session?.needsSetup ? null : (
+          <PublicView language={language} />
         )}
-        {screen === 'agents' && <Agents t={t} locale={language} onSessionLost={lost} />}
       </main>
     </div>
   )
