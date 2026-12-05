@@ -20,6 +20,7 @@ message ServerMessage {
   oneof msg {
     Welcome welcome = 1;
     Ack ack = 2;
+    CheckList check_list = 3;
   }
 }
 
@@ -40,6 +41,7 @@ message Sample {
 message MetricBatch {
   uint64 seq = 1;
   repeated Sample samples = 2;
+  repeated CheckResult results = 3;
 }
 
 message Heartbeat {}
@@ -50,4 +52,31 @@ message Welcome {
 
 message Ack {
   uint64 seq = 1;
+}
+
+// CheckSpec is one probe an agent has to run.
+message CheckSpec {
+  int64 id = 1;
+  int64 revision = 2;
+  string type = 3;
+  string target = 4;
+  uint32 interval_s = 5;
+  uint32 timeout_s = 6;
+  uint32 expect_code = 7;
+  bool skip_verify = 8;
+}
+
+// CheckList replaces everything the agent was checking before.
+message CheckList {
+  repeated CheckSpec checks = 1;
+}
+
+message CheckResult {
+  int64 id = 1;
+  int64 revision = 2;
+  int64 unix_ms = 3;
+  bool ok = 4;
+  uint32 latency_ms = 5;
+  uint32 code = 6;
+  string error = 7;
 }
