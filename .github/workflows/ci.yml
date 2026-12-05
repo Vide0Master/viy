@@ -43,7 +43,9 @@ jobs:
           go tool buf generate
           git diff --exit-code -- gen
       - if: runner.os == 'Linux'
-        run: sh scripts/version_test.sh
+        run: |
+          sh scripts/version_test.sh
+          sh scripts/deploy_test.sh
 
   images:
     needs: test

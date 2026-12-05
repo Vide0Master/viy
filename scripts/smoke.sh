@@ -31,8 +31,9 @@ got=$(docker run --rm "$agent" --version)
 [ "$got" = "$version" ] || fail "the agent reports $got, want $version"
 
 compose=deploy/aggregator/docker-compose.yml
-if VIY_PUBLIC_ADDRESS= docker compose -f "$compose" config -q 2>/dev/null; then
-	fail "compose accepts a missing VIY_PUBLIC_ADDRESS"
+unset VIY_PUBLIC_ADDRESS
+if docker compose --env-file deploy/aggregator/.env.example -f "$compose" config -q 2>/dev/null; then
+	fail "compose accepts an unedited .env.example"
 fi
 VIY_PUBLIC_ADDRESS=viy.example.com:9443 docker compose -f "$compose" --profile agent config -q
 docker compose -f deploy/agent/docker-compose.yml config -q

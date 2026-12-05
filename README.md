@@ -52,7 +52,7 @@ Update to the newest build of your channel (add `--profile agent` to both comman
 The volume `viy_data` holds the database and the certificate. Losing it means registering again and giving every agent a new key and fingerprint. To copy it:
 
     docker compose stop aggregator
-    docker compose cp aggregator:/data ./viy-data-backup
+    docker compose cp aggregator:/data "./viy-data-$(date +%Y%m%d-%H%M%S)"    # a new folder every time
     docker compose start aggregator
 
 Forgot the password? Remove the administrator, then register again with the secret from the log. Agents, their keys and your services stay.
@@ -177,6 +177,7 @@ Checks:
     go vet ./...
     npm --prefix web test
     sh scripts/version_test.sh
+    sh scripts/deploy_test.sh
     go tool buf generate        # after editing proto/
     npm --prefix web run dev    # page with hot reload, proxies /api to 127.0.0.1:8080
 
