@@ -83,7 +83,7 @@ func setup(t *testing.T) *env {
 	}
 	options := Options{Updates: checker, Notify: notifier, DB: d, Auth: a, Hub: h, Store: store, Monitor: mon,
 		Server: "viy.example.com:9443", Fingerprint: "sha256:abc",
-		Static: fstest.MapFS{"index.html": {Data: []byte("<title>Viy</title>")}}}
+		Static: fstest.MapFS{"index.html": {Data: []byte("<title>Viy</title>")}, "assets/app.js": {Data: []byte("console.log(1)")}}}
 	srv := httptest.NewServer(New(options))
 	t.Cleanup(srv.Close)
 	jar, _ := cookiejar.New(nil)
@@ -225,6 +225,27 @@ func TestStaticAndHeaders(t *testing.T) {
 	if res.StatusCode != 200 || !strings.Contains(body, "<title>Viy</title>") ||
 		!strings.Contains(res.Header.Get("Content-Security-Policy"), "frame-ancestors 'none'") {
 		t.Fatal(res.StatusCode, body, res.Header)
+	}
+}
+
+// The page decides what an address shows, so a direct load or reload of any of them must get it.
+// A missing file or API route must not: a tab left open across an update would run HTML as a script.
+func TestPageAddresses(t *testing.T) {
+	e := setup(t)
+	for _, path := range []string{"/", "/admin", "/admin/", "/a/b", "/admin?x=1"} {
+		res, body := e.do(t, "GET", path, "")
+		if res.StatusCode != 200 || !strings.Contains(body, "<title>Viy</title>") ||
+			!strings.Contains(res.Header.Get("Content-Security-Policy"), "frame-ancestors 'none'") {
+			t.Fatal(path, res.StatusCode, body)
+		}
+	}
+	if res, body := e.do(t, "GET", "/assets/app.js", ""); res.StatusCode != 200 || body != "console.log(1)" {
+		t.Fatal(res.StatusCode, body)
+	}
+	for _, path := range []string{"/api", "/api/nothing", "/assets/gone.js", "/assets", "/assets/"} {
+		if res, body := e.do(t, "GET", path, ""); res.StatusCode != 404 {
+			t.Fatal(path, res.StatusCode, body)
+		}
 	}
 }
 
