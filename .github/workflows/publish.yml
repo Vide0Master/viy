@@ -9,6 +9,11 @@ on:
 permissions:
   contents: read
 
+# Docker build steps would otherwise bury the run page under their summaries and upload build records.
+env:
+  DOCKER_BUILD_SUMMARY: false
+  DOCKER_BUILD_RECORD_UPLOAD: false
+
 # One release and one dev publication at a time, so a slow older run cannot move a channel back.
 concurrency:
   group: publish-${{ github.ref_type }}
