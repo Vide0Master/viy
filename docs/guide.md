@@ -128,16 +128,18 @@ If the proxy runs elsewhere (another machine, a container), give the page an add
 
 ## Versions and channels
 
+A version ends with the commit and branch it was built from:
+
 | Channel | You are on | Version |
 |---------|-----------|---------|
-| `release` | a tag, for example `git checkout v0.1.0` | `0.1.0` |
-| `dev` | a branch, `release` or `dev` | `0.1.1-dev.4` |
+| `release` | a tag, for example `git checkout v0.1.0` | `0.1.0+2c14069fbb0c` |
+| `dev` | a branch, `release` or `dev` | `0.1.1-dev.4+2c14069fbb0c.dev` |
 
 The branch `release` moves less often than `dev`; switch with `git switch dev`. On a tag `scripts/update.sh` pulls nothing, so the server stays at that version. Small features and fixes raise the third number; when many have gathered, the second one goes up. Keep agents no newer than the aggregator. Going back to an older version is not supported yet.
 
 What changed is written in [CHANGELOG.md](../CHANGELOG.md), and releases on GitHub are made by hand.
 
-The page tells the signed-in administrator when a newer version of the installed channel exists, with its notes; visitors see nothing of this, and nothing is updated by itself. For that the aggregator asks `api.github.com` for the list of releases a minute after starting and then every six hours, sending nothing but the program's name. Turn it off under "Version" at `/admin`. A build without a version number never asks.
+"Check for updates" under "Version" at `/admin` shows the commits that appeared in the build's branch since it was made (for a build of a tag, in `release`). Nothing is checked or updated by itself, and the aggregator never contacts GitHub: your browser asks `api.github.com` when you press the button, so GitHub sees your address and the address of the page. A program built by hand without a version has nothing to compare.
 
 ## Development
 

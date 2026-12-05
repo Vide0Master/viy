@@ -53,7 +53,7 @@ export function App() {
       case 'login':
         return <Login key={String(session!.needsSetup)} t={t} register={session!.needsSetup} canLogin={session!.canLogin && passwordMayTravel(location)} onDone={refresh} />
       case 'admin':
-        return <AdminView language={language} onSessionLost={lost} />
+        return <AdminView language={language} version={session!.version} onSessionLost={lost} />
     }
   }
 

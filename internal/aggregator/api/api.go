@@ -17,7 +17,6 @@ import (
 	"github.com/Vide0Master/viy/internal/aggregator/metrics"
 	"github.com/Vide0Master/viy/internal/aggregator/monitor"
 	"github.com/Vide0Master/viy/internal/aggregator/notify"
-	"github.com/Vide0Master/viy/internal/aggregator/updates"
 )
 
 type Options struct {
@@ -27,8 +26,8 @@ type Options struct {
 	Store *metrics.Store
 	// Monitor holds what the pages show; Reload fills it.
 	Monitor *monitor.Monitor
-	// Updates knows which releases exist.
-	Updates *updates.Checker
+	// Changelog is the history of this build.
+	Changelog string
 	// Notify tells Telegram about status changes.
 	Notify *notify.Notifier
 	// Server and Fingerprint go into the config shown for a new agent.
@@ -44,7 +43,9 @@ func New(o Options) http.Handler {
 	o.admin(mux, changes)
 	changes.routes(mux)
 	o.notifications(mux)
-	o.versions(mux)
+	mux.Handle("GET /api/changelog", o.protect(func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(w, http.StatusOK, map[string]string{"text": o.Changelog})
+	}))
 	mux.HandleFunc("GET /api/public", o.public)
 	mux.Handle("GET /api/agents", o.protect(func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusOK, o.Hub.Agents())
@@ -62,8 +63,9 @@ func New(o Options) http.Handler {
 	}
 	guarded := http.NewCrossOriginProtection().Handler(mux)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// The admin's browser, not the server, asks GitHub about newer commits.
 		// Framing the panel would let another page trick the admin into clicking "revoke".
-		w.Header().Set("Content-Security-Policy", "default-src 'self'; frame-ancestors 'none'")
+		w.Header().Set("Content-Security-Policy", "default-src 'self'; connect-src 'self' https://api.github.com; frame-ancestors 'none'")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		guarded.ServeHTTP(w, r)
 	})

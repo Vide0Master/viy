@@ -10,7 +10,6 @@ import (
 	"github.com/Vide0Master/viy/internal/aggregator/auth"
 	"github.com/Vide0Master/viy/internal/aggregator/db"
 	"github.com/Vide0Master/viy/internal/aggregator/notify"
-	"github.com/Vide0Master/viy/internal/aggregator/updates"
 	"github.com/Vide0Master/viy/internal/version"
 )
 
@@ -35,8 +34,6 @@ var errorCodes = []struct {
 	{db.ErrExists, 409, "exists"},
 	{db.ErrNotFound, 404, "not_found"},
 	{db.ErrBuiltin, 409, "builtin"},
-	{updates.ErrOff, 409, "checks_off"},
-	{updates.ErrLocal, 409, "local_build"},
 	{notify.ErrBadToken, 400, "bad_token"},
 	{notify.ErrNoToken, 409, "no_token"},
 	{notify.ErrNoChat, 409, "no_chat"},

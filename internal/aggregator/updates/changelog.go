@@ -1,3 +1,4 @@
+// Package updates carries the history of this build.
 package updates
 
 import "embed"

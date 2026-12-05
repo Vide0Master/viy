@@ -57,16 +57,6 @@ export type Telegram = {
   lastError?: string
 }
 
-export type Updates = {
-  installed: string
-  channel: 'release' | 'dev' | ''
-  enabled: boolean
-  latest: string
-  releases: { version: string; url: string; notes: string }[]
-  checkedAt?: string
-  error?: string
-}
-
 export class ApiError extends Error {
   constructor(public code: ErrorCode, public field = '') {
     super(code)

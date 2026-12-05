@@ -11,7 +11,6 @@ import (
 	"net/http/httptest"
 	"path/filepath"
 	"strings"
-	"sync/atomic"
 	"testing"
 	"testing/fstest"
 	"time"
@@ -29,7 +28,6 @@ import (
 	"github.com/Vide0Master/viy/internal/aggregator/monitor"
 	"github.com/Vide0Master/viy/internal/aggregator/notify"
 	"github.com/Vide0Master/viy/internal/aggregator/notify/telegramtest"
-	"github.com/Vide0Master/viy/internal/aggregator/updates"
 )
 
 const email, password = "owner@example.com", "correct-horse"
@@ -42,8 +40,7 @@ type env struct {
 	client  *http.Client
 	options Options
 
-	telegram    *telegramtest.Fake
-	githubCalls *atomic.Int32
+	telegram *telegramtest.Fake
 }
 
 func setup(t *testing.T) *env {
@@ -70,24 +67,13 @@ func setup(t *testing.T) *env {
 	if err != nil {
 		t.Fatal(err)
 	}
-	githubCalls := new(atomic.Int32)
-	github := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		githubCalls.Add(1)
-		_, _ = io.WriteString(w, `[{"tag_name":"v0.2.0","body":"## 0.2.0"}]`)
-	}))
-	t.Cleanup(github.Close)
-	checker, err := updates.New(context.Background(), updates.Options{DB: d, Now: time.Now, BaseURL: github.URL,
-		Installed: "0.1.0", Changelog: "# Changelog\n"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	options := Options{Updates: checker, Notify: notifier, DB: d, Auth: a, Hub: h, Store: store, Monitor: mon,
+	options := Options{Changelog: "# Changelog\n", Notify: notifier, DB: d, Auth: a, Hub: h, Store: store, Monitor: mon,
 		Server: "viy.example.com:9443", Fingerprint: "sha256:abc",
 		Static: fstest.MapFS{"index.html": {Data: []byte("<title>Viy</title>")}, "assets/app.js": {Data: []byte("console.log(1)")}}}
 	srv := httptest.NewServer(New(options))
 	t.Cleanup(srv.Close)
 	jar, _ := cookiejar.New(nil)
-	return &env{d, a, h, srv, &http.Client{Jar: jar}, options, telegram, githubCalls}
+	return &env{d, a, h, srv, &http.Client{Jar: jar}, options, telegram}
 }
 
 func (e *env) do(t *testing.T, method, path, body string, header ...string) (*http.Response, string) {

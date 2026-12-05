@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { bindCommand, differs, newStatus, parseNotes, passwordMayTravel, screen } from './rules.ts'
+import { bindCommand, buildOf, compareUrl, differs, newStatus, parseNotes, passwordMayTravel, readComparison, screen } from './rules.ts'
 
 // "/" is what a guest sees, signed in or not; the password form and the controls exist only at "/admin".
 test('which screen an address shows', () => {
@@ -43,4 +43,33 @@ test('an agent version is marked only when it is known and differs from the aggr
   assert.equal(differs('', '0.1.0'), false)
   assert.equal(differs('0.1.0', '0.1.0'), false)
   assert.equal(differs('0.0.9', '0.1.0'), true)
+})
+
+// The version carries what the build was made from; a program built by hand may carry nothing.
+test('commit and branch of a build', () => {
+  assert.deepEqual(buildOf('0.0.1-dev.68+2c14069fbb0c.dev'), { commit: '2c14069fbb0c', branch: 'dev' })
+  assert.deepEqual(buildOf('0.1.1-dev.4+2c14069fbb0c.fix/a.b'), { commit: '2c14069fbb0c', branch: 'fix/a.b' })
+  assert.deepEqual(buildOf('0.1.0+2c14069fbb0c'), { commit: '2c14069fbb0c', branch: 'release' })
+  assert.deepEqual(['dev', '0.0.1-dev.68', '1+zz.dev'].map(buildOf), [null, null, null])
+})
+
+test('the address GitHub is asked at cannot be bent by a branch name', () => {
+  assert.equal(compareUrl({ commit: 'abc1234', branch: 'fix/a?b#c' }), 'https://api.github.com/repos/Vide0Master/viy/compare/abc1234...fix/a%3Fb%23c')
+})
+
+test('what GitHub answered about newer commits', () => {
+  const answer = {
+    ahead_by: 2, behind_by: 0, html_url: 'https://github.com/Vide0Master/viy/compare/a...dev',
+    commits: [{ commit: { message: ['feat: one', '', 'body'].join(String.fromCharCode(10)) } }, { commit: { message: 'fix: two' } }],
+  }
+  assert.deepEqual(readComparison(answer), { ahead: 2, behind: 0, subjects: ['fix: two', 'feat: one'], url: answer.html_url })
+  const many = { ...answer, ahead_by: 30, commits: Array.from({ length: 30 }, (_, i) => ({ commit: { message: String(i) } })) }
+  assert.equal(readComparison(many).subjects.length, 20)
+  assert.equal(readComparison({ ...answer, html_url: 'javascript:alert(1)' }).url, '')
+  assert.throws(() => readComparison({ message: 'Not Found' }))
+})
+
+test('the branch an agent was built on does not make it differ', () => {
+  assert.equal(differs('0.0.1-dev.68+abc1234.dev', '0.0.1-dev.68+abc1234.release'), false)
+  assert.equal(differs('0.0.1-dev.68+abc1234.dev', '0.0.1-dev.68+fff9999.dev'), true)
 })

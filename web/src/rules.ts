@@ -22,8 +22,37 @@ export function parseNotes(text: string): Block[] {
   })
 }
 
+// The branch a build was made on says nothing about its code.
+const code = (version: string) => version.replace(/(\+[0-9a-f]+)\..*$/, '$1')
+
 // An agent that never connected has no version to compare.
-export const differs = (agent: string, aggregator: string) => agent !== '' && agent !== aggregator
+export const differs = (agent: string, aggregator: string) => agent !== '' && code(agent) !== code(aggregator)
+
+const project = 'https://github.com/Vide0Master/viy/'
+
+export type Build = { commit: string; branch: string }
+
+// scripts/version.sh ends a version with +<commit>.<branch>; on a tag there is no branch.
+export function buildOf(version: string): Build | null {
+  const m = /^[^+]+\+([0-9a-f]{7,40})(?:\.(.+))?$/.exec(version)
+  return m && { commit: m[1], branch: m[2] ?? 'release' }
+}
+
+export const compareUrl = ({ commit, branch }: Build) =>
+  `https://api.github.com/repos/Vide0Master/viy/compare/${commit}...${branch.split('/').map(encodeURIComponent).join('/')}`
+
+export type Comparison = { ahead: number; behind: number; subjects: string[]; url: string }
+
+// GitHub lists commits oldest first; the newest are the ones worth showing.
+export function readComparison(answer: any): Comparison {
+  const { ahead_by: ahead, behind_by: behind, commits, html_url: url } = answer
+  if (typeof ahead !== 'number' || typeof behind !== 'number' || !Array.isArray(commits)) throw new Error('unreadable')
+  return {
+    ahead, behind,
+    subjects: commits.map((c) => String(c.commit.message).split('\n')[0]).reverse().slice(0, 20),
+    url: typeof url === 'string' && url.startsWith(project) ? url : '',
+  }
+}
 
 // "/" shows what a guest sees to everybody; signing in and managing happen at "/admin".
 export function screen(at: '/' | '/admin', session?: { loggedIn: boolean; needsSetup: boolean }) {

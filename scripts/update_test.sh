@@ -51,7 +51,9 @@ touch "$work/server/.env"
 
 git -C "$work/origin" commit -q --allow-empty -m two
 run
-want "server VIY_VERSION=0.0.1-dev.2 compose up -d --build"
+head=$(git -C "$work/server" rev-parse --short=12 HEAD)
+branch=$(git -C "$work/server" symbolic-ref --short HEAD)
+want "server VIY_VERSION=0.0.1-dev.2+$head.$branch compose up -d --build"
 [ -d "$work/server/data" ] || fail "the data folder was not created"
 
 # Checked out at a tag, the server stays there whatever happens upstream.
@@ -60,7 +62,7 @@ git -C "$work/origin" commit -q --allow-empty -m three
 git -C "$work/server" fetch -q --tags
 git -C "$work/server" checkout -q v0.0.1
 run
-want "server VIY_VERSION=0.0.1 compose up -d --build"
+want "server VIY_VERSION=0.0.1+$(git -C "$work/server" rev-parse --short=12 HEAD) compose up -d --build"
 
 # A pull that cannot go forward must stop before anything is built.
 git -C "$work/server" checkout -q -

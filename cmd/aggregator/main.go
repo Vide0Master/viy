@@ -154,11 +154,6 @@ func run(ctx context.Context, o options) error {
 	if err != nil {
 		return err
 	}
-	checker, err := updates.New(ctx, updates.Options{DB: database, Now: time.Now,
-		Installed: version.Version, Changelog: updates.Changelog()})
-	if err != nil {
-		return err
-	}
 	agentServer := grpc.NewServer(
 		grpc.Creds(credentials.NewServerTLSFromCert(&cert)),
 		grpc.KeepaliveEnforcementPolicy(keepalive.EnforcementPolicy{MinTime: wire.KeepaliveTime / 2}),
@@ -171,7 +166,7 @@ func run(ctx context.Context, o options) error {
 		log.Print("the admin panel is not built into this binary: run npm --prefix web run build, then build again")
 		panel = nil
 	}
-	webServer := newWebServer(api.New(api.Options{Updates: checker, Notify: notifier, DB: database, Auth: admin, Hub: h, Store: store, Monitor: mon,
+	webServer := newWebServer(api.New(api.Options{Changelog: updates.Changelog(), Notify: notifier, DB: database, Auth: admin, Hub: h, Store: store, Monitor: mon,
 		Server: server, Fingerprint: fingerprint, Static: panel, TrustedProxies: proxies}))
 
 	fmt.Println("certificate fingerprint:", fingerprint)
@@ -191,7 +186,6 @@ func run(ctx context.Context, o options) error {
 	working, stop := context.WithCancel(ctx)
 	var jobs sync.WaitGroup
 	jobs.Go(func() { notifier.Run(working) })
-	jobs.Go(func() { checker.Run(working) })
 	defer func() {
 		stop()
 		jobs.Wait()
