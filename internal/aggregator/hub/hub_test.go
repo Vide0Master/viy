@@ -50,7 +50,7 @@ func setup(t *testing.T) env {
 	t.Helper()
 	c := &clock{t: time.Date(2026, 12, 4, 12, 0, 0, 0, time.UTC)}
 	store := metrics.NewStore(5 * time.Minute)
-	h := New(store, only(token, "alpha"), []string{"alpha"}, c.Now)
+	h := New(store, only(token, "alpha"), []string{"alpha"}, c.Now, nil)
 	ln := bufconn.Listen(1 << 20)
 	srv := grpc.NewServer()
 	viyv1.RegisterAgentServiceServer(srv, h)

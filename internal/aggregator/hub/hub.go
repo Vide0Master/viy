@@ -39,24 +39,35 @@ type Update struct {
 // Lookup resolves an agent token to its name.
 type Lookup func(ctx context.Context, token string) (name string, ok bool, err error)
 
+// Monitor knows what agents have to check and takes what they find.
+type Monitor interface {
+	Specs(agent string) []*viyv1.CheckSpec
+	Report(agent string, results []*viyv1.CheckResult, offset time.Duration)
+}
+
+type live struct {
+	revoked chan struct{} // closed to end the stream
+	refresh chan struct{} // signalled when the check list changed
+}
+
 type Hub struct {
 	viyv1.UnimplementedAgentServiceServer
 
-	store  *metrics.Store
-	lookup Lookup
-	now    func() time.Time
+	store   *metrics.Store
+	lookup  Lookup
+	now     func() time.Time
+	monitor Monitor // nil hands out no checks
 
-	mu     sync.Mutex
-	agents map[string]*AgentStatus
-	subs   map[chan Update]struct{}
-	// streams holds a channel per live stream, closed to revoke it.
-	streams map[string]map[chan struct{}]struct{}
+	mu      sync.Mutex
+	agents  map[string]*AgentStatus
+	subs    map[chan Update]struct{}
+	streams map[string]map[live]struct{}
 }
 
-func New(store *metrics.Store, lookup Lookup, names []string, now func() time.Time) *Hub {
-	h := &Hub{store: store, lookup: lookup, now: now,
+func New(store *metrics.Store, lookup Lookup, names []string, now func() time.Time, monitor Monitor) *Hub {
+	h := &Hub{store: store, lookup: lookup, now: now, monitor: monitor,
 		agents: map[string]*AgentStatus{}, subs: map[chan Update]struct{}{},
-		streams: map[string]map[chan struct{}]struct{}{}}
+		streams: map[string]map[live]struct{}{}}
 	for _, name := range names {
 		h.Add(name)
 	}
@@ -74,8 +85,8 @@ func (h *Hub) Add(name string) {
 func (h *Hub) Remove(name string) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	for revoked := range h.streams[name] {
-		close(revoked)
+	for s := range h.streams[name] {
+		close(s.revoked)
 	}
 	delete(h.streams, name)
 	delete(h.agents, name)
@@ -107,6 +118,31 @@ func (h *Hub) Agents() []AgentStatus {
 	return out
 }
 
+// Refresh sends every connected agent its current check list.
+func (h *Hub) Refresh() {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for _, streams := range h.streams {
+		for s := range streams {
+			select {
+			case s.refresh <- struct{}{}:
+			default: // one is pending already
+			}
+		}
+	}
+}
+
+// Capable names the agents that are online and said they run checks.
+func (h *Hub) Capable() map[string]bool {
+	out := map[string]bool{}
+	for _, a := range h.Agents() {
+		if a.Online && slices.Contains(a.Modules, "checks") {
+			out[a.Name] = true
+		}
+	}
+	return out
+}
+
 // Subscribe returns live updates. A subscriber that falls behind loses them.
 func (h *Hub) Subscribe() (<-chan Update, func()) {
 	ch := make(chan Update, 256)
@@ -132,24 +168,25 @@ func (h *Hub) Connect(s grpc.BidiStreamingServer[viyv1.AgentMessage, viyv1.Serve
 	if err != nil {
 		return err
 	}
-	revoked := h.register(name)
-	defer h.unregister(name, revoked)
+	stream := h.register(name)
+	defer h.unregister(name, stream)
 	// Checked again now that Remove can reach this stream: a revocation in between is not missed.
 	if again, err := h.resolve(s.Context(), token); err != nil || again != name {
 		return cmp.Or(err, errUnknownToken)
 	}
-	// Recv cannot be interrupted; returning from this handler is what ends the stream.
+	// Neither Recv nor Send can be interrupted; returning from this handler is what ends the stream.
 	done := make(chan error, 1)
-	go func() { done <- h.serve(s, name, revoked) }()
+	go func() { done <- h.serve(s, name, stream) }()
 	select {
 	case err := <-done:
 		return err
-	case <-revoked:
+	case <-stream.revoked:
 		return errUnknownToken
 	}
 }
 
-func (h *Hub) serve(s grpc.BidiStreamingServer[viyv1.AgentMessage, viyv1.ServerMessage], name string, revoked chan struct{}) error {
+// serve is the only sender on the stream; a second goroutine receives.
+func (h *Hub) serve(s grpc.BidiStreamingServer[viyv1.AgentMessage, viyv1.ServerMessage], name string, stream live) error {
 	first, err := s.Recv()
 	if err != nil {
 		return err
@@ -160,7 +197,7 @@ func (h *Hub) serve(s grpc.BidiStreamingServer[viyv1.AgentMessage, viyv1.ServerM
 	}
 	// Sample times are shifted into the aggregator clock, in whole seconds so network delay never moves them.
 	offset := h.now().Sub(time.UnixMilli(hello.UnixMs)).Round(time.Second)
-	if !h.touch(name, revoked, func(a *AgentStatus) {
+	if !h.touch(name, stream.revoked, func(a *AgentStatus) {
 		a.Hostname, a.OS, a.Version, a.Modules = hello.Hostname, hello.Os, hello.Version, hello.Modules
 	}) {
 		return errUnknownToken
@@ -168,28 +205,70 @@ func (h *Hub) serve(s grpc.BidiStreamingServer[viyv1.AgentMessage, viyv1.ServerM
 	if err := s.Send(&viyv1.ServerMessage{Msg: &viyv1.ServerMessage_Welcome{Welcome: &viyv1.Welcome{AgentName: name}}}); err != nil {
 		return err
 	}
+	if err := h.sendChecks(s, name); err != nil {
+		return err
+	}
+
+	type received struct {
+		m   *viyv1.AgentMessage
+		err error
+	}
+	in := make(chan received)
+	stop := make(chan struct{})
+	defer close(stop)
+	go func() {
+		for {
+			m, err := s.Recv()
+			select {
+			case in <- received{m, err}:
+			case <-stop:
+				return
+			}
+			if err != nil {
+				return
+			}
+		}
+	}()
 	for {
-		m, err := s.Recv()
-		if errors.Is(err, io.EOF) {
+		var r received
+		select {
+		case <-stream.revoked:
+			return errUnknownToken
+		case <-stream.refresh:
+			if err := h.sendChecks(s, name); err != nil {
+				return err
+			}
+			continue
+		case r = <-in:
+		}
+		if errors.Is(r.err, io.EOF) {
 			return nil
 		}
-		if err != nil {
-			return err
+		if r.err != nil {
+			return r.err
 		}
-		if !h.touch(name, revoked, nil) {
+		if !h.touch(name, stream.revoked, nil) {
 			return errUnknownToken
 		}
-		b := m.GetBatch()
+		b := r.m.GetBatch()
 		if b == nil {
 			continue
 		}
-		if !h.ingest(name, revoked, b.Samples, offset) {
+		if !h.ingest(name, stream.revoked, b, offset) {
 			return errUnknownToken
 		}
 		if err := s.Send(&viyv1.ServerMessage{Msg: &viyv1.ServerMessage_Ack{Ack: &viyv1.Ack{Seq: b.Seq}}}); err != nil {
 			return err
 		}
 	}
+}
+
+func (h *Hub) sendChecks(s grpc.BidiStreamingServer[viyv1.AgentMessage, viyv1.ServerMessage], name string) error {
+	if h.monitor == nil {
+		return nil
+	}
+	list := &viyv1.CheckList{Checks: h.monitor.Specs(name)}
+	return s.Send(&viyv1.ServerMessage{Msg: &viyv1.ServerMessage_CheckList{CheckList: list}})
 }
 
 func (h *Hub) resolve(ctx context.Context, token string) (string, error) {
@@ -207,21 +286,21 @@ func (h *Hub) resolve(ctx context.Context, token string) (string, error) {
 	return name, nil
 }
 
-func (h *Hub) register(name string) chan struct{} {
+func (h *Hub) register(name string) live {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	revoked := make(chan struct{})
+	s := live{make(chan struct{}), make(chan struct{}, 1)}
 	if h.streams[name] == nil {
-		h.streams[name] = map[chan struct{}]struct{}{}
+		h.streams[name] = map[live]struct{}{}
 	}
-	h.streams[name][revoked] = struct{}{}
-	return revoked
+	h.streams[name][s] = struct{}{}
+	return s
 }
 
-func (h *Hub) unregister(name string, revoked chan struct{}) {
+func (h *Hub) unregister(name string, s live) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	delete(h.streams[name], revoked)
+	delete(h.streams[name], s)
 }
 
 func isClosed(c chan struct{}) bool {
@@ -250,14 +329,17 @@ func (h *Hub) touch(name string, revoked chan struct{}, update func(*AgentStatus
 }
 
 // ingest holds the lock Remove takes, so nothing slips in after a revocation.
-func (h *Hub) ingest(agent string, revoked chan struct{}, samples []*viyv1.Sample, offset time.Duration) bool {
+func (h *Hub) ingest(agent string, revoked chan struct{}, b *viyv1.MetricBatch, offset time.Duration) bool {
 	now := h.now()
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if isClosed(revoked) {
 		return false
 	}
-	for _, s := range samples {
+	if h.monitor != nil && len(b.Results) > 0 {
+		h.monitor.Report(agent, b.Results, offset)
+	}
+	for _, s := range b.Samples {
 		p := metrics.Point{T: time.UnixMilli(s.UnixMs).Add(offset).UTC().Truncate(time.Second), V: s.Value}
 		if !h.store.Add(agent, s.Name, p, now) {
 			continue

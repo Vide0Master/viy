@@ -26,6 +26,7 @@ import (
 	"viy/internal/aggregator/db"
 	"viy/internal/aggregator/hub"
 	"viy/internal/aggregator/metrics"
+	"viy/internal/aggregator/monitor"
 	"viy/internal/pki"
 	"viy/internal/wire"
 	"viy/web"
@@ -126,7 +127,21 @@ func run(ctx context.Context, o options) error {
 		return err
 	}
 	store := metrics.NewStore(freshSpan)
-	h := hub.New(store, database.LookupToken, names, time.Now)
+	mon := monitor.New(time.Now)
+	defs, err := database.Statuses(ctx)
+	if err != nil {
+		return err
+	}
+	groups, err := database.Groups(ctx)
+	if err != nil {
+		return err
+	}
+	services, err := database.Services(ctx)
+	if err != nil {
+		return err
+	}
+	mon.Load(defs, groups, services)
+	h := hub.New(store, database.LookupToken, names, time.Now, mon)
 	agentServer := grpc.NewServer(
 		grpc.Creds(credentials.NewServerTLSFromCert(&cert)),
 		grpc.KeepaliveEnforcementPolicy(keepalive.EnforcementPolicy{MinTime: wire.KeepaliveTime / 2}),

@@ -50,7 +50,7 @@ func setup(t *testing.T) *env {
 		t.Fatal(err)
 	}
 	store := metrics.NewStore(5 * time.Minute)
-	h := hub.New(store, d.LookupToken, nil, time.Now)
+	h := hub.New(store, d.LookupToken, nil, time.Now, nil)
 	srv := httptest.NewServer(New(Options{DB: d, Auth: a, Hub: h, Store: store,
 		Server: "viy.example.com:9443", Fingerprint: "sha256:abc",
 		Static: fstest.MapFS{"index.html": {Data: []byte("<title>Viy</title>")}}}))
