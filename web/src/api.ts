@@ -1,4 +1,5 @@
 import type { Strings } from './i18n'
+import type { DayTotals, Point } from './rules'
 
 export type ErrorCode = keyof Strings['errors']
 
@@ -27,8 +28,13 @@ export type Banner = 'ok' | 'degraded' | 'partial' | 'major' | 'nodata'
 export type PublicPage = {
   banner: Banner
   statuses: StatusLook[]
-  groups: { name: string; services: { name: string; status: number }[] }[]
+  groups: { name: string; services: { id: number; view: Service['view']; name: string; status: number }[] }[]
 }
+export type Uptime = { uptime: number | null; days: DayTotals[] }
+export type PublicHistory = { pageDays: number; services: Record<string, Uptime> }
+export type PublicService = Uptime & { name: string; status: number; statuses: StatusLook[]; points: Point[]; events: { at: number; status: number }[] }
+export type ServiceHistory = Uptime & { name: string; checks: { id: number; type: string; target: string; agent: string; points: Point[] }[] }
+export type HistorySettings = { days: number; pageDays: number }
 export type Check = {
   id?: number
   type: 'http' | 'tcp'
@@ -40,7 +46,7 @@ export type Check = {
   skipVerify: boolean
   overrides?: Record<string, Override>
 }
-export type Service = { id: number; name: string; group: number; rule: 'all' | 'any'; checks: Check[] }
+export type Service = { id: number; name: string; group: number; rule: 'all' | 'any'; view: 'history' | 'status'; checks: Check[] }
 export type Group = { id: number; name: string }
 export type Config = { statuses: Status[]; groups: Group[]; services: Service[] }
 export type Observation = { at: string; ok: boolean; latencyNs: number; code?: number; error?: string }

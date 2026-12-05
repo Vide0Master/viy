@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
+import { Link } from 'react-router'
 import { Agents } from './Agents'
-import { errorCode, request, type Agent, type Banner, type Config, type ErrorCode, type LiveState, type PublicPage, type Service } from './api'
+import { errorCode, request, type Agent, type Banner, type Config, type ErrorCode, type LiveState, type PublicHistory, type PublicPage, type Service } from './api'
+import { DayBars } from './Chart'
 import { Arrows, Groups, swapped, type Act } from './Groups'
+import { HistorySection, usePolled } from './History'
 import { languages, type Language } from './i18n'
 import { Notifications } from './Notifications'
 import { newCheck, ServicePanel } from './ServicePanel'
@@ -25,6 +28,7 @@ export function PublicView({ language }: { language: Language }) {
   const t = languages[language]
   const [page, setPage] = useState<PublicPage>()
   const [failed, setFailed] = useState(false)
+  const past = usePolled<PublicHistory>('/api/public/history', 60).data
 
   useEffect(() => {
     let timer: number | undefined
@@ -59,12 +63,18 @@ export function PublicView({ language }: { language: Language }) {
         <section key={i}>
           {g.name && <h2 className="mb-2 text-lg font-semibold break-words">{g.name}</h2>}
           <ul className={list}>
-            {g.services.map((s, j) => (
-              <li key={j} className={row}>
-                <span className="min-w-0 flex-1 font-medium break-words">{s.name}</span>
-                <StatusBadge status={page.statuses.find((x) => x.id === s.status)} language={language} />
-              </li>
-            ))}
+            {g.services.map((s) => {
+              const days = past?.services[s.id]
+              return (
+                <li key={s.id} className={row}>
+                  {s.view === 'history'
+                    ? <Link className="min-w-0 flex-1 font-medium break-words hover:underline" to={`/services/${s.id}`}>{s.name}</Link>
+                    : <span className="min-w-0 flex-1 font-medium break-words">{s.name}</span>}
+                  <StatusBadge status={page.statuses.find((x) => x.id === s.status)} language={language} />
+                  {s.view === 'history' && days && <div className="basis-full"><DayBars t={t} days={days.days} uptime={days.uptime} /></div>}
+                </li>
+              )
+            })}
           </ul>
         </section>
       ))}
@@ -154,7 +164,7 @@ export function AdminView({ language, version, onSessionLost }: { language: Lang
                 return (
                   <li key={s.id} className={row}>
                     <div className="min-w-0 flex-1 basis-full sm:basis-0">
-                      <div className="font-medium break-words">{s.name}</div>
+                      <Link className="font-medium break-words hover:underline" to={`/admin/services/${s.id}`}>{s.name}</Link>
                       {s.checks.some((c) => !c.agent) && <div className="text-sm text-orange-700">{t.noAgentMark}</div>}
                     </div>
                     <StatusBadge status={status} language={language} />
@@ -169,7 +179,7 @@ export function AdminView({ language, version, onSessionLost }: { language: Lang
           </section>
         )
       })}
-      <button className="button self-start" onClick={() => setEditing({ id: 0, name: '', group: 0, rule: 'all', checks: [newCheck(agents[0]?.Name)] })}>
+      <button className="button self-start" onClick={() => setEditing({ id: 0, name: '', group: 0, rule: 'all', view: 'history', checks: [newCheck(agents[0]?.Name)] })}>
         {t.addService}
       </button>
 
@@ -177,6 +187,7 @@ export function AdminView({ language, version, onSessionLost }: { language: Lang
       <Statuses language={language} statuses={config.statuses} act={act} onSaved={() => void reload()} />
       <Agents t={t} locale={language} version={version} agents={agents} services={config.services} onChanged={() => void reload()} />
       <Notifications language={language} />
+      <HistorySection language={language} />
       <VersionSection language={language} version={version} />
 
       {editing && (

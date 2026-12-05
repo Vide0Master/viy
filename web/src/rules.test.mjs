@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { bindCommand, buildOf, compareUrl, differs, newStatus, parseNotes, passwordMayTravel, readComparison, screen } from './rules.ts'
+import { bindCommand, buildOf, compareUrl, dayLevel, differs, niceTop, segments, stepOf, newStatus, parseNotes, passwordMayTravel, readComparison, screen } from './rules.ts'
 
 // "/" is what a guest sees, signed in or not; the password form and the controls exist only at "/admin".
 test('which screen an address shows', () => {
@@ -72,4 +72,27 @@ test('what GitHub answered about newer commits', () => {
 test('the branch an agent was built on does not make it differ', () => {
   assert.equal(differs('0.0.1-dev.68+abc1234.dev', '0.0.1-dev.68+abc1234.release'), false)
   assert.equal(differs('0.0.1-dev.68+abc1234.dev', '0.0.1-dev.68+fff9999.dev'), true)
+})
+
+test('the colour of a day is its worst known state', () => {
+  const day = (up, degraded, down) => dayLevel({ date: 'd', up, degraded, down })
+  assert.deepEqual([day(0, 0, 0), day(100, 0, 0), day(100, 5, 0), day(100, 5, 1)], ['none', 'up', 'degraded', 'down'])
+})
+
+// A gap is a stretch nobody measured; a line across it would invent values.
+test('a graph line breaks at gaps', () => {
+  const p = (t, n = 1) => ({ t, min: 1, avg: 1, max: 1, n, fails: n ? 0 : 1 })
+  const parts = segments([p(0), p(10), p(20), p(80), p(90), p(100, 0), p(110)], 10)
+  assert.deepEqual(parts.map((s) => s.map((x) => x.t)), [[0, 10, 20], [80, 90], [110]])
+  assert.deepEqual(segments([], 10), [])
+})
+
+test('the top of a graph is a round number above the data', () => {
+  assert.deepEqual([0, 0.4, 7, 42, 99, 100, 101, 1800].map(niceTop), [1, 1, 10, 50, 100, 100, 200, 2000])
+})
+
+test('the step of a graph is the usual distance between its points', () => {
+  const at = (...ts) => ts.map((t) => ({ t }))
+  assert.equal(stepOf(at(0, 60, 120, 600, 660)), 60)
+  assert.equal(stepOf(at(5)), 0)
 })

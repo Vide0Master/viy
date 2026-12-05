@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, Navigate, Route, Routes, useLocation } from 'react-router'
 import { request } from './api'
+import { AgentPage, ServiceHistoryPage, ServicePage } from './History'
 import { languages, type Language } from './i18n'
 import { Login } from './Login'
 import { AdminView, PublicView } from './Page'
@@ -16,7 +17,7 @@ function savedLanguage(): Language {
 export function App() {
   const [language, setLanguage] = useState(savedLanguage)
   const [session, setSession] = useState<Session>()
-  const atAdmin = /^\/admin\/?$/i.test(useLocation().pathname)
+  const atAdmin = /^\/admin(\/|$)/i.test(useLocation().pathname)
   const t = languages[language]
 
   useEffect(() => {
@@ -42,7 +43,7 @@ export function App() {
     lost()
   }
 
-  function view(at: '/' | '/admin') {
+  function view(at: '/' | '/admin', admin = <AdminView language={language} version={session?.version ?? ''} onSessionLost={lost} />) {
     switch (screen(at, session)) {
       case 'public':
         return <PublicView language={language} />
@@ -53,7 +54,7 @@ export function App() {
       case 'login':
         return <Login key={String(session!.needsSetup)} t={t} register={session!.needsSetup} canLogin={session!.canLogin && passwordMayTravel(location)} onDone={refresh} />
       case 'admin':
-        return <AdminView language={language} version={session!.version} onSessionLost={lost} />
+        return admin
     }
   }
 
@@ -72,7 +73,10 @@ export function App() {
       <main>
         <Routes>
           <Route path="/" element={view('/')} />
+          <Route path="/services/:id" element={<ServicePage language={language} />} />
           <Route path="/admin" element={view('/admin')} />
+          <Route path="/admin/services/:id" element={view('/admin', <ServiceHistoryPage language={language} onSessionLost={lost} />)} />
+          <Route path="/admin/agents/:name" element={view('/admin', <AgentPage language={language} onSessionLost={lost} />)} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>

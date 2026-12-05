@@ -64,3 +64,35 @@ export function screen(at: '/' | '/admin', session?: { loggedIn: boolean; needsS
 export function passwordMayTravel({ protocol, hostname }: { protocol: string; hostname: string }) {
   return protocol === 'https:' || hostname === 'localhost' || hostname === '[::1]' || /^127(\.\d{1,3}){3}$/.test(hostname)
 }
+
+export type DayTotals = { date: string; up: number; degraded: number; down: number }
+export type Point = { t: number; min: number; avg: number; max: number; n: number; fails: number }
+
+export const dayLevel = (d: DayTotals) => (d.down ? 'down' : d.degraded ? 'degraded' : d.up ? 'up' : 'none')
+
+// The usual distance between points; checks have their own intervals, so it is read off the data.
+export function stepOf(points: { t: number }[]) {
+  const gaps = points.slice(1).map((p, i) => p.t - points[i].t).sort((a, b) => a - b)
+  return gaps[Math.floor((gaps.length - 1) / 2)] ?? 0
+}
+
+// Runs of measured points; a missed stretch or a moment of failures only ends a run.
+export function segments<P extends Point>(points: P[], step: number): P[][] {
+  const out: P[][] = []
+  let run: P[] = []
+  for (const p of points) {
+    if (run.length && (p.n === 0 || p.t - run[run.length - 1].t > step * 2.5)) {
+      out.push(run)
+      run = []
+    }
+    if (p.n > 0) run.push(p)
+  }
+  if (run.length) out.push(run)
+  return out
+}
+
+export function niceTop(max: number) {
+  if (max <= 1) return 1
+  const unit = 10 ** Math.floor(Math.log10(max))
+  return [1, 2, 5, 10].map((m) => m * unit).find((top) => top >= max)!
+}

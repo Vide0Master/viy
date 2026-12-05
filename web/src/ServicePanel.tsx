@@ -101,6 +101,13 @@ export function ServicePanel({ language, service, config, agents, live, onClose,
           </select>
         ))}
 
+        {field(t.history.view, 'view', (
+          <select className="input" value={draft.view} onChange={(e) => set({ view: e.target.value as Service['view'] })}>
+            <option value="history">{t.history.viewHistory}</option>
+            <option value="status">{t.history.viewStatus}</option>
+          </select>
+        ))}
+
         {draft.checks.map((c, i) => {
           const at = `checks.${i}`
           const seen = live.find((s) => s.id === c.id)

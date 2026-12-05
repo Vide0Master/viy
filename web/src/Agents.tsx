@@ -1,4 +1,5 @@
 import { useRef, useState, type FormEvent } from 'react'
+import { Link } from 'react-router'
 import { errorCode, request, type Agent, type ErrorCode, type Service } from './api'
 import type { Strings } from './i18n'
 import { differs } from './rules'
@@ -51,7 +52,7 @@ export function Agents({ t, locale, version, agents, services, onChanged }: Prop
           {agents.map((a) => (
             <li key={a.Name} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
               <div className="min-w-0 flex-1 basis-full sm:basis-0">
-                <div className="font-medium break-all">{a.Name}</div>
+                <Link className="font-medium break-all hover:underline" to={`/admin/agents/${encodeURIComponent(a.Name)}`}>{a.Name}</Link>
                 <div className="text-sm text-slate-500">
                   {a.LastSeen.startsWith('0001')
                     ? t.never
