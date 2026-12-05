@@ -207,3 +207,46 @@ func TestSpecs(t *testing.T) {
 		t.Fatal("unassigned checks handed out")
 	}
 }
+
+func TestSettledNeedsEnoughResults(t *testing.T) {
+	e := setup()
+	one := func() ServiceState { return e.m.Snapshot(map[string]bool{"alpha": true}).Services[0] }
+	e.run(10, true, true)
+	if s := one(); s.Status != up || s.Settled {
+		t.Fatalf("%+v", s)
+	}
+	e.run(10, true)
+	if !one().Settled {
+		t.Fatal("three results are enough")
+	}
+}
+
+func TestSettledIgnoresUnwatchedChecks(t *testing.T) {
+	e := setup()
+	e.m.Load(defs(), nil, []db.Service{{ID: 10, Name: "s", Rule: "any", Checks: []db.Check{check(1, "alpha"), check(2, "alpha")}}})
+	e.run(10, true, true, true)
+	s := e.m.Snapshot(map[string]bool{"alpha": true}).Services[0]
+	if s.Status != up || !s.Settled {
+		t.Fatalf("%+v", s)
+	}
+}
+
+func TestNoDataGrace(t *testing.T) {
+	e := setup()
+	grace := func(capable map[string]bool) time.Duration { return e.m.Snapshot(capable).Services[0].NoDataGrace }
+	if g := grace(nil); g != time.Minute {
+		t.Fatal(g)
+	}
+	if g := grace(map[string]bool{"alpha": true}); g != 92*time.Second { // 3×10 s + 2 s + 1 min
+		t.Fatal(g)
+	}
+}
+
+// A lost agent is not hidden behind another check that is still collecting.
+func TestNoDataGraceIsTheShortest(t *testing.T) {
+	e := setup(check(1, "alpha"), check(2, "beta"))
+	g := e.m.Snapshot(map[string]bool{"alpha": true}).Services[0].NoDataGrace
+	if g != time.Minute {
+		t.Fatal(g)
+	}
+}

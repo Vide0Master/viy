@@ -156,6 +156,17 @@ func (c Condition) holds(history []Observation) bool {
 	return true
 }
 
+// MaxThreshold is the longest run of results any status asks of a check.
+func MaxThreshold(defs []Status, overrides map[int64]Override) int {
+	most := 0
+	for _, s := range defs {
+		if s.Builtin != noData {
+			most = max(most, s.Condition.with(overrides[s.ID]).Count)
+		}
+	}
+	return most
+}
+
 // Evaluate returns the first status in defs whose condition holds at the end of
 // history (oldest first), else previous if it still exists, else 0: no data.
 func Evaluate(defs []Status, overrides map[int64]Override, history []Observation, previous int64) int64 {

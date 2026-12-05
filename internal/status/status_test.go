@@ -162,3 +162,16 @@ func TestValidate(t *testing.T) {
 		}
 	}
 }
+
+func TestMaxThreshold(t *testing.T) {
+	d := Builtins()
+	for i := range d {
+		d[i].ID = int64(i + 1)
+	}
+	if got := MaxThreshold(d, nil); got != 3 {
+		t.Fatal(got)
+	}
+	if got := MaxThreshold(d, map[int64]Override{1: {Count: 7}}); got != 7 {
+		t.Fatal(got)
+	}
+}

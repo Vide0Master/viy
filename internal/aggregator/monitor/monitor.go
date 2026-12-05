@@ -25,6 +25,10 @@ type ServiceState struct {
 	Service db.Service   `json:"-"`
 	Status  int64        `json:"status"` // 0 is no data
 	Checks  []CheckState `json:"checks"`
+	// Settled: every watched check has as many results as any status may ask for.
+	Settled bool `json:"-"`
+	// NoDataGrace is how long "no data" may last before it is worth telling.
+	NoDataGrace time.Duration `json:"-"`
 }
 
 type CheckState struct {
@@ -143,7 +147,7 @@ func (m *Monitor) Snapshot(capable map[string]bool) Snapshot {
 	out := Snapshot{Defs: m.defs, Groups: m.groups, Services: []ServiceState{}}
 	var all []int64
 	for _, s := range m.services {
-		state := ServiceState{ID: s.ID, Service: s, Checks: []CheckState{}}
+		state := ServiceState{ID: s.ID, Service: s, Checks: []CheckState{}, Settled: true}
 		var ids []int64
 		for _, c := range s.Checks {
 			r := m.runs[c.ID]
@@ -155,10 +159,26 @@ func (m *Monitor) Snapshot(capable map[string]bool) Snapshot {
 					cs.Status = r.state
 				}
 			}
+			need := status.MaxThreshold(m.defs, c.Overrides)
+			if cs.Status != 0 {
+				state.Settled = state.Settled && len(r.history) >= need
+			} else {
+				// A silent agent is told soon; a connected one gets time to collect.
+				grace := time.Minute
+				if capable[c.Agent] {
+					grace += time.Duration(need*c.Interval+c.Timeout) * time.Second
+				}
+				if state.NoDataGrace == 0 || grace < state.NoDataGrace {
+					state.NoDataGrace = grace
+				}
+			}
 			state.Checks = append(state.Checks, cs)
 			ids = append(ids, cs.Status)
 		}
 		state.Status = status.Combine(s.Rule, m.defs, ids)
+		if state.NoDataGrace == 0 {
+			state.NoDataGrace = time.Minute
+		}
 		out.Services = append(out.Services, state)
 		all = append(all, state.Status)
 	}
