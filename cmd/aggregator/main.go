@@ -28,6 +28,7 @@ import (
 	"github.com/Vide0Master/viy/internal/aggregator/metrics"
 	"github.com/Vide0Master/viy/internal/aggregator/monitor"
 	"github.com/Vide0Master/viy/internal/pki"
+	"github.com/Vide0Master/viy/internal/version"
 	"github.com/Vide0Master/viy/internal/wire"
 	"github.com/Vide0Master/viy/web"
 )
@@ -78,7 +79,13 @@ func main() {
 	flag.StringVar(&o.data, "data", "./data", "directory for the certificate and database")
 	flag.StringVar(&o.publicAddress, "public-address", "", "host:port written into agent configs (default: this host's name)")
 	flag.BoolVar(&o.resetAdmin, "reset-admin", false, "remove the admin account so it can be registered again; agents stay")
+	showVersion := flag.Bool("version", false, "print the version and exit")
 	flag.Parse()
+	if *showVersion {
+		fmt.Println(version.Version)
+		return
+	}
+	log.Printf("viy aggregator %s", version.Version)
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()

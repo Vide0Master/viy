@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"flag"
+	"fmt"
 	"log"
 	"os"
 	"os/signal"
@@ -14,11 +15,18 @@ import (
 	"github.com/Vide0Master/viy/internal/agent/config"
 	"github.com/Vide0Master/viy/internal/agent/host"
 	"github.com/Vide0Master/viy/internal/agent/link"
+	"github.com/Vide0Master/viy/internal/version"
 )
 
 func main() {
 	path := flag.String("config", defaultConfig(), "path to the YAML config")
+	showVersion := flag.Bool("version", false, "print the version and exit")
 	flag.Parse()
+	if *showVersion {
+		fmt.Println(version.Version)
+		return
+	}
+	log.Printf("viy agent %s", version.Version)
 
 	cfg, err := config.Load(*path)
 	if err != nil {

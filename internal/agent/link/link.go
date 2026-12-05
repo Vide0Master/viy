@@ -20,6 +20,7 @@ import (
 	"github.com/Vide0Master/viy/internal/agent/checks"
 	"github.com/Vide0Master/viy/internal/agent/config"
 	"github.com/Vide0Master/viy/internal/pki"
+	"github.com/Vide0Master/viy/internal/version"
 	"github.com/Vide0Master/viy/internal/wire"
 )
 
@@ -28,7 +29,6 @@ const (
 	heartbeatEvery = 5 * time.Second
 	minBackoff     = time.Second
 	maxBackoff     = 30 * time.Second
-	version        = "dev"
 )
 
 var welcomeTimeout = 10 * time.Second // shortened in tests
@@ -140,7 +140,7 @@ func session(ctx context.Context, cfg config.Config, opts []grpc.DialOption, buf
 		return named(err)
 	}
 	hostname, _ := os.Hostname()
-	hello := &viyv1.Hello{Hostname: hostname, Os: runtime.GOOS, Version: version, UnixMs: now().UnixMilli()}
+	hello := &viyv1.Hello{Hostname: hostname, Os: runtime.GOOS, Version: version.Version, UnixMs: now().UnixMilli()}
 	if cfg.Host.Enabled {
 		hello.Modules = []string{"host"}
 	}
