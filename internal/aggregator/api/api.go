@@ -78,6 +78,8 @@ func (o Options) stream(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-cache")
+	// nginx buffers responses by default, which would hold events back for as long as the buffer takes to fill.
+	w.Header().Set("X-Accel-Buffering", "no")
 	flush := http.NewResponseController(w).Flush
 	send := func(event string, v any) bool {
 		data, err := json.Marshal(v)

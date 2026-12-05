@@ -279,6 +279,10 @@ func (e *env) openStream(t *testing.T) *bufio.Scanner {
 	if ct := res.Header.Get("Content-Type"); ct != "text/event-stream" {
 		t.Fatal(res.StatusCode, ct)
 	}
+	// Without it nginx holds the stream back and the signed-in page never leaves "Loading".
+	if v := res.Header.Get("X-Accel-Buffering"); v != "no" {
+		t.Fatalf("X-Accel-Buffering = %q", v)
+	}
 	return bufio.NewScanner(res.Body)
 }
 
