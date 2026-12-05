@@ -46,6 +46,16 @@ export type Observation = { at: string; ok: boolean; latencyNs: number; code?: n
 export type CheckState = { id: number; status: number; last?: Observation }
 export type LiveState = { banner: Banner; services: { id: number; status: number; checks: CheckState[] }[] }
 
+export type Telegram = {
+  hasToken: boolean
+  bot: string
+  chat: string
+  language: 'en' | 'uk' | 'ru'
+  code?: string
+  codeExpires?: string
+  lastError?: string
+}
+
 export class ApiError extends Error {
   constructor(public code: ErrorCode, public field = '') {
     super(code)

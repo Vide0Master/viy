@@ -3,6 +3,7 @@ import { Agents } from './Agents'
 import { errorCode, request, type Agent, type Banner, type Config, type ErrorCode, type LiveState, type PublicPage, type Service } from './api'
 import { Arrows, Groups, swapped, type Act } from './Groups'
 import { languages, type Language } from './i18n'
+import { Notifications } from './Notifications'
 import { newCheck, ServicePanel } from './ServicePanel'
 import { StatusBadge } from './StatusBadge'
 import { Statuses } from './Statuses'
@@ -174,6 +175,7 @@ export function AdminView({ language, onSessionLost }: { language: Language; onS
       <Groups t={t} groups={config.groups} act={act} />
       <Statuses language={language} statuses={config.statuses} act={act} onSaved={() => void reload()} />
       <Agents t={t} locale={language} agents={agents} services={config.services} onChanged={() => void reload()} />
+      <Notifications language={language} />
 
       {editing && (
         <ServicePanel key={editing.id} language={language} service={editing} config={config} agents={agents}

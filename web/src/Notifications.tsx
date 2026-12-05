@@ -1,0 +1,111 @@
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { errorCode, request, type ErrorCode, type Telegram } from './api'
+import { languages, type Language } from './i18n'
+
+const languageNames: Record<Language, string> = { en: 'English', uk: 'Українська', ru: 'Русский' }
+
+export function Notifications({ language }: { language: Language }) {
+  const t = languages[language]
+  const a = t.alerts
+  const [view, setView] = useState<Telegram>()
+  const [error, setError] = useState<ErrorCode>()
+  const [busy, setBusy] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+
+  const load = useCallback(() => {
+    // A lost session or server is reported by the rest of the page.
+    request<Telegram>('GET', '/api/telegram').then(setView).catch(() => {})
+  }, [])
+  // The chat is bound from Telegram, so the page has to keep asking.
+  useEffect(() => {
+    load()
+    const timer = setInterval(load, 3000)
+    return () => clearInterval(timer)
+  }, [load])
+
+  async function send(method: string, path: string, body?: unknown) {
+    setError(undefined)
+    setBusy(true)
+    try {
+      setView(await request<Telegram>(method, path, body))
+      return true
+    } catch (err) {
+      setError(errorCode(err))
+      load() // with the details of what went wrong
+      return false
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function saveToken(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    const form = e.currentTarget
+    if (await send('PUT', '/api/telegram/token', { token: String(new FormData(form).get('token')) })) form.reset()
+  }
+
+  if (!view) return null
+  return (
+    <section className="flex flex-col gap-3">
+      <h2 className="text-lg font-semibold">{a.title}</h2>
+      {error && <p role="alert" className="text-red-700">{t.errors[error]}</p>}
+      {view.lastError && (
+        <p role="alert" className="rounded-md border border-orange-300 bg-orange-50 px-4 py-2 break-words">
+          {view.lastError === 'conflict' ? a.conflict : `${a.lastError}: ${view.lastError}`}
+        </p>
+      )}
+
+      {!view.hasToken ? (
+        <form onSubmit={saveToken} className="flex flex-col gap-1">
+          <label htmlFor="bot-token" className="font-medium">{a.token}</label>
+          <div className="flex flex-wrap gap-2">
+            <input id="bot-token" name="token" type="password" className="input min-w-0 flex-1 font-mono" required autoComplete="off" />
+            <button className="button" disabled={busy}>{t.save}</button>
+          </div>
+          <span className="text-sm text-slate-500">{a.tokenHint}</span>
+        </form>
+      ) : (
+        <>
+          <div>
+            <div className="font-medium break-all">@{view.bot}</div>
+            <div className="text-sm text-slate-500 break-words">{view.chat ? `${a.chat}: ${view.chat}` : a.noChat}</div>
+          </div>
+          <label className="flex flex-wrap items-center gap-2">
+            <span className="font-medium">{a.messageLanguage}</span>
+            <select className="rounded-md border border-slate-300 px-2 py-1 text-sm" value={view.language} disabled={busy}
+              onChange={(e) => void send('PUT', '/api/telegram/language', { language: e.target.value })}>
+              {Object.entries(languageNames).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+            </select>
+          </label>
+          {view.code && (
+            <div className="rounded-md border border-orange-300 bg-orange-50 p-4">
+              <p>{a.sendThis}</p>
+              <pre className="my-2 overflow-x-auto rounded bg-slate-900 p-3 text-sm text-slate-100">/bind {view.code}</pre>
+              <p className="text-sm">{a.bindHint} {a.validUntil} {new Date(view.codeExpires!).toLocaleTimeString(language)}.</p>
+            </div>
+          )}
+          <div className="flex flex-wrap gap-2">
+            <button className="button" disabled={busy} onClick={() => void send('POST', '/api/telegram/bind')}>
+              {view.chat ? a.bindAnother : a.bind}
+            </button>
+            {view.chat && (
+              <>
+                <button className="button-quiet" disabled={busy} onClick={() => void send('POST', '/api/telegram/test')}>{a.test}</button>
+                <button className="button-quiet" disabled={busy} onClick={() => void send('DELETE', '/api/telegram/chat')}>{a.unbind}</button>
+              </>
+            )}
+            {deleting ? (
+              <span className="flex flex-wrap items-center gap-2">
+                <span className="text-sm">{a.deleteAsk}</span>
+                <button className="button-danger" onClick={() => { setDeleting(false); void send('DELETE', '/api/telegram/token') }}>{t.removeYes}</button>
+                <button className="button-quiet" onClick={() => setDeleting(false)}>{t.cancel}</button>
+              </span>
+            ) : (
+              <button className="button-quiet" onClick={() => setDeleting(true)}>{a.deleteToken}</button>
+            )}
+          </div>
+        </>
+      )}
+    </section>
+  )
+}

@@ -2,7 +2,7 @@
 
 Self-hosted monitoring: a central aggregator and agents on your servers.
 
-Status: early development. Agents run HTTP and TCP checks, and one web page shows the current state of your services to everyone; signed in, you edit it in place. Interface in English, Ukrainian and Russian. History, charts, notifications and other check types are not there yet.
+Status: early development. Agents run HTTP and TCP checks, and one web page shows the current state of your services to everyone; signed in, you edit it in place. Interface in English, Ukrainian and Russian. It can tell a Telegram chat about status changes. History, charts and other check types are not there yet.
 
 ## Install with Docker
 
@@ -113,6 +113,16 @@ Statuses are checked from top to bottom, and a check takes the first one whose c
 Visitors see only group names, service names and statuses. Addresses, agents and error messages are shown to the administrator alone.
 
 Results are kept in memory: after a restart of the aggregator services show "No data" until new results arrive.
+
+## Telegram notifications
+
+1. Create a bot with [@BotFather](https://t.me/BotFather) and paste its token under "Telegram notifications" on the page.
+2. Press "Bind a chat" and send the shown `/bind CODE` to a private chat with the bot, a group, a topic, or a channel where the bot is an administrator. The code works once, for ten minutes.
+3. "Send a test" checks that messages arrive.
+
+Each change of a service's status is one message with its group, name and new status, in English, Ukrainian or Russian. Addresses, agents and error messages are never sent. Outages and slowdowns are told as soon as the status says so; "No data" after more than a minute without an agent (longer while a connected agent is still collecting results). Restarts do not repeat what the chat already knows. While Telegram is unreachable Viy retries, and afterwards sends only what still differs. Nobody is told if the aggregator's own server dies.
+
+Viy reads messages sent to the bot only while a binding code is waiting. Use a bot that no other program reads. The token is stored in the aggregator's database; treat its backups accordingly.
 
 ## Putting it on the internet
 
