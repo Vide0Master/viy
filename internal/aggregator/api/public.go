@@ -2,7 +2,9 @@ package api
 
 import (
 	"net/http"
+	"time"
 
+	"github.com/Vide0Master/viy/internal/aggregator/db"
 	"github.com/Vide0Master/viy/internal/aggregator/monitor"
 	"github.com/Vide0Master/viy/internal/status"
 )
@@ -13,6 +15,9 @@ type publicPage struct {
 	Banner   string         `json:"banner"`
 	Statuses []publicStatus `json:"statuses"`
 	Groups   []publicGroup  `json:"groups"`
+	// Incidents are the unresolved ones; Maintenance is going on or to come.
+	Incidents   []publicIncident    `json:"incidents"`
+	Maintenance []publicMaintenance `json:"maintenance"`
 }
 
 type publicStatus struct {
@@ -30,10 +35,11 @@ type publicGroup struct {
 }
 
 type publicService struct {
-	ID     int64  `json:"id"`
-	View   string `json:"view"`
-	Name   string `json:"name"`
-	Status int64  `json:"status"`
+	ID          int64  `json:"id"`
+	View        string `json:"view"`
+	Name        string `json:"name"`
+	Status      int64  `json:"status"`
+	Maintenance bool   `json:"maintenance,omitempty"`
 }
 
 func publicView(s monitor.Snapshot) publicPage {
@@ -51,7 +57,7 @@ func publicView(s monitor.Snapshot) publicPage {
 			id = nodata
 		}
 		used[id] = true
-		services[state.Service.Group] = append(services[state.Service.Group], publicService{state.ID, state.Service.View, state.Service.Name, id})
+		services[state.Service.Group] = append(services[state.Service.Group], publicService{state.ID, state.Service.View, state.Service.Name, id, state.Maintenance})
 	}
 	page := publicPage{Banner: s.Banner, Statuses: []publicStatus{}, Groups: []publicGroup{}}
 	for _, d := range s.Defs {
@@ -77,7 +83,18 @@ func statusView(d status.Status) publicStatus {
 
 func (o Options) snapshot() monitor.Snapshot { return o.Monitor.Snapshot(o.Hub.Capable()) }
 
-func (o Options) public(w http.ResponseWriter, _ *http.Request) {
+func (o Options) public(w http.ResponseWriter, r *http.Request) {
+	s := o.snapshot()
+	page := publicView(s)
+	var err error
+	if page.Incidents, err = o.incidents(r.Context(), s, func(i db.Incident) bool { return !resolved(i) }); err != nil {
+		writeError(w, err)
+		return
+	}
+	if page.Maintenance, err = o.announced(r.Context(), s, time.Now()); err != nil {
+		writeError(w, err)
+		return
+	}
 	w.Header().Set("Cache-Control", "no-store")
-	writeJSON(w, http.StatusOK, publicView(o.snapshot()))
+	writeJSON(w, http.StatusOK, page)
 }

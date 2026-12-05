@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { bindCommand, buildOf, compareUrl, dayLevel, daysLeft, memorySize, groupByDay, differs, niceTop, segments, stepOf, newStatus, parseNotes, passwordMayTravel, readComparison, screen } from './rules.ts'
+import { fromLocalInput, toLocalInput, bindCommand, buildOf, compareUrl, dayLevel, daysLeft, memorySize, groupByDay, differs, niceTop, segments, stepOf, newStatus, parseNotes, passwordMayTravel, readComparison, screen } from './rules.ts'
 
 // "/" is what a guest sees, signed in or not; the password form and the controls exist only at "/admin".
 test('which screen an address shows', () => {
@@ -111,4 +111,11 @@ test('events are listed under the day they happened, newest first', () => {
   const days = groupByDay([{ at: at(6, 9) }, { at: at(6, 1) }, { at: at(4, 23) }])
   assert.deepEqual(days.map((d) => [new Date(d[0].at).getDate(), d.length]), [[6, 2], [4, 1]])
   assert.deepEqual(groupByDay([]), [])
+})
+
+test('a time field shows local time and reads it back', () => {
+  const at = new Date(2026, 11, 6, 9, 5).getTime() / 1000
+  assert.equal(toLocalInput(at), '2026-12-06T09:05')
+  assert.equal(fromLocalInput('2026-12-06T09:05'), at)
+  assert.deepEqual([toLocalInput(0), fromLocalInput('')], ['', 0])
 })

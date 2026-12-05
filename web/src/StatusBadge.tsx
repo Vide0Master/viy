@@ -15,6 +15,9 @@ export const icons: Record<string, string> = {
   info: 'M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18zM12 11v6M12 7.5v.01',
 }
 
+/** Announced work stands in the place of a status; in events its ID is -1. */
+export const maintenanceLook: StatusLook = { id: -1, builtin: 'maintenance', name: '', icon: 'wrench', color: '#2a78d6' }
+
 export function statusName(status: StatusLook, language: Language, t: Strings = languages[language]) {
   return status.translations?.[language] || status.name || (status.builtin ? t.statusNames[status.builtin] : '')
 }

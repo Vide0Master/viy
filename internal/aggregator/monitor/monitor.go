@@ -25,6 +25,8 @@ type ServiceState struct {
 	Service db.Service   `json:"-"`
 	Status  int64        `json:"status"` // 0 is no data
 	Checks  []CheckState `json:"checks"`
+	// Maintenance: announced work is going on, so nothing is to be told or counted.
+	Maintenance bool `json:"maintenance,omitempty"`
 	// Settled: every watched check has as many results as any status may ask for.
 	Settled bool `json:"-"`
 	// NoDataGrace is how long "no data" may last before it is worth telling.
@@ -59,6 +61,7 @@ type Monitor struct {
 	groups   []db.Group
 	services []db.Service
 	runs     map[int64]*run
+	windows  []db.Maintenance
 }
 
 func New(now func() time.Time) *Monitor {
@@ -84,6 +87,19 @@ func (m *Monitor) Load(defs []status.Status, groups []db.Group, services []db.Se
 		}
 	}
 	m.defs, m.groups, m.services, m.runs = defs, groups, services, runs
+}
+
+// SetMaintenance takes the announced windows.
+func (m *Monitor) SetMaintenance(windows []db.Maintenance) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.windows = windows
+}
+
+func (m *Monitor) maintained(service int64, now time.Time) bool {
+	return slices.ContainsFunc(m.windows, func(w db.Maintenance) bool {
+		return w.Start <= now.Unix() && now.Unix() < w.End && slices.Contains(w.Services, service)
+	})
 }
 
 // Specs lists the checks an agent has to run, in page order.
@@ -202,9 +218,15 @@ func (m *Monitor) Snapshot(capable map[string]bool) Snapshot {
 		if state.NoDataGrace == 0 {
 			state.NoDataGrace = time.Minute
 		}
+		state.Maintenance = m.maintained(s.ID, now)
 		out.Services = append(out.Services, state)
-		all = append(all, state.Status)
+		if !state.Maintenance {
+			all = append(all, state.Status)
+		}
 	}
 	out.Banner = status.Banner(m.defs, all)
+	if len(all) == 0 && len(out.Services) > 0 {
+		out.Banner = "maintenance"
+	}
 	return out
 }

@@ -77,10 +77,13 @@ func (d *DB) Prune(ctx context.Context, before int64) error {
 	return err
 }
 
+// UnderMaintenance stands in an event, or in a page, where a status ID would.
+const UnderMaintenance = -1
+
 // Event is the moment a service began to show a status.
 type Event struct {
 	Service int64
-	Status  int64  // 0 is no data
+	Status  int64  // 0 is no data, UnderMaintenance is announced work
 	Effect  string // kept with the event, so a deleted status still counts; "" is no data
 	At      int64  // unix seconds
 }

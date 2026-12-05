@@ -28,6 +28,11 @@ func Reload(ctx context.Context, d *db.DB, m *monitor.Monitor) error {
 	if err != nil {
 		return err
 	}
+	windows, err := d.Maintenances(ctx)
+	if err != nil {
+		return err
+	}
+	m.SetMaintenance(windows)
 	m.Load(defs, groups, services)
 	return nil
 }

@@ -5,16 +5,17 @@ import { errorCode, request, type Agent, type Banner, type Config, type ErrorCod
 import { DayBars } from './Chart'
 import { Arrows, Groups, swapped, type Act } from './Groups'
 import { HistorySection, usePolled } from './History'
+import { IncidentsSection, Notices } from './Incidents'
 import { MailSection } from './Mail'
 import { languages, type Language } from './i18n'
 import { Notifications } from './Notifications'
 import { newCheck, ServicePanel } from './ServicePanel'
-import { StatusBadge } from './StatusBadge'
+import { maintenanceLook, StatusBadge } from './StatusBadge'
 import { Statuses } from './Statuses'
 import { VersionSection } from './Updates'
 
 const bannerColor: Record<Banner, string> = {
-  ok: 'bg-green-700', degraded: 'bg-amber-700', partial: 'bg-orange-700', major: 'bg-red-700', nodata: 'bg-slate-600',
+  ok: 'bg-green-700', degraded: 'bg-amber-700', partial: 'bg-orange-700', major: 'bg-red-700', nodata: 'bg-slate-600', maintenance: 'bg-blue-700',
 }
 
 function BannerBar({ banner, language }: { banner: Banner; language: Language }) {
@@ -59,6 +60,7 @@ export function PublicView({ language }: { language: Language }) {
       {failed && <p role="alert" className="rounded-md border border-orange-300 bg-orange-50 px-4 py-2">{t.stale}</p>}
       {/* With nothing to watch there is nothing to report. */}
       {page.groups.length > 0 && <BannerBar banner={page.banner} language={language} />}
+      <Notices language={language} incidents={page.incidents} maintenance={page.maintenance} />
       {page.groups.length === 0 && <p className="text-slate-500">{t.noServices}</p>}
       {page.groups.map((g, i) => (
         <section key={i}>
@@ -71,7 +73,7 @@ export function PublicView({ language }: { language: Language }) {
                   {s.view === 'history'
                     ? <Link className="min-w-0 flex-1 font-medium break-words hover:underline" to={`/services/${s.id}`}>{s.name}</Link>
                     : <span className="min-w-0 flex-1 font-medium break-words">{s.name}</span>}
-                  <StatusBadge status={page.statuses.find((x) => x.id === s.status)} language={language} />
+                  <StatusBadge status={s.maintenance ? maintenanceLook : page.statuses.find((x) => x.id === s.status)} language={language} />
                   {s.view === 'history' && days && <div className="basis-full"><DayBars t={t} days={days.days} uptime={days.uptime} /></div>}
                 </li>
               )
@@ -159,7 +161,7 @@ export function AdminView({ language, version, onSessionLost }: { language: Lang
             <ul className={list}>
               {own.map((s, i) => {
                 const state = live.services.find((x) => x.id === s.id)
-                const status = config.statuses.find((x) => x.id === state?.status) ?? noData
+                const status = state?.maintenance ? maintenanceLook : config.statuses.find((x) => x.id === state?.status) ?? noData
                 // Order is one list for all services; moving swaps two neighbours of the same group.
                 const move = (by: -1 | 1) =>
                   void act(() => request('POST', '/api/order/services', { ids: swapped(ids, ids.indexOf(s.id), ids.indexOf(own[i + by].id)) }))
@@ -185,6 +187,7 @@ export function AdminView({ language, version, onSessionLost }: { language: Lang
         {t.addService}
       </button>
 
+      <IncidentsSection language={language} services={config.services} />
       <Groups t={t} groups={config.groups} act={act} />
       <Statuses language={language} statuses={config.statuses} act={act} onSaved={() => void reload()} />
       <Agents t={t} locale={language} version={version} agents={agents} services={config.services} onChanged={() => void reload()} />

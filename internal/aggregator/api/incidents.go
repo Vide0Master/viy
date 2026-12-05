@@ -1,0 +1,141 @@
+package api
+
+import (
+	"context"
+	"net/http"
+	"slices"
+	"strconv"
+	"time"
+
+	"github.com/Vide0Master/viy/internal/aggregator/db"
+	"github.com/Vide0Master/viy/internal/aggregator/monitor"
+)
+
+type publicIncident struct {
+	ID       int64          `json:"id"`
+	Title    string         `json:"title"`
+	Services []string       `json:"services"`
+	Updates  []publicUpdate `json:"updates"` // newest first
+}
+
+type publicUpdate struct {
+	At    int64  `json:"at"` // unix milliseconds
+	Stage string `json:"stage"`
+	Text  string `json:"text"`
+}
+
+type publicMaintenance struct {
+	ID          int64    `json:"id"`
+	Description string   `json:"description"`
+	Start       int64    `json:"start"` // unix milliseconds
+	End         int64    `json:"end"`
+	Services    []string `json:"services"`
+}
+
+// names turns service ids into what the page calls them.
+func names(s monitor.Snapshot, ids []int64) []string {
+	out := []string{}
+	for _, service := range s.Services {
+		if slices.Contains(ids, service.ID) {
+			out = append(out, service.Service.Name)
+		}
+	}
+	return out
+}
+
+// incidents returns those the page wants, in what visitors may read.
+func (o Options) incidents(ctx context.Context, s monitor.Snapshot, want func(db.Incident) bool) ([]publicIncident, error) {
+	all, err := o.DB.Incidents(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := []publicIncident{}
+	for _, i := range all {
+		if len(i.Updates) == 0 || !want(i) {
+			continue
+		}
+		p := publicIncident{ID: i.ID, Title: i.Title, Services: names(s, i.Services)}
+		for _, u := range i.Updates {
+			p.Updates = append(p.Updates, publicUpdate{u.At * 1000, u.Stage, u.Text})
+		}
+		out = append(out, p)
+	}
+	return out, nil
+}
+
+func resolved(i db.Incident) bool { return i.Updates[0].Stage == "resolved" }
+
+// announced lists the maintenance that is going on or still to come.
+func (o Options) announced(ctx context.Context, s monitor.Snapshot, now time.Time) ([]publicMaintenance, error) {
+	all, err := o.DB.Maintenances(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := []publicMaintenance{}
+	for _, m := range all {
+		if m.End > now.Unix() {
+			out = append(out, publicMaintenance{m.ID, m.Description, m.Start * 1000, m.End * 1000, names(s, m.Services)})
+		}
+	}
+	return out, nil
+}
+
+func (c *changer) incidentRoutes(mux *http.ServeMux) {
+	// Windows change what the monitor shows; incidents are only text.
+	resource(c, mux, "maintenance", func(id int64, v *db.Maintenance) { v.ID = id }, c.DB.SaveMaintenance, c.DB.DeleteMaintenance)
+	mux.Handle("GET /api/incidents", c.protect(func(w http.ResponseWriter, r *http.Request) {
+		incidents, err := c.DB.Incidents(r.Context())
+		if err != nil {
+			writeError(w, err)
+			return
+		}
+		maintenance, err := c.DB.Maintenances(r.Context())
+		if err != nil {
+			writeError(w, err)
+			return
+		}
+		w.Header().Set("Cache-Control", "no-store")
+		writeJSON(w, http.StatusOK, map[string]any{"incidents": incidents, "maintenance": maintenance})
+	}))
+	mux.Handle("POST /api/incidents", c.protect(func(w http.ResponseWriter, r *http.Request) {
+		var body struct {
+			db.Incident
+			Stage, Text string
+		}
+		if !decode(w, r, maxConfigBody, &body) {
+			return
+		}
+		if err := c.DB.CreateIncident(r.Context(), &body.Incident, db.Update{At: time.Now().Unix(), Stage: body.Stage, Text: body.Text}); err != nil {
+			writeError(w, err)
+			return
+		}
+		writeJSON(w, http.StatusCreated, map[string]int64{"id": body.ID})
+	}))
+	withID := func(next func(*http.Request, http.ResponseWriter, int64)) http.Handler {
+		return c.protect(func(w http.ResponseWriter, r *http.Request) {
+			id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+			if err != nil || id <= 0 {
+				writeError(w, db.ErrNotFound)
+				return
+			}
+			next(r, w, id)
+		})
+	}
+	mux.Handle("PUT /api/incidents/{id}", withID(func(r *http.Request, w http.ResponseWriter, id int64) {
+		var body db.Incident
+		if decode(w, r, maxConfigBody, &body) {
+			body.ID = id
+			c.finish(w, c.DB.SaveIncident(r.Context(), &body))
+		}
+	}))
+	mux.Handle("POST /api/incidents/{id}/updates", withID(func(r *http.Request, w http.ResponseWriter, id int64) {
+		var body db.Update
+		if decode(w, r, maxConfigBody, &body) {
+			body.At = time.Now().Unix()
+			c.finish(w, c.DB.AddUpdate(r.Context(), id, body))
+		}
+	}))
+	mux.Handle("DELETE /api/incidents/{id}", withID(func(r *http.Request, w http.ResponseWriter, id int64) {
+		c.finish(w, c.DB.DeleteIncident(r.Context(), id))
+	}))
+}

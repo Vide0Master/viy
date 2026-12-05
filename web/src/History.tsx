@@ -2,9 +2,10 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router'
 import { errorCode, request, type ErrorCode, type HistorySettings, type PastEvents, type PublicService, type ServiceHistory } from './api'
 import { Chart, DayBars, SpanPicker, type Span } from './Chart'
+import { IncidentCard } from './Incidents'
 import { languages, type Language } from './i18n'
 import { groupByDay, type Point } from './rules'
-import { StatusBadge, statusName } from './StatusBadge'
+import { maintenanceLook, StatusBadge, statusName } from './StatusBadge'
 
 /** Asks again every few seconds: often for the freshest range, rarely for long ones. */
 export function usePolled<T>(path: string, seconds: number, onLost?: () => void) {
@@ -45,7 +46,7 @@ export function ServicePage({ language }: { language: Language }) {
   const { id } = useParams()
   const [span, setSpan] = useState<Span>('24h')
   const { data, error } = usePolled<PublicService>(`/api/public/services/${encodeURIComponent(id!)}?range=${span}`, every(span))
-  const look = (status: number) => data?.statuses.find((s) => s.id === status || (status === 0 && s.builtin === 'nodata'))
+  const look = (status: number) => (status === maintenanceLook.id ? maintenanceLook : data?.statuses.find((s) => s.id === status || (status === 0 && s.builtin === 'nodata')))
   return (
     <div className="flex flex-col gap-5">
       <Link className="text-sm underline" to="/">← {t.publicPage}</Link>
@@ -56,7 +57,7 @@ export function ServicePage({ language }: { language: Language }) {
         <>
           <div className="flex flex-wrap items-center gap-3">
             <h1 className="min-w-0 flex-1 text-xl font-semibold break-words">{data.name}</h1>
-            <StatusBadge status={look(data.status)} language={language} />
+            <StatusBadge status={data.maintenance ? maintenanceLook : look(data.status)} language={language} />
           </div>
           <Chart t={t} locale={language} points={data.points} span={span} unit={t.ms} label={t.history.responseTime} />
           <DayBars t={t} days={data.days} uptime={data.uptime} />
@@ -83,13 +84,19 @@ export function ServicePage({ language }: { language: Language }) {
 export function EventsPage({ language }: { language: Language }) {
   const t = languages[language]
   const { data, error } = usePolled<PastEvents>('/api/public/events', 60)
-  const look = (status: number) => data?.statuses.find((s) => s.id === status || (status === 0 && s.builtin === 'nodata'))
+  const look = (status: number) => (status === maintenanceLook.id ? maintenanceLook : data?.statuses.find((s) => s.id === status || (status === 0 && s.builtin === 'nodata')))
   return (
     <div className="flex flex-col gap-5">
       <Link className="text-sm underline" to="/">← {t.publicPage}</Link>
       <h1 className="text-xl font-semibold">{t.history.past}</h1>
       {error && <p role="alert" className="text-red-700">{t.errors[error]}</p>}
       {!data && !error && <p>{t.loading}</p>}
+      {data && data.incidents.length > 0 && (
+        <section className="flex flex-col gap-3">
+          <h2 className="font-semibold">{t.incidents.past}</h2>
+          {data.incidents.map((i) => <IncidentCard key={i.id} incident={i} language={language} />)}
+        </section>
+      )}
       {data?.events.length === 0 && <p className="text-slate-500">{t.history.noChanges}</p>}
       {data && groupByDay(data.events).map((day) => (
         <section key={day[0].at} className="flex flex-col gap-1">

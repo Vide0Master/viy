@@ -25,6 +25,8 @@ type publicDetail struct {
 	Statuses []publicStatus  `json:"statuses"`
 	Points   []history.Point `json:"points"`
 	Events   []publicEvent   `json:"events"`
+	// Maintenance is announced work going on right now.
+	Maintenance bool `json:"maintenance,omitempty"`
 	serviceHistory
 }
 
@@ -79,8 +81,15 @@ func (o Options) publicEvents(w http.ResponseWriter, r *http.Request) {
 	for _, e := range past {
 		used[e.Status] = true
 	}
+	incidents, err := o.incidents(r.Context(), s, func(i db.Incident) bool { return resolved(i) && i.Updates[0].At >= since })
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	// The one resolved last comes first.
+	slices.SortStableFunc(incidents, func(a, b publicIncident) int { return cmp.Compare(b.Updates[0].At, a.Updates[0].At) })
 	w.Header().Set("Cache-Control", "no-store")
-	writeJSON(w, http.StatusOK, map[string]any{"statuses": usedStatuses(s, used), "events": past})
+	writeJSON(w, http.StatusOK, map[string]any{"statuses": usedStatuses(s, used), "events": past, "incidents": incidents})
 }
 
 // usedStatuses describes the statuses named in events; 0 stands for "no data".
@@ -171,7 +180,7 @@ func (o Options) publicService(w http.ResponseWriter, r *http.Request) {
 		writeError(w, err)
 		return
 	}
-	out := publicDetail{Name: service.Service.Name, Status: service.Status,
+	out := publicDetail{Name: service.Service.Name, Status: service.Status, Maintenance: service.Maintenance,
 		Points: history.Combine(all), Events: []publicEvent{}, serviceHistory: bars(events[service.ID], settings.PageDays, now)}
 	used := map[int64]bool{service.Status: true}
 	list := events[service.ID]

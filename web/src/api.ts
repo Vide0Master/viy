@@ -17,24 +17,32 @@ export type Kind = 'success' | 'failure' | 'slower' | 'code' | 'expiring'
 export type Override = { count?: number; ms?: number; codes?: string; days?: number }
 export type StatusLook = {
   id: number
-  builtin?: 'down' | 'slow' | 'expiring' | 'up' | 'nodata'
+  builtin?: 'down' | 'slow' | 'expiring' | 'up' | 'nodata' | 'maintenance'
   name: string
   translations?: Record<string, string>
   icon: string
   color: string
 }
 export type Status = StatusLook & { effect: Effect | ''; condition: { kind: Kind | ''; count: number; ms?: number; codes?: string; days?: number } }
-export type Banner = 'ok' | 'degraded' | 'partial' | 'major' | 'nodata'
+export type Banner = 'ok' | 'degraded' | 'partial' | 'major' | 'nodata' | 'maintenance'
 export type PublicPage = {
   banner: Banner
   statuses: StatusLook[]
-  groups: { name: string; services: { id: number; view: Service['view']; name: string; status: number }[] }[]
+  groups: { name: string; services: { id: number; view: Service['view']; name: string; status: number; maintenance?: boolean }[] }[]
+  incidents: PublicIncident[]
+  maintenance: PublicMaintenance[]
 }
+export type Stage = 'investigating' | 'identified' | 'monitoring' | 'resolved'
+export type IncidentUpdate = { at: number; stage: Stage; text: string }
+export type PublicIncident = { id: number; title: string; services: string[]; updates: IncidentUpdate[] }
+export type PublicMaintenance = { id: number; description: string; start: number; end: number; services: string[] }
+export type Maintenance = { id: number; description: string; start: number; end: number; services: number[] }
+export type AdminIncidents = { incidents: { id: number; title: string; services: number[]; updates: IncidentUpdate[] }[]; maintenance: Maintenance[] }
 export type Uptime = { uptime: number | null; days: DayTotals[] }
 export type PublicHistory = { pageDays: number; services: Record<string, Uptime> }
-export type PublicService = Uptime & { name: string; status: number; statuses: StatusLook[]; points: Point[]; events: { at: number; status: number }[] }
+export type PublicService = Uptime & { name: string; status: number; statuses: StatusLook[]; points: Point[]; events: { at: number; status: number }[]; maintenance?: boolean }
 export type ServiceHistory = Uptime & { name: string; checks: { id: number; type: string; target: string; agent: string; points: Point[] }[] }
-export type PastEvents = { statuses: StatusLook[]; events: { at: number; service: number; name: string; status: number }[] }
+export type PastEvents = { incidents: PublicIncident[]; statuses: StatusLook[]; events: { at: number; service: number; name: string; status: number }[] }
 export type HistorySettings = { days: number; pageDays: number }
 export type Check = {
   id?: number
@@ -56,7 +64,7 @@ export type Group = { id: number; name: string }
 export type Config = { statuses: Status[]; groups: Group[]; services: Service[] }
 export type Observation = { at: string; ok: boolean; latencyNs: number; code?: number; error?: string; certExpires?: string; container?: Container }
 export type CheckState = { id: number; status: number; last?: Observation }
-export type LiveState = { banner: Banner; services: { id: number; status: number; checks: CheckState[] }[] }
+export type LiveState = { banner: Banner; services: { id: number; status: number; checks: CheckState[]; maintenance?: boolean }[] }
 
 export type Telegram = {
   hasToken: boolean

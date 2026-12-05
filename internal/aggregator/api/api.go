@@ -50,6 +50,7 @@ func New(o Options) http.Handler {
 	changes := &changer{Options: o}
 	o.admin(mux, changes)
 	changes.routes(mux)
+	changes.incidentRoutes(mux)
 	o.notifications(mux)
 	o.historyRoutes(mux)
 	o.mailRoutes(mux)

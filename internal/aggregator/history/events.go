@@ -60,6 +60,17 @@ func (t *Tracker) Step(ctx context.Context, s monitor.Snapshot) error {
 	for _, service := range s.Services {
 		id := service.ID
 		last, known := t.last[id]
+		if service.Maintenance {
+			delete(t.noData, id)
+			if known && last.Status == db.UnderMaintenance {
+				continue
+			}
+			// "maintenance" is no effect Days counts, so the window spares the uptime.
+			if err := t.record(ctx, db.Event{Service: id, Status: db.UnderMaintenance, Effect: "maintenance", At: now.Unix()}); err != nil {
+				return err
+			}
+			continue
+		}
 		if service.Status == 0 {
 			if !known || last.Status == 0 {
 				continue

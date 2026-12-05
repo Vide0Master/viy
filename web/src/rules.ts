@@ -114,3 +114,14 @@ export function memorySize(bytes: number) {
   const mib = bytes / 1024 ** 2
   return mib < 1024 ? `${Math.round(mib)} MiB` : `${Math.round((mib / 1024) * 10) / 10} GiB`
 }
+
+const two = (n: number) => String(n).padStart(2, '0')
+
+// A datetime-local field speaks local time without a zone; the server counts seconds. 0 is empty.
+export function toLocalInput(seconds: number) {
+  if (!seconds) return ''
+  const d = new Date(seconds * 1000)
+  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}T${two(d.getHours())}:${two(d.getMinutes())}`
+}
+
+export const fromLocalInput = (value: string) => (value ? Math.floor(new Date(value).getTime() / 1000) : 0)
