@@ -50,7 +50,8 @@ export function PublicView({ language }: { language: Language }) {
   return (
     <div className="flex flex-col gap-6">
       {failed && <p role="alert" className="rounded-md border border-orange-300 bg-orange-50 px-4 py-2">{t.stale}</p>}
-      <BannerBar banner={page.banner} language={language} />
+      {/* With nothing to watch there is nothing to report. */}
+      {page.groups.length > 0 && <BannerBar banner={page.banner} language={language} />}
       {page.groups.length === 0 && <p className="text-slate-500">{t.noServices}</p>}
       {page.groups.map((g, i) => (
         <section key={i}>
@@ -131,7 +132,7 @@ export function AdminView({ language, onSessionLost }: { language: Language; onS
   return (
     <div className="flex flex-col gap-6">
       {offline && <p role="alert" className="rounded-md border border-orange-300 bg-orange-50 px-4 py-2">{t.stale}</p>}
-      <BannerBar banner={live.banner} language={language} />
+      {config.services.length > 0 && <BannerBar banner={live.banner} language={language} />}
       {error && <p role="alert" className="text-red-700">{t.errors[error]}</p>}
 
       {config.services.length === 0 && <p className="text-slate-500">{t.noServices}</p>}
