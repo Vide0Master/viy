@@ -21,3 +21,6 @@ viy-agent.yaml
 web/node_modules/
 web/dist/*
 !web/dist/.gitkeep
+
+# deployment settings
+.env

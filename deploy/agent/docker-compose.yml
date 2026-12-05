@@ -1,0 +1,19 @@
+# An agent for one more server. Put the block shown by "Add agent" into viy-agent.yaml next to this file.
+name: viy-agent
+
+services:
+  agent:
+    image: ghcr.io/vide0master/viy-agent:${VIY_TAG:-release}
+    network_mode: host
+    restart: unless-stopped
+    environment:
+      VIY_DISK_PATH: /host/disk
+    volumes:
+      - type: bind
+        source: ./viy-agent.yaml
+        target: /etc/viy/agent.yaml
+        read_only: true
+        bind:
+          create_host_path: false
+      # Any file on the server's system disk shows how full that disk is.
+      - /etc/hostname:/host/disk:ro
