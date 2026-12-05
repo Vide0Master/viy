@@ -34,6 +34,13 @@ type Notifier struct {
 	failures  int
 	lastError string
 	noData    map[int64]time.Time
+
+	// Binding: messages to the bot are read only while a code waits.
+	code        string
+	codeExpires time.Time
+	offset      int64
+	nextPoll    time.Time
+	pollError   string
 }
 
 // New loads the stored settings.
@@ -69,6 +76,7 @@ func (n *Notifier) replace(t db.Telegram) {
 	n.t = t
 	n.gen++
 	n.notBefore, n.failures, n.lastError = time.Time{}, 0, ""
+	n.code, n.pollError, n.nextPoll = "", "", time.Time{}
 	clear(n.noData)
 }
 
@@ -76,6 +84,10 @@ func (n *Notifier) replace(t db.Telegram) {
 func (n *Notifier) bind(ctx context.Context, t db.Telegram, sent map[int64]int64) error {
 	n.mu.Lock()
 	defer n.mu.Unlock()
+	return n.bindLocked(ctx, t, sent)
+}
+
+func (n *Notifier) bindLocked(ctx context.Context, t db.Telegram, sent map[int64]int64) error {
 	if err := n.o.DB.BindTelegram(ctx, t, sent); err != nil {
 		return err
 	}
@@ -85,6 +97,7 @@ func (n *Notifier) bind(ctx context.Context, t db.Telegram, sent map[int64]int64
 
 // Step is one round: it sends at most one message.
 func (n *Notifier) Step(ctx context.Context) {
+	n.poll(ctx)
 	n.mu.Lock()
 	t, gen := n.t, n.gen
 	n.mu.Unlock()
