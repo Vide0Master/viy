@@ -1,0 +1,130 @@
+// Package telegramtest is a stand-in for the Telegram Bot API.
+package telegramtest
+
+import (
+	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"slices"
+	"strings"
+	"sync"
+	"testing"
+)
+
+const Token = "123456:TEST-token_for_fake"
+
+type Sent struct {
+	Chat, Thread int64
+	Text         string
+}
+
+type hold struct{ entered, released chan struct{} }
+
+type Fake struct {
+	srv *httptest.Server
+
+	mu      sync.Mutex
+	sent    []Sent
+	updates []map[string]any
+	fail    map[string][]string
+	holds   map[string]hold
+	calls   map[string]int
+}
+
+func New(t testing.TB) *Fake {
+	f := &Fake{fail: map[string][]string{}, holds: map[string]hold{}, calls: map[string]int{}}
+	f.srv = httptest.NewServer(f)
+	t.Cleanup(f.srv.Close)
+	return f
+}
+
+func (f *Fake) URL() string { return f.srv.URL }
+
+func (f *Fake) Sent() []Sent {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return slices.Clone(f.sent)
+}
+
+// Push queues one update, given as its JSON without update_id.
+func (f *Fake) Push(update string) {
+	var u map[string]any
+	if err := json.Unmarshal([]byte(update), &u); err != nil {
+		panic(err)
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	u["update_id"] = len(f.updates) + 1
+	f.updates = append(f.updates, u)
+}
+
+// Fail makes the next call of method answer with body.
+func (f *Fake) Fail(method, body string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.fail[method] = append(f.fail[method], body)
+}
+
+// Hold makes the next call of method wait for release.
+func (f *Fake) Hold(method string) (entered <-chan struct{}, release func()) {
+	h := hold{make(chan struct{}), make(chan struct{})}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.holds[method] = h
+	return h.entered, sync.OnceFunc(func() { close(h.released) })
+}
+
+func (f *Fake) Calls(method string) int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.calls[method]
+}
+
+func (f *Fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	token, method, _ := strings.Cut(strings.TrimPrefix(r.URL.Path, "/bot"), "/")
+	var in struct {
+		ChatID   int64  `json:"chat_id"`
+		ThreadID int64  `json:"message_thread_id"`
+		Text     string `json:"text"`
+		Offset   int    `json:"offset"`
+	}
+	data, _ := io.ReadAll(r.Body)
+	_ = json.Unmarshal(data, &in)
+	f.mu.Lock()
+	f.calls[method]++
+	h, held := f.holds[method]
+	delete(f.holds, method)
+	f.mu.Unlock()
+	if held {
+		close(h.entered)
+		select {
+		case <-h.released:
+		case <-r.Context().Done():
+			return
+		}
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if queued := f.fail[method]; len(queued) > 0 {
+		f.fail[method] = queued[1:]
+		_, _ = io.WriteString(w, queued[0])
+		return
+	}
+	var result any = true
+	switch {
+	case token != Token:
+		_, _ = io.WriteString(w, `{"ok":false,"error_code":401,"description":"Unauthorized"}`)
+		return
+	case method == "getMe":
+		result = map[string]any{"username": "viy_test_bot"}
+	case method == "getUpdates":
+		result = f.updates[min(max(in.Offset-1, 0), len(f.updates)):]
+		if len(f.updates) == 0 {
+			result = []any{}
+		}
+	case method == "sendMessage":
+		f.sent = append(f.sent, Sent{in.ChatID, in.ThreadID, in.Text})
+	}
+	_ = json.NewEncoder(w).Encode(map[string]any{"ok": true, "result": result})
+}
