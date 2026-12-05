@@ -20,12 +20,12 @@ import (
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/test/bufconn"
 
-	viyv1 "viy/gen/viy/v1"
-	"viy/internal/aggregator/auth"
-	"viy/internal/aggregator/db"
-	"viy/internal/aggregator/hub"
-	"viy/internal/aggregator/metrics"
-	"viy/internal/aggregator/monitor"
+	viyv1 "github.com/Vide0Master/viy/gen/viy/v1"
+	"github.com/Vide0Master/viy/internal/aggregator/auth"
+	"github.com/Vide0Master/viy/internal/aggregator/db"
+	"github.com/Vide0Master/viy/internal/aggregator/hub"
+	"github.com/Vide0Master/viy/internal/aggregator/metrics"
+	"github.com/Vide0Master/viy/internal/aggregator/monitor"
 )
 
 const email, password = "owner@example.com", "correct-horse"

@@ -7,8 +7,8 @@ import (
 	"log"
 	"net/http"
 
-	"viy/internal/aggregator/auth"
-	"viy/internal/aggregator/db"
+	"github.com/Vide0Master/viy/internal/aggregator/auth"
+	"github.com/Vide0Master/viy/internal/aggregator/db"
 )
 
 const (

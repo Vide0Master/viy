@@ -20,7 +20,7 @@ import (
 
 	"golang.org/x/crypto/bcrypt"
 
-	"viy/internal/aggregator/db"
+	"github.com/Vide0Master/viy/internal/aggregator/db"
 )
 
 const (

@@ -8,9 +8,9 @@ import (
 	"sync"
 	"time"
 
-	viyv1 "viy/gen/viy/v1"
-	"viy/internal/aggregator/db"
-	"viy/internal/status"
+	viyv1 "github.com/Vide0Master/viy/gen/viy/v1"
+	"github.com/Vide0Master/viy/internal/aggregator/db"
+	"github.com/Vide0Master/viy/internal/status"
 )
 
 type Snapshot struct {

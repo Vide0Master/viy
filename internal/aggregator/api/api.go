@@ -9,11 +9,11 @@ import (
 	"net/netip"
 	"time"
 
-	"viy/internal/aggregator/auth"
-	"viy/internal/aggregator/db"
-	"viy/internal/aggregator/hub"
-	"viy/internal/aggregator/metrics"
-	"viy/internal/aggregator/monitor"
+	"github.com/Vide0Master/viy/internal/aggregator/auth"
+	"github.com/Vide0Master/viy/internal/aggregator/db"
+	"github.com/Vide0Master/viy/internal/aggregator/hub"
+	"github.com/Vide0Master/viy/internal/aggregator/metrics"
+	"github.com/Vide0Master/viy/internal/aggregator/monitor"
 )
 
 type Options struct {

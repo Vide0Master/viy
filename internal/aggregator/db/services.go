@@ -12,7 +12,7 @@ import (
 	"strconv"
 	"strings"
 
-	"viy/internal/status"
+	"github.com/Vide0Master/viy/internal/status"
 )
 
 const maxChecks = 20

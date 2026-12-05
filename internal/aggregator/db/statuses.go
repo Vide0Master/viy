@@ -10,7 +10,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"viy/internal/status"
+	"github.com/Vide0Master/viy/internal/status"
 )
 
 var ErrBuiltin = errors.New("this status cannot be deleted")

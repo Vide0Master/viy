@@ -16,8 +16,8 @@ import (
 	"google.golang.org/grpc/status"
 	"google.golang.org/grpc/test/bufconn"
 
-	viyv1 "viy/gen/viy/v1"
-	"viy/internal/aggregator/metrics"
+	viyv1 "github.com/Vide0Master/viy/gen/viy/v1"
+	"github.com/Vide0Master/viy/internal/aggregator/metrics"
 )
 
 const token = "test-token-0123456789"

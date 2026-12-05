@@ -11,9 +11,9 @@ import (
 	"path/filepath"
 	"syscall"
 
-	"viy/internal/agent/config"
-	"viy/internal/agent/host"
-	"viy/internal/agent/link"
+	"github.com/Vide0Master/viy/internal/agent/config"
+	"github.com/Vide0Master/viy/internal/agent/host"
+	"github.com/Vide0Master/viy/internal/agent/link"
 )
 
 func main() {

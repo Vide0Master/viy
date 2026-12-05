@@ -3,8 +3,8 @@ package api
 import (
 	"net/http"
 
-	"viy/internal/aggregator/monitor"
-	"viy/internal/status"
+	"github.com/Vide0Master/viy/internal/aggregator/monitor"
+	"github.com/Vide0Master/viy/internal/status"
 )
 
 // What a visitor sees. These types are separate from the stored ones on purpose:

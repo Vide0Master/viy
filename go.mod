@@ -1,4 +1,4 @@
-module viy
+module github.com/Vide0Master/viy
 
 go 1.27.4
 

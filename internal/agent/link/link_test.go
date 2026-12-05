@@ -14,11 +14,11 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials"
 
-	viyv1 "viy/gen/viy/v1"
-	"viy/internal/agent/config"
-	"viy/internal/aggregator/hub"
-	"viy/internal/aggregator/metrics"
-	"viy/internal/pki"
+	viyv1 "github.com/Vide0Master/viy/gen/viy/v1"
+	"github.com/Vide0Master/viy/internal/agent/config"
+	"github.com/Vide0Master/viy/internal/aggregator/hub"
+	"github.com/Vide0Master/viy/internal/aggregator/metrics"
+	"github.com/Vide0Master/viy/internal/pki"
 )
 
 const token = "test-token-0123456789"

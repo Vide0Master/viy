@@ -20,16 +20,16 @@ import (
 	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/keepalive"
 
-	viyv1 "viy/gen/viy/v1"
-	"viy/internal/aggregator/api"
-	"viy/internal/aggregator/auth"
-	"viy/internal/aggregator/db"
-	"viy/internal/aggregator/hub"
-	"viy/internal/aggregator/metrics"
-	"viy/internal/aggregator/monitor"
-	"viy/internal/pki"
-	"viy/internal/wire"
-	"viy/web"
+	viyv1 "github.com/Vide0Master/viy/gen/viy/v1"
+	"github.com/Vide0Master/viy/internal/aggregator/api"
+	"github.com/Vide0Master/viy/internal/aggregator/auth"
+	"github.com/Vide0Master/viy/internal/aggregator/db"
+	"github.com/Vide0Master/viy/internal/aggregator/hub"
+	"github.com/Vide0Master/viy/internal/aggregator/metrics"
+	"github.com/Vide0Master/viy/internal/aggregator/monitor"
+	"github.com/Vide0Master/viy/internal/pki"
+	"github.com/Vide0Master/viy/internal/wire"
+	"github.com/Vide0Master/viy/web"
 )
 
 const freshSpan = 5 * time.Minute

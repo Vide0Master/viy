@@ -17,8 +17,8 @@ import (
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 
-	viyv1 "viy/gen/viy/v1"
-	"viy/internal/aggregator/metrics"
+	viyv1 "github.com/Vide0Master/viy/gen/viy/v1"
+	"github.com/Vide0Master/viy/internal/aggregator/metrics"
 )
 
 // OfflineAfter is how long an agent may stay silent and still count as online.

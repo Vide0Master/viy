@@ -14,8 +14,8 @@ import (
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/test/bufconn"
 
-	viyv1 "viy/gen/viy/v1"
-	"viy/internal/status"
+	viyv1 "github.com/Vide0Master/viy/gen/viy/v1"
+	"github.com/Vide0Master/viy/internal/status"
 )
 
 type agentStream = grpc.BidiStreamingClient[viyv1.AgentMessage, viyv1.ServerMessage]

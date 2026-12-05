@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	viyv1 "viy/gen/viy/v1"
+	viyv1 "github.com/Vide0Master/viy/gen/viy/v1"
 )
 
 const (

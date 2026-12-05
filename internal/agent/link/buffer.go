@@ -4,7 +4,7 @@ import (
 	"slices"
 	"sync"
 
-	viyv1 "viy/gen/viy/v1"
+	viyv1 "github.com/Vide0Master/viy/gen/viy/v1"
 )
 
 // Buffer holds numbered batches until the aggregator acknowledges them.

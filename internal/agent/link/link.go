@@ -16,11 +16,11 @@ import (
 	"google.golang.org/grpc/keepalive"
 	"google.golang.org/grpc/metadata"
 
-	viyv1 "viy/gen/viy/v1"
-	"viy/internal/agent/checks"
-	"viy/internal/agent/config"
-	"viy/internal/pki"
-	"viy/internal/wire"
+	viyv1 "github.com/Vide0Master/viy/gen/viy/v1"
+	"github.com/Vide0Master/viy/internal/agent/checks"
+	"github.com/Vide0Master/viy/internal/agent/config"
+	"github.com/Vide0Master/viy/internal/pki"
+	"github.com/Vide0Master/viy/internal/wire"
 )
 
 const (

@@ -11,8 +11,8 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials"
 
-	viyv1 "viy/gen/viy/v1"
-	"viy/internal/agent/config"
+	viyv1 "github.com/Vide0Master/viy/gen/viy/v1"
+	"github.com/Vide0Master/viy/internal/agent/config"
 )
 
 // checker is an aggregator that hands out one check list and keeps what comes back.

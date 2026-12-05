@@ -11,7 +11,7 @@ import (
 	"github.com/shirou/gopsutil/v4/disk"
 	"github.com/shirou/gopsutil/v4/mem"
 
-	viyv1 "viy/gen/viy/v1"
+	viyv1 "github.com/Vide0Master/viy/gen/viy/v1"
 )
 
 // Collect returns CPU, memory and system disk usage; the link stamps the time.

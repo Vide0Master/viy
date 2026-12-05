@@ -9,12 +9,12 @@ import (
 	"testing"
 	"time"
 
-	"viy/internal/aggregator/api"
-	"viy/internal/aggregator/auth"
-	"viy/internal/aggregator/db"
-	"viy/internal/aggregator/hub"
-	"viy/internal/aggregator/metrics"
-	"viy/internal/aggregator/monitor"
+	"github.com/Vide0Master/viy/internal/aggregator/api"
+	"github.com/Vide0Master/viy/internal/aggregator/auth"
+	"github.com/Vide0Master/viy/internal/aggregator/db"
+	"github.com/Vide0Master/viy/internal/aggregator/hub"
+	"github.com/Vide0Master/viy/internal/aggregator/metrics"
+	"github.com/Vide0Master/viy/internal/aggregator/monitor"
 )
 
 // The read timeout guards against slow clients; it must not cut the live stream.

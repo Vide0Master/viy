@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"viy/internal/status"
+	"github.com/Vide0Master/viy/internal/status"
 )
 
 func statuses(t *testing.T, d *DB) []status.Status {

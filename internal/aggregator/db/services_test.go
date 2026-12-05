@@ -7,7 +7,7 @@ import (
 	"reflect"
 	"testing"
 
-	"viy/internal/status"
+	"github.com/Vide0Master/viy/internal/status"
 )
 
 func httpCheck() Check {

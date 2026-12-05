@@ -835,7 +835,7 @@ const file_viy_v1_agent_proto_rawDesc = "" +
 	"\x04code\x18\x06 \x01(\rR\x04code\x12\x14\n" +
 	"\x05error\x18\a \x01(\tR\x05error2J\n" +
 	"\fAgentService\x12:\n" +
-	"\aConnect\x12\x14.viy.v1.AgentMessage\x1a\x15.viy.v1.ServerMessage(\x010\x01B\x16Z\x14viy/gen/viy/v1;viyv1b\x06proto3"
+	"\aConnect\x12\x14.viy.v1.AgentMessage\x1a\x15.viy.v1.ServerMessage(\x010\x01B-Z+github.com/Vide0Master/viy/gen/viy/v1;viyv1b\x06proto3"
 
 var (
 	file_viy_v1_agent_proto_rawDescOnce sync.Once

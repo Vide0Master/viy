@@ -7,9 +7,9 @@ import (
 	"strconv"
 	"sync"
 
-	"viy/internal/aggregator/db"
-	"viy/internal/aggregator/monitor"
-	"viy/internal/status"
+	"github.com/Vide0Master/viy/internal/aggregator/db"
+	"github.com/Vide0Master/viy/internal/aggregator/monitor"
+	"github.com/Vide0Master/viy/internal/status"
 )
 
 const maxConfigBody = 64 << 10
