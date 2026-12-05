@@ -17,13 +17,14 @@ import (
 	"google.golang.org/grpc/metadata"
 
 	viyv1 "viy/gen/viy/v1"
+	"viy/internal/agent/checks"
 	"viy/internal/agent/config"
 	"viy/internal/pki"
 	"viy/internal/wire"
 )
 
 const (
-	bufferBatches  = 3600
+	bufferBatches  = 7200 // an hour of metrics and as many check results
 	heartbeatEvery = 5 * time.Second
 	minBackoff     = time.Second
 	maxBackoff     = 30 * time.Second
@@ -63,11 +64,18 @@ func Run(ctx context.Context, cfg config.Config, collect Collector) error {
 		}()
 	}
 
+	// One scheduler for the whole run: checks carry on while the aggregator is away.
+	var sched *checks.Scheduler
+	if cfg.Checks.Enabled {
+		sched = checks.New(ctx, checks.Probe, buf.PushResult, now)
+		defer sched.Close()
+	}
+
 	backoff := minBackoff
 	for ctx.Err() == nil {
 		// A fresh connection per attempt keeps this loop the only backoff.
 		outcome := "failed"
-		err := session(ctx, cfg, opts, buf, func() { backoff, outcome = minBackoff, "lost" })
+		err := session(ctx, cfg, opts, buf, sched, func() { backoff, outcome = minBackoff, "lost" })
 		if ctx.Err() != nil {
 			break
 		}
@@ -108,7 +116,7 @@ func gather(ctx context.Context, every time.Duration, collect Collector, buf *Bu
 	}
 }
 
-func session(ctx context.Context, cfg config.Config, opts []grpc.DialOption, buf *Buffer, connected func()) error {
+func session(ctx context.Context, cfg config.Config, opts []grpc.DialOption, buf *Buffer, sched *checks.Scheduler, connected func()) error {
 	conn, err := grpc.NewClient(cfg.Server, opts...)
 	if err != nil {
 		return err
@@ -136,6 +144,9 @@ func session(ctx context.Context, cfg config.Config, opts []grpc.DialOption, buf
 	if cfg.Host.Enabled {
 		hello.Modules = []string{"host"}
 	}
+	if sched != nil {
+		hello.Modules = append(hello.Modules, "checks")
+	}
 	// A failed Send reports only EOF; the cause comes from Recv.
 	if err := stream.Send(&viyv1.AgentMessage{Msg: &viyv1.AgentMessage_Hello{Hello: hello}}); err != nil && !errors.Is(err, io.EOF) {
 		return named(err)
@@ -161,6 +172,9 @@ func session(ctx context.Context, cfg config.Config, opts []grpc.DialOption, buf
 			}
 			if a := m.GetAck(); a != nil {
 				buf.Ack(a.Seq)
+			}
+			if list := m.GetCheckList(); list != nil && sched != nil {
+				sched.Set(list.Checks)
 			}
 		}
 	}()

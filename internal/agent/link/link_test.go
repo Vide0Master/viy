@@ -260,7 +260,7 @@ func TestMissingWelcomeIsNamed(t *testing.T) {
 		t.Fatal(err)
 	}
 	opts := []grpc.DialOption{grpc.WithTransportCredentials(credentials.NewTLS(tlsCfg))}
-	err = session(context.Background(), config.Config{Server: s.addr, Token: token}, opts, NewBuffer(1), func() {})
+	err = session(context.Background(), config.Config{Server: s.addr, Token: token}, opts, NewBuffer(1), nil, func() {})
 	if err == nil || !strings.Contains(err.Error(), "no welcome") {
 		t.Fatalf("err %v", err)
 	}

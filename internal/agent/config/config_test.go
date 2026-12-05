@@ -57,3 +57,17 @@ func TestInvalid(t *testing.T) {
 		})
 	}
 }
+
+func TestChecksDefaultOn(t *testing.T) {
+	c, err := load(t, base)
+	if err != nil || !c.Checks.Enabled {
+		t.Fatal(c.Checks.Enabled, err)
+	}
+}
+
+func TestChecksOff(t *testing.T) {
+	c, err := load(t, base+"checks:\n  enabled: false\n")
+	if err != nil || c.Checks.Enabled {
+		t.Fatal(c.Checks.Enabled, err)
+	}
+}

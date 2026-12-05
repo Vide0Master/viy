@@ -21,10 +21,18 @@ func NewBuffer(max int) *Buffer {
 	return &Buffer{max: max, pushed: make(chan struct{}, 1)}
 }
 
-func (b *Buffer) Push(samples []*viyv1.Sample) {
+func (b *Buffer) Push(samples []*viyv1.Sample) { b.push(&viyv1.MetricBatch{Samples: samples}) }
+
+// PushResult queues one check result in a batch of its own.
+func (b *Buffer) PushResult(r *viyv1.CheckResult) {
+	b.push(&viyv1.MetricBatch{Results: []*viyv1.CheckResult{r}})
+}
+
+func (b *Buffer) push(batch *viyv1.MetricBatch) {
 	b.mu.Lock()
 	b.seq++
-	b.batches = append(b.batches, &viyv1.MetricBatch{Seq: b.seq, Samples: samples})
+	batch.Seq = b.seq
+	b.batches = append(b.batches, batch)
 	if len(b.batches) > b.max {
 		b.batches = b.batches[1:]
 	}

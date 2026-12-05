@@ -20,6 +20,10 @@ type Config struct {
 	Host        struct {
 		Enabled bool `yaml:"enabled"`
 	} `yaml:"host"`
+	// Checks lets the aggregator assign probes, which reach anything this machine can.
+	Checks struct {
+		Enabled bool `yaml:"enabled"`
+	} `yaml:"checks"`
 }
 
 // Load reads path. Unknown keys are errors, so typos do not pass silently.
@@ -27,6 +31,7 @@ func Load(path string) (Config, error) {
 	var c Config
 	c.Interval = time.Second
 	c.Host.Enabled = true
+	c.Checks.Enabled = true
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return c, err
