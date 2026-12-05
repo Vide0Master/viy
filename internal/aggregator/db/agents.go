@@ -13,7 +13,7 @@ import (
 var (
 	ErrBadName  = errors.New("agent name must be 1-64 letters, digits, dots, dashes or underscores")
 	ErrExists   = errors.New("an agent with this name exists")
-	ErrNotFound = errors.New("no such agent")
+	ErrNotFound = errors.New("not found")
 )
 
 var nameRe = regexp.MustCompile(`^[A-Za-z0-9._-]{1,64}$`)
@@ -46,15 +46,16 @@ func (d *DB) CreateAgent(ctx context.Context, name string) (string, error) {
 	return token, nil
 }
 
+// DeleteAgent also takes the agent off its checks, so a new agent with the same
+// name does not inherit them.
 func (d *DB) DeleteAgent(ctx context.Context, name string) error {
-	res, err := d.SQL.ExecContext(ctx, `DELETE FROM agents WHERE name = ? COLLATE BINARY`, name)
-	if err != nil {
+	return d.tx(ctx, func(tx *sql.Tx) error {
+		if err := affected(tx.ExecContext(ctx, `DELETE FROM agents WHERE name = ? COLLATE BINARY`, name)); err != nil {
+			return err
+		}
+		_, err := tx.ExecContext(ctx, `UPDATE checks SET agent = '', revision = revision + 1 WHERE agent = ?`, name)
 		return err
-	}
-	if n, err := res.RowsAffected(); err != nil || n == 0 {
-		return errors.Join(ErrNotFound, err)
-	}
-	return nil
+	})
 }
 
 func (d *DB) LookupToken(ctx context.Context, token string) (string, bool, error) {

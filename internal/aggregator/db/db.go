@@ -15,6 +15,14 @@ const schema = `
 CREATE TABLE IF NOT EXISTS agents (name TEXT PRIMARY KEY COLLATE NOCASE, token_hash BLOB NOT NULL UNIQUE, created_at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value BLOB NOT NULL);
 CREATE TABLE IF NOT EXISTS sessions (hash BLOB PRIMARY KEY, expires_at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS statuses (id INTEGER PRIMARY KEY AUTOINCREMENT, builtin TEXT NOT NULL, name TEXT NOT NULL,
+	translations TEXT NOT NULL, icon TEXT NOT NULL, color TEXT NOT NULL, effect TEXT NOT NULL, condition TEXT NOT NULL, position INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS service_groups (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, position INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS services (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL,
+	group_id INTEGER REFERENCES service_groups(id) ON DELETE SET NULL, rule TEXT NOT NULL, position INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS checks (id INTEGER PRIMARY KEY AUTOINCREMENT, service_id INTEGER NOT NULL REFERENCES services(id) ON DELETE CASCADE,
+	revision INTEGER NOT NULL, type TEXT NOT NULL, target TEXT NOT NULL, agent TEXT NOT NULL, interval_s INTEGER NOT NULL,
+	timeout_s INTEGER NOT NULL, expect_code INTEGER NOT NULL, skip_verify INTEGER NOT NULL, overrides TEXT NOT NULL, position INTEGER NOT NULL);
 `
 
 type DB struct{ SQL *sql.DB }
@@ -24,7 +32,7 @@ func Open(path string) (*DB, error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return nil, err
 	}
-	dsn := "file:" + url.PathEscape(filepath.ToSlash(path)) + "?_pragma=busy_timeout(5000)"
+	dsn := "file:" + url.PathEscape(filepath.ToSlash(path)) + "?_pragma=busy_timeout(5000)&_pragma=foreign_keys(1)"
 	s, err := sql.Open("sqlite", dsn)
 	if err != nil {
 		return nil, err
@@ -34,7 +42,12 @@ func Open(path string) (*DB, error) {
 		_ = s.Close()
 		return nil, fmt.Errorf("database %s: %w", path, err)
 	}
-	return &DB{s}, nil
+	d := &DB{s}
+	if err := d.seed(); err != nil {
+		_ = s.Close()
+		return nil, fmt.Errorf("database %s: %w", path, err)
+	}
+	return d, nil
 }
 
 func (d *DB) Close() error { return d.SQL.Close() }
