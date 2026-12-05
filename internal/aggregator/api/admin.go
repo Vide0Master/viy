@@ -9,6 +9,7 @@ import (
 
 	"github.com/Vide0Master/viy/internal/aggregator/auth"
 	"github.com/Vide0Master/viy/internal/aggregator/db"
+	"github.com/Vide0Master/viy/internal/version"
 )
 
 const (
@@ -92,7 +93,8 @@ func (o Options) setCookie(w http.ResponseWriter, r *http.Request, value string,
 
 func (o Options) admin(mux *http.ServeMux, changes *changer) {
 	mux.HandleFunc("GET /api/state", func(w http.ResponseWriter, r *http.Request) {
-		writeJSON(w, http.StatusOK, map[string]bool{"needsSetup": o.Auth.SetupSecret() != "", "loggedIn": o.loggedIn(r), "canLogin": o.canLogin(r)})
+		writeJSON(w, http.StatusOK, map[string]any{"needsSetup": o.Auth.SetupSecret() != "", "loggedIn": o.loggedIn(r),
+			"canLogin": o.canLogin(r), "version": version.Version})
 	})
 	enter := func(action func(*http.Request, credentials) (string, error)) http.HandlerFunc {
 		return func(w http.ResponseWriter, r *http.Request) {

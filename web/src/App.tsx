@@ -5,7 +5,7 @@ import { Login } from './Login'
 import { AdminView, PublicView } from './Page'
 import { passwordMayTravel } from './rules'
 
-type Session = { needsSetup: boolean; loggedIn: boolean; canLogin: boolean }
+type Session = { needsSetup: boolean; loggedIn: boolean; canLogin: boolean; version: string }
 
 function savedLanguage(): Language {
   const saved = localStorage.getItem('viy.language')
@@ -69,6 +69,11 @@ export function App() {
           <PublicView language={language} />
         )}
       </main>
+      {/* AGPL-3.0: whoever uses Viy over a network is offered its source. */}
+      <footer className="mt-10 flex flex-wrap gap-3 text-xs text-slate-500">
+        <a className="underline" href="https://github.com/Vide0Master/viy" target="_blank" rel="noreferrer">{t.source}</a>
+        {session && <span className="break-all">Viy {session.version}</span>}
+      </footer>
     </div>
   )
 }

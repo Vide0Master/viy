@@ -124,12 +124,12 @@ func TestProtectedRoutesNeedSession(t *testing.T) {
 
 func TestSetupLoginFlow(t *testing.T) {
 	e := setup(t)
-	e.expect(t, "GET", "/api/state", "", 200, `{"canLogin":true,"loggedIn":false,"needsSetup":true}`)
+	e.expect(t, "GET", "/api/state", "", 200, `{"canLogin":true,"loggedIn":false,"needsSetup":true,"version":"dev"}`)
 	e.expect(t, "POST", "/api/setup", `{"secret":"no","email":"a@b.cd","password":"0123456789"}`, 401, `"wrong_secret"`)
 	e.expect(t, "POST", "/api/setup", `{"secret":"`+e.auth.SetupSecret()+`","email":"x","password":"0123456789"}`, 400, `"bad_email"`)
 	e.expect(t, "POST", "/api/setup", `{"secret":"`+e.auth.SetupSecret()+`","email":"a@b.cd","password":"short"}`, 400, `"password_length"`)
 	e.register(t)
-	e.expect(t, "GET", "/api/state", "", 200, `{"canLogin":true,"loggedIn":true,"needsSetup":false}`)
+	e.expect(t, "GET", "/api/state", "", 200, `{"canLogin":true,"loggedIn":true,"needsSetup":false,"version":"dev"}`)
 	e.expect(t, "POST", "/api/setup", `{}`, 409, `"already_set_up"`)
 	e.expect(t, "POST", "/api/logout", "", 204, "")
 	e.expect(t, "GET", "/api/agents", "", 401, "")
