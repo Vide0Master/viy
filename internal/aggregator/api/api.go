@@ -12,6 +12,7 @@ import (
 	"viy/internal/aggregator/db"
 	"viy/internal/aggregator/hub"
 	"viy/internal/aggregator/metrics"
+	"viy/internal/aggregator/monitor"
 )
 
 type Options struct {
@@ -19,6 +20,8 @@ type Options struct {
 	Auth  *auth.Auth
 	Hub   *hub.Hub
 	Store *metrics.Store
+	// Monitor holds what the pages show; Reload fills it.
+	Monitor *monitor.Monitor
 	// Server and Fingerprint go into the config shown for a new agent.
 	Server, Fingerprint string
 	Static              fs.FS // the built panel; nil serves nothing
@@ -26,7 +29,10 @@ type Options struct {
 
 func New(o Options) http.Handler {
 	mux := http.NewServeMux()
-	o.admin(mux)
+	changes := &changer{Options: o}
+	o.admin(mux, changes)
+	changes.routes(mux)
+	mux.HandleFunc("GET /api/public", o.public)
 	mux.Handle("GET /api/agents", o.protect(func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusOK, o.Hub.Agents())
 	}))
@@ -74,7 +80,11 @@ func (o Options) stream(w http.ResponseWriter, r *http.Request) {
 	}
 	tick := time.NewTicker(time.Second)
 	defer tick.Stop()
-	ok := send("agents", o.Hub.Agents())
+	state := func() bool {
+		s := o.snapshot()
+		return send("agents", o.Hub.Agents()) && send("state", map[string]any{"banner": s.Banner, "services": s.Services})
+	}
+	ok := state()
 	for ok {
 		select {
 		case <-r.Context().Done():
@@ -82,7 +92,7 @@ func (o Options) stream(w http.ResponseWriter, r *http.Request) {
 		case u := <-updates:
 			ok = send("metric", u)
 		case <-tick.C:
-			ok = o.loggedIn(r) && send("agents", o.Hub.Agents())
+			ok = o.loggedIn(r) && state()
 		}
 	}
 }

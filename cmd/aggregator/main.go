@@ -128,19 +128,9 @@ func run(ctx context.Context, o options) error {
 	}
 	store := metrics.NewStore(freshSpan)
 	mon := monitor.New(time.Now)
-	defs, err := database.Statuses(ctx)
-	if err != nil {
+	if err := api.Reload(ctx, database, mon); err != nil {
 		return err
 	}
-	groups, err := database.Groups(ctx)
-	if err != nil {
-		return err
-	}
-	services, err := database.Services(ctx)
-	if err != nil {
-		return err
-	}
-	mon.Load(defs, groups, services)
 	h := hub.New(store, database.LookupToken, names, time.Now, mon)
 	agentServer := grpc.NewServer(
 		grpc.Creds(credentials.NewServerTLSFromCert(&cert)),
@@ -154,7 +144,7 @@ func run(ctx context.Context, o options) error {
 		log.Print("the admin panel is not built into this binary: run npm --prefix web run build, then build again")
 		panel = nil
 	}
-	adminServer := &http.Server{Handler: api.New(api.Options{DB: database, Auth: admin, Hub: h, Store: store,
+	adminServer := &http.Server{Handler: api.New(api.Options{DB: database, Auth: admin, Hub: h, Store: store, Monitor: mon,
 		Server: server, Fingerprint: fingerprint, Static: panel}), ReadHeaderTimeout: 10 * time.Second}
 
 	fmt.Println("certificate fingerprint:", fingerprint)

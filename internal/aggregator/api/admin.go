@@ -1,7 +1,7 @@
 package api
 
 import (
-	"encoding/json"
+	"context"
 	"errors"
 	"fmt"
 	"log"
@@ -32,6 +32,7 @@ var errorCodes = []struct {
 	{db.ErrBadName, 400, "bad_name"},
 	{db.ErrExists, 409, "exists"},
 	{db.ErrNotFound, 404, "not_found"},
+	{db.ErrBuiltin, 409, "builtin"},
 }
 
 func writeCode(w http.ResponseWriter, status int, code string) {
@@ -39,6 +40,11 @@ func writeCode(w http.ResponseWriter, status int, code string) {
 }
 
 func writeError(w http.ResponseWriter, err error) {
+	var invalid db.Invalid
+	if errors.As(err, &invalid) {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid", "field": invalid.Field})
+		return
+	}
 	for _, e := range errorCodes {
 		if errors.Is(err, e.err) {
 			writeCode(w, e.status, e.code)
@@ -52,11 +58,8 @@ func writeError(w http.ResponseWriter, err error) {
 type credentials struct{ Secret, Email, Password, Name string }
 
 func readBody(w http.ResponseWriter, r *http.Request) (c credentials, ok bool) {
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBody)).Decode(&c); err != nil {
-		writeCode(w, http.StatusBadRequest, "bad_request")
-		return c, false
-	}
-	return c, true
+	ok = decode(w, r, maxBody, &c)
+	return c, ok
 }
 
 func session(r *http.Request) string {
@@ -88,7 +91,7 @@ func setCookie(w http.ResponseWriter, value string, maxAge int) {
 		HttpOnly: true, SameSite: http.SameSiteStrictMode})
 }
 
-func (o Options) admin(mux *http.ServeMux) {
+func (o Options) admin(mux *http.ServeMux, changes *changer) {
 	mux.HandleFunc("GET /api/state", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]bool{"needsSetup": o.Auth.SetupSecret() != "", "loggedIn": o.loggedIn(r)})
 	})
@@ -143,11 +146,13 @@ func (o Options) admin(mux *http.ServeMux) {
 	}))
 	mux.Handle("DELETE /api/agents/{agent}", o.protect(func(w http.ResponseWriter, r *http.Request) {
 		name := r.PathValue("agent")
-		if err := o.DB.DeleteAgent(r.Context(), name); err != nil {
-			writeError(w, err)
-			return
-		}
-		o.Hub.Remove(name)
-		w.WriteHeader(http.StatusNoContent)
+		// Its checks are left without an agent, so this changes the configuration.
+		changes.finish(w, changes.change(r.Context(), func(ctx context.Context) error {
+			if err := o.DB.DeleteAgent(ctx, name); err != nil {
+				return err
+			}
+			o.Hub.Remove(name)
+			return nil
+		}))
 	}))
 }

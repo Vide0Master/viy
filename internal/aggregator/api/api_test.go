@@ -25,6 +25,7 @@ import (
 	"viy/internal/aggregator/db"
 	"viy/internal/aggregator/hub"
 	"viy/internal/aggregator/metrics"
+	"viy/internal/aggregator/monitor"
 )
 
 const email, password = "owner@example.com", "correct-horse"
@@ -50,8 +51,12 @@ func setup(t *testing.T) *env {
 		t.Fatal(err)
 	}
 	store := metrics.NewStore(5 * time.Minute)
-	h := hub.New(store, d.LookupToken, nil, time.Now, nil)
-	srv := httptest.NewServer(New(Options{DB: d, Auth: a, Hub: h, Store: store,
+	mon := monitor.New(time.Now)
+	if err := Reload(context.Background(), d, mon); err != nil {
+		t.Fatal(err)
+	}
+	h := hub.New(store, d.LookupToken, nil, time.Now, mon)
+	srv := httptest.NewServer(New(Options{DB: d, Auth: a, Hub: h, Store: store, Monitor: mon,
 		Server: "viy.example.com:9443", Fingerprint: "sha256:abc",
 		Static: fstest.MapFS{"index.html": {Data: []byte("<title>Viy</title>")}}}))
 	t.Cleanup(srv.Close)
