@@ -168,8 +168,14 @@ func (m *Monitor) Snapshot(capable map[string]bool) Snapshot {
 				if capable[c.Agent] {
 					grace += time.Duration(need*c.Interval+c.Timeout) * time.Second
 				}
-				if state.NoDataGrace == 0 || grace < state.NoDataGrace {
+				// A lost check settles "all" at once; with "any" a collecting one may still answer.
+				switch {
+				case state.NoDataGrace == 0:
 					state.NoDataGrace = grace
+				case s.Rule == "any":
+					state.NoDataGrace = max(state.NoDataGrace, grace)
+				default:
+					state.NoDataGrace = min(state.NoDataGrace, grace)
 				}
 			}
 			state.Checks = append(state.Checks, cs)

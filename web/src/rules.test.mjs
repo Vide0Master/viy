@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { newStatus, passwordMayTravel } from './rules.ts'
+import { bindCommand, newStatus, passwordMayTravel } from './rules.ts'
 
 // A new status is checked first. If its starting condition could hold by itself,
 // saving it with just a name would hide "Down" on every check.
@@ -15,4 +15,9 @@ test('a password is asked for only over HTTPS or on this machine', () => {
     assert.equal(passwordMayTravel({ protocol, hostname }), true, hostname)
   for (const hostname of ['viy.example.com', '192.168.1.5', '127.example.com', 'localhost.example.com', '[2001:db8::1]'])
     assert.equal(passwordMayTravel({ protocol: 'http:', hostname }), false, hostname)
+})
+
+// In a group, Telegram's privacy mode may keep a plain /command from the bot; a named one always arrives.
+test('the binding command names the bot', () => {
+  assert.equal(bindCommand('viy_bot', 'ABCD2345'), '/bind@viy_bot ABCD2345')
 })

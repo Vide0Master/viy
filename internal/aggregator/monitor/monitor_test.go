@@ -250,3 +250,13 @@ func TestNoDataGraceIsTheShortest(t *testing.T) {
 		t.Fatal(g)
 	}
 }
+
+// With "any", one check still collecting can yet say the service works, however dead the others are.
+func TestNoDataGraceWaitsForTheCollectingCheck(t *testing.T) {
+	e := setup()
+	e.m.Load(defs(), nil, []db.Service{{ID: 10, Name: "s", Rule: "any", Checks: []db.Check{check(1, "alpha"), check(2, "")}}})
+	g := e.m.Snapshot(map[string]bool{"alpha": true}).Services[0].NoDataGrace
+	if g != 92*time.Second {
+		t.Fatal(g)
+	}
+}

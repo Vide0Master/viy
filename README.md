@@ -117,7 +117,7 @@ Results are kept in memory: after a restart of the aggregator services show "No 
 ## Telegram notifications
 
 1. Create a bot with [@BotFather](https://t.me/BotFather) and paste its token under "Telegram notifications" on the page.
-2. Press "Bind a chat" and send the shown `/bind CODE` to a private chat with the bot, a group, a topic, or a channel where the bot is an administrator. The code works once, for ten minutes.
+2. Press "Bind a chat" and send the shown `/bind@yourbot CODE` to a private chat with the bot, a group, a topic, or a channel where the bot is an administrator. The code works once, for ten minutes.
 3. "Send a test" checks that messages arrive.
 
 Each change of a service's status is one message with its group, name and new status, in English, Ukrainian or Russian. Addresses, agents and error messages are never sent. Outages and slowdowns are told as soon as the status says so; "No data" after more than a minute without an agent (longer while a connected agent is still collecting results). Restarts do not repeat what the chat already knows. While Telegram is unreachable Viy retries, and afterwards sends only what still differs. Nobody is told if the aggregator's own server dies.
