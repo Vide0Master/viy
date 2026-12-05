@@ -22,5 +22,8 @@ web/node_modules/
 web/dist/*
 !web/dist/.gitkeep
 
+# written by publish.yml before a build
+internal/aggregator/updates/changelog/CHANGELOG.md
+
 # deployment settings
 .env

@@ -17,4 +17,11 @@ push=$(line 'docker/build-push-action@')
 for step in 'name: Archives' 'name: Changelog' 'name: Release notes'; do
 	[ "$(line "$step")" -lt "$push" ] || fail "\"$step\" must run before the images are pushed"
 done
+
+# The changelog is embedded into the aggregator, so it must exist before anything is built.
+changelog=internal/aggregator/updates/changelog/CHANGELOG.md
+[ "$(line 'name: Changelog')" -lt "$(line 'name: Archives')" ] || fail '"name: Changelog" must run before "name: Archives"'
+grep -q -- "OUTPUT: $changelog" "$publish" || fail "git-cliff must write $changelog"
+grep -q -- "cp $changelog dist/" "$publish" || fail "the release must still carry CHANGELOG.md"
+git check-ignore -q "$changelog" || fail "$changelog is generated and must be ignored by git"
 echo ok

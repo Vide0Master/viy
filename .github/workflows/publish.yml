@@ -58,6 +58,14 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
+      # First: it is embedded into the aggregator, in the archives and the images.
+      - name: Changelog
+        uses: orhun/git-cliff-action@a9a95522b26fe6403f7bb24031f21fb573d0f5ff # v4.9.1
+        with:
+          config: cliff.toml
+          args: ${{ steps.version.outputs.changelog }}
+        env:
+          OUTPUT: internal/aggregator/updates/changelog/CHANGELOG.md
       - name: Archives
         env:
           VERSION: ${{ steps.version.outputs.version }}
@@ -65,13 +73,7 @@ jobs:
           npm --prefix web ci
           npm --prefix web run build
           sh scripts/archives.sh "$VERSION" dist
-      - name: Changelog
-        uses: orhun/git-cliff-action@a9a95522b26fe6403f7bb24031f21fb573d0f5ff # v4.9.1
-        with:
-          config: cliff.toml
-          args: ${{ steps.version.outputs.changelog }}
-        env:
-          OUTPUT: dist/CHANGELOG.md
+          cp internal/aggregator/updates/changelog/CHANGELOG.md dist/
       - name: Release notes
         uses: orhun/git-cliff-action@a9a95522b26fe6403f7bb24031f21fb573d0f5ff # v4.9.1
         with:
