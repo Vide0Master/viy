@@ -1,0 +1,21 @@
+# An agent alone, for one more server. Copy to docker-compose.yml in the root of the clone,
+# fill in .env (see .env.example), then "sh scripts/update.sh".
+name: viy-agent
+
+services:
+  agent:
+    build:
+      context: .
+      target: agent
+      args:
+        VERSION: ${VIY_VERSION:-dev}
+    network_mode: host
+    restart: unless-stopped
+    environment:
+      VIY_SERVER: ${VIY_SERVER:?set VIY_SERVER in .env}
+      VIY_TOKEN: ${VIY_TOKEN:?set VIY_TOKEN in .env}
+      VIY_FINGERPRINT: ${VIY_FINGERPRINT:?set VIY_FINGERPRINT in .env}
+      VIY_DISK_PATH: /host/disk
+    volumes:
+      # Any file on the server's system disk shows how full that disk is.
+      - /etc/hostname:/host/disk:ro

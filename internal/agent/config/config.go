@@ -27,13 +27,14 @@ type Config struct {
 }
 
 // Load reads path. Unknown keys are errors, so typos do not pass silently.
+// VIY_SERVER, VIY_TOKEN and VIY_FINGERPRINT override the file; with VIY_SERVER set it may be absent.
 func Load(path string) (Config, error) {
 	var c Config
 	c.Interval = time.Second
 	c.Host.Enabled = true
 	c.Checks.Enabled = true
 	data, err := os.ReadFile(path)
-	if err != nil {
+	if err != nil && !(errors.Is(err, os.ErrNotExist) && os.Getenv("VIY_SERVER") != "") {
 		return c, err
 	}
 	dec := yaml.NewDecoder(bytes.NewReader(data))
@@ -41,11 +42,17 @@ func Load(path string) (Config, error) {
 	if err := dec.Decode(&c); err != nil && !errors.Is(err, io.EOF) {
 		return c, fmt.Errorf("%s: %w", path, err)
 	}
+	for name, field := range map[string]*string{"VIY_SERVER": &c.Server, "VIY_TOKEN": &c.Token, "VIY_FINGERPRINT": &c.Fingerprint} {
+		if v := os.Getenv(name); v != "" {
+			*field = v
+		}
+	}
+	err = nil
 	switch {
 	case c.Server == "":
-		err = errors.New("server is required")
+		err = errors.New("server is required (server: in the file, or VIY_SERVER)")
 	case c.Token == "":
-		err = errors.New("token is required")
+		err = errors.New("token is required (token: in the file, or VIY_TOKEN)")
 	case c.Interval < time.Second:
 		err = fmt.Errorf("interval must be at least 1s, got %s", c.Interval)
 	}

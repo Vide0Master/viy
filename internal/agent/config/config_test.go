@@ -71,3 +71,32 @@ func TestChecksOff(t *testing.T) {
 		t.Fatal(c.Checks.Enabled, err)
 	}
 }
+
+// In Docker the three values come from .env and there is no file at all.
+func TestEnvironmentWithoutFile(t *testing.T) {
+	t.Setenv("VIY_SERVER", "a:1")
+	t.Setenv("VIY_TOKEN", "abc")
+	t.Setenv("VIY_FINGERPRINT", "sha256:x")
+	c, err := Load(filepath.Join(t.TempDir(), "absent.yaml"))
+	if err != nil || c.Server != "a:1" || c.Token != "abc" || c.Fingerprint != "sha256:x" || !c.Host.Enabled {
+		t.Fatalf("got %+v, %v", c, err)
+	}
+}
+
+func TestEnvironmentOverridesFile(t *testing.T) {
+	t.Setenv("VIY_TOKEN", "fresh")
+	t.Setenv("VIY_FINGERPRINT", "")
+	c, err := load(t, base+"fingerprint: sha256:x\n")
+	if err != nil || c.Token != "fresh" || c.Server != "localhost:9443" || c.Fingerprint != "sha256:x" {
+		t.Fatalf("got %+v, %v", c, err)
+	}
+}
+
+func TestUnfilledEnvironmentNamesTheVariable(t *testing.T) {
+	t.Setenv("VIY_SERVER", "a:1")
+	t.Setenv("VIY_TOKEN", "")
+	_, err := Load(filepath.Join(t.TempDir(), "absent.yaml"))
+	if err == nil || !strings.Contains(err.Error(), "VIY_TOKEN") {
+		t.Fatalf("err %v", err)
+	}
+}

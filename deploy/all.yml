@@ -1,15 +1,18 @@
-# The aggregator, and an agent beside it for checks from this server.
-# Settings go into .env next to this file; see .env.example.
-# Built from this clone of the repository; "sh scripts/update.sh aggregator" updates and starts it.
+# The aggregator and an agent beside it. Copy to docker-compose.yml in the root of the clone,
+# fill in .env (see .env.example), then "sh scripts/update.sh".
+# The agent's key exists only after you register: until VIY_TOKEN and VIY_FINGERPRINT
+# are filled in, the agent keeps restarting while the aggregator works.
 name: viy
 
 services:
   aggregator:
     build:
-      context: ../..
+      context: .
       target: aggregator
       args:
         VERSION: ${VIY_VERSION:-dev}
+    # Owner of ./data on this server.
+    user: "${VIY_UID:?set VIY_UID in .env: the output of id -u}:${VIY_GID:?set VIY_GID in .env: the output of id -g}"
     # Host network: the page stays on this machine's loopback, agents connect to 9443.
     network_mode: host
     restart: unless-stopped
@@ -18,29 +21,26 @@ services:
       - --public-address=${VIY_PUBLIC_ADDRESS:?set VIY_PUBLIC_ADDRESS in .env, for example viy.example.com:9443}
       - --trusted-proxy=${VIY_TRUSTED_PROXY:-127.0.0.1}
     volumes:
-      - data:/data
+      - type: bind
+        source: ./data
+        target: /data
+        bind:
+          create_host_path: false
 
-  # Start with "docker compose --profile agent up -d" once viy-agent.yaml exists.
   agent:
-    profiles: [agent]
     build:
-      context: ../..
+      context: .
       target: agent
       args:
         VERSION: ${VIY_VERSION:-dev}
     network_mode: host
     restart: unless-stopped
     environment:
+      # The aggregator is on this machine.
+      VIY_SERVER: 127.0.0.1:9443
+      VIY_TOKEN: ${VIY_TOKEN:-}
+      VIY_FINGERPRINT: ${VIY_FINGERPRINT:-}
       VIY_DISK_PATH: /host/disk
     volumes:
-      - type: bind
-        source: ./viy-agent.yaml
-        target: /etc/viy/agent.yaml
-        read_only: true
-        bind:
-          create_host_path: false
       # Any file on the server's system disk shows how full that disk is.
       - /etc/hostname:/host/disk:ro
-
-volumes:
-  data:

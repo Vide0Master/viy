@@ -28,3 +28,6 @@ internal/aggregator/updates/changelog/CHANGELOG.md
 # deployment settings
 .env
 docker-compose.override.yml
+
+# the compose file copied from deploy/
+/docker-compose.yml

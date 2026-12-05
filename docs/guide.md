@@ -4,12 +4,12 @@ Details beyond the [README](../README.md).
 
 ## Backup and forgotten password
 
-The commands below run in `deploy/aggregator`.
+The commands below run in the root of the clone.
 
-The volume `viy_data` holds the database and the certificate. Losing it means registering again and giving every agent a new key and fingerprint. To copy it:
+The folder `data` holds the database and the certificate. Losing it means registering again and giving every agent a new key and fingerprint. To copy it:
 
     docker compose stop aggregator
-    docker compose cp aggregator:/data "./viy-data-$(date +%Y%m%d-%H%M%S)"    # a new folder every time
+    cp -a data "../viy-data-$(date +%Y%m%d-%H%M%S)"    # a new folder every time
     docker compose start aggregator
 
 Forgot the password? Remove the administrator, then register again with the secret from the log. Agents, their keys and your services stay.
@@ -41,7 +41,7 @@ Aggregator flags:
 
 While there is no administrator, every start writes a new setup secret to `data/setup-secret` and prints it to the console.
 
-The agent takes `--config` (default: `viy-agent.yaml` next to the program) and `--version`. The environment variable `VIY_DISK_PATH` chooses the path whose file system is reported as the disk (default: the system disk).
+The agent takes `--config` (default: `viy-agent.yaml` next to the program) and `--version`. The variables `VIY_SERVER`, `VIY_TOKEN` and `VIY_FINGERPRINT` override the file; with `VIY_SERVER` set no file is needed, which is how the compose files work. The environment variable `VIY_DISK_PATH` chooses the path whose file system is reported as the disk (default: the system disk).
 
 ## Agents
 
@@ -53,7 +53,7 @@ The block shown by "Add agent" is the whole config:
 
 The key is shown only once. "Revoke" deletes it and disconnects the agent at once. Its checks stay without an agent until you give them another one.
 
-Whoever controls the aggregator can make an agent connect to any address that agent's machine can reach. To forbid that on a machine, set this in its YAML:
+Whoever controls the aggregator can make an agent connect to any address that agent's machine can reach. To forbid that on a machine, set this in its YAML (with Docker, mount that file at `/etc/viy/agent.yaml` in `docker-compose.override.yml`):
 
     checks:
       enabled: false
@@ -122,6 +122,10 @@ nginx:
 
 If the proxy runs elsewhere (another machine, a container), give the page an address the proxy can reach and name the proxy's address or network: `VIY_WEB` and `VIY_TRUSTED_PROXY` in `.env`, or `--web` and `--trusted-proxy`. Keep that port closed to everyone else. For a proxy in a container on the same server this is typically `VIY_WEB=172.17.0.1:8080` and `VIY_TRUSTED_PROXY=172.16.0.0/12`; check your Docker networks. The SSH tunnel above no longer applies then: register through the proxy.
 
+## Your own changes to the compose file
+
+`docker-compose.yml` in the root is your copy: updates never touch it. When the changelog says a file in `deploy` changed, copy it again. Put your own additions into `docker-compose.override.yml`.
+
 ## Versions and channels
 
 | Channel | You are on | Version |
@@ -129,7 +133,7 @@ If the proxy runs elsewhere (another machine, a container), give the page an add
 | `release` | a tag, for example `git checkout v0.1.0` | `0.1.0` |
 | `dev` | a branch, `release` or `dev` | `0.1.1-dev.4` |
 
-The branch `release` moves less often than `dev`; switch with `git checkout dev`. On a tag `scripts/update.sh` pulls nothing, so the server stays at that version. Small features and fixes raise the third number; when many have gathered, the second one goes up. Keep agents no newer than the aggregator. Going back to an older version is not supported yet.
+The branch `release` moves less often than `dev`; switch with `git switch dev`. On a tag `scripts/update.sh` pulls nothing, so the server stays at that version. Small features and fixes raise the third number; when many have gathered, the second one goes up. Keep agents no newer than the aggregator. Going back to an older version is not supported yet.
 
 What changed is written in [CHANGELOG.md](../CHANGELOG.md), and releases on GitHub are made by hand.
 
