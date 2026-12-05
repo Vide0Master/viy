@@ -47,9 +47,34 @@ Put a reverse proxy in front of `127.0.0.1:8080`. It must keep the `Host` header
         }
     }
 
+With nginx:
+
+    server {
+        listen 443 ssl;
+        server_name viy.example.com;
+        ssl_certificate     /etc/ssl/viy.crt;
+        ssl_certificate_key /etc/ssl/viy.key;
+
+        proxy_set_header Host              $host;
+        proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+
+        location / {
+            proxy_pass http://127.0.0.1:8080;
+        }
+        location /api/stream {
+            proxy_pass http://127.0.0.1:8080;
+            proxy_http_version 1.1;
+            proxy_buffering off;
+            proxy_read_timeout 1h;
+        }
+    }
+
+A proxy elsewhere (another machine, a container) needs `VIY_WEB` and `VIY_TRUSTED_PROXY` in `.env`: see the [guide](docs/guide.md#putting-it-on-the-internet).
+
 ## More
 
-- [Guide](docs/guide.md): backup, forgotten password, running without Docker, checks and statuses, Telegram, nginx, versions, development
+- [Guide](docs/guide.md): backup, forgotten password, running without Docker, checks and statuses, Telegram, versions, development
 - [Changelog](CHANGELOG.md)
 - [Security](SECURITY.md): please report vulnerabilities privately
 
