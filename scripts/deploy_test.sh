@@ -10,6 +10,12 @@ fail() {
 grep -qx 'VIY_PUBLIC_ADDRESS=' deploy/aggregator/.env.example ||
 	fail ".env.example must leave VIY_PUBLIC_ADDRESS empty, so Compose refuses an unedited copy"
 
+# Updating is one "up": every Viy service must ask the registry for a newer image of its tag then.
+for compose in deploy/aggregator/docker-compose.yml deploy/agent/docker-compose.yml; do
+	images=$(grep -c 'image: ghcr.io/vide0master/viy-' "$compose")
+	[ "$(grep -cx '    pull_policy: always' "$compose")" -eq "$images" ] || fail "every Viy service in $compose needs pull_policy: always"
+done
+
 # Channel tags must move only after everything else a release needs has been built.
 publish=.github/workflows/publish.yml
 line() { grep -n -- "$1" "$publish" | head -n 1 | cut -d: -f1; }

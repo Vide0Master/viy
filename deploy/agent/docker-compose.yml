@@ -4,6 +4,7 @@ name: viy-agent
 services:
   agent:
     image: ghcr.io/vide0master/viy-agent:${VIY_TAG:-release}
+    pull_policy: always
     network_mode: host
     restart: unless-stopped
     environment:

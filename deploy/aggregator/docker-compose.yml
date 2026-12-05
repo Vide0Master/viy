@@ -5,6 +5,7 @@ name: viy
 services:
   aggregator:
     image: ghcr.io/vide0master/viy-aggregator:${VIY_TAG:-release}
+    pull_policy: always
     # Host network: the page stays on this machine's loopback, agents connect to 9443.
     network_mode: host
     restart: unless-stopped
@@ -19,6 +20,7 @@ services:
   agent:
     profiles: [agent]
     image: ghcr.io/vide0master/viy-agent:${VIY_TAG:-release}
+    pull_policy: always
     network_mode: host
     restart: unless-stopped
     environment:

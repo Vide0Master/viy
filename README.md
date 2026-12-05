@@ -44,10 +44,11 @@ The agent uses the host network, so its checks can reach services of that server
 
 ### Updating, backup, forgotten password
 
-Update to the newest build of your channel (add `--profile agent` to both commands on the aggregator's server):
+Update to the newest build of your channel with one command (add `--profile agent` on the aggregator's server):
 
-    docker compose pull
     docker compose up -d
+
+The Compose files ask for a newer image every time they bring containers up, so this needs the registry to be reachable. A plain `docker compose restart` or a reboot keeps the version that is installed. To stay on one version, name it in `.env`, for example `VIY_TAG=0.0.1`. Installed with a Compose file without `pull_policy`? Download the new one first.
 
 The volume `viy_data` holds the database and the certificate. Losing it means registering again and giving every agent a new key and fingerprint. To copy it:
 
