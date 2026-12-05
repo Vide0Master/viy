@@ -29,6 +29,10 @@ func Collect(ctx context.Context) ([]*viyv1.Sample, error) {
 	if runtime.GOOS == "windows" {
 		root = os.Getenv("SystemDrive") + `\`
 	}
+	// In a container "/" is the container; compose points this at the host's disk.
+	if p := os.Getenv("VIY_DISK_PATH"); p != "" {
+		root = p
+	}
 	du, err := disk.UsageWithContext(ctx, root)
 	if err != nil {
 		return nil, fmt.Errorf("disk usage of %s: %w", root, err)
