@@ -1,0 +1,110 @@
+package notify
+
+import (
+	"slices"
+	"time"
+
+	"github.com/Vide0Master/viy/internal/aggregator/monitor"
+	"github.com/Vide0Master/viy/internal/status"
+)
+
+var icons = map[status.Effect]string{status.OK: "🟩", status.Degraded: "⚠️", status.Outage: "‼️"}
+
+var builtinNames = map[string]map[string]string{
+	"en": {"down": "Down", "slow": "Slow", "up": "Operational", "nodata": "No data"},
+	"uk": {"down": "Не працює", "slow": "Повільно", "up": "Працює", "nodata": "Немає даних"},
+	"ru": {"down": "Не работает", "slow": "Медленно", "up": "Работает", "nodata": "Нет данных"},
+}
+
+// definition finds a status by ID; 0, or one that is gone, is "no data".
+func definition(defs []status.Status, id int64) status.Status {
+	i := slices.IndexFunc(defs, func(d status.Status) bool { return d.ID == id })
+	if i < 0 {
+		i = slices.IndexFunc(defs, func(d status.Status) bool { return d.Builtin == "nodata" })
+	}
+	if i < 0 {
+		return status.Status{Builtin: "nodata"}
+	}
+	return defs[i]
+}
+
+// text carries only what the public page shows.
+func text(s monitor.Snapshot, service monitor.ServiceState, language string) string {
+	d := definition(s.Defs, service.Status)
+	name := d.Translations[language]
+	if name == "" {
+		name = d.Name
+	}
+	if name == "" {
+		name = builtinNames[language][d.Builtin]
+	}
+	icon := icons[d.Effect]
+	if icon == "" {
+		icon = "❓"
+	}
+	title := service.Service.Name
+	for _, g := range s.Groups {
+		if g.ID == service.Service.Group {
+			title = g.Name + " / " + title
+		}
+	}
+	return icon + " " + title + " — " + name
+}
+
+// seed is what a newly bound chat is taken to know.
+func seed(s monitor.Snapshot) map[int64]int64 {
+	out := map[int64]int64{}
+	for _, service := range s.Services {
+		if len(service.Checks) == 0 || service.Status == 0 {
+			continue
+		}
+		if definition(s.Defs, service.Status).Effect == status.OK && !service.Settled {
+			continue
+		}
+		out[service.ID] = service.Status
+	}
+	return out
+}
+
+// next compares the page with what the chat knows. quiet is to be remembered
+// without a word; due is the first change to tell now. noData keeps since when
+// each service has had none.
+func next(s monitor.Snapshot, sent map[int64]int64, noData map[int64]time.Time, now time.Time) (quiet map[int64]int64, due *monitor.ServiceState) {
+	quiet = map[int64]int64{}
+	for _, service := range s.Services {
+		if len(service.Checks) == 0 {
+			continue
+		}
+		last, known := sent[service.ID]
+		if service.Status != 0 || !known || last == 0 {
+			delete(noData, service.ID)
+		}
+		if known && last == service.Status {
+			continue
+		}
+		report := false
+		switch effect := definition(s.Defs, service.Status).Effect; {
+		case effect == status.Degraded || effect == status.Outage:
+			report = true
+		case effect == status.OK:
+			if !service.Settled {
+				continue
+			}
+			if !known {
+				quiet[service.ID] = service.Status
+				continue
+			}
+			report = true
+		case known: // no data, after something else
+			since, counting := noData[service.ID]
+			if !counting {
+				since, noData[service.ID] = now, now
+			}
+			report = now.Sub(since) > service.NoDataGrace
+		}
+		if report && due == nil {
+			due = &service
+		}
+	}
+	return quiet, due
+}
