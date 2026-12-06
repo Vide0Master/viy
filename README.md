@@ -29,7 +29,7 @@ The page listens on the server's loopback only. Run `ssh -L 8080:127.0.0.1:8080 
 
 ## Agents
 
-Press "Add agent" at `/admin` and copy the shown values into `.env` of the server that runs the agent, then run `sh scripts/update.sh` there. With `deploy/all.yml` the agent keeps restarting until its key is filled in. At the first start the agent writes `agent-data/agent.yaml`; after that change the file, or the agent's settings at `/admin`.
+Press "Add agent" at `/admin` and copy the shown values into `.env` of the server that runs the agent, then run `sh scripts/update.sh` there. With `deploy/all.yml` the agent keeps restarting until its key is filled in. At the first start the agent writes `agent-data/agent.yaml`; after that change the file, or the agent's settings at `/admin`; new values in `.env` are ignored, so to give an agent a new key, edit `token` in that file or delete it and run `sh scripts/update.sh`.
 
 ## Update
 

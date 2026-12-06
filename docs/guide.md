@@ -45,7 +45,7 @@ Aggregator flags:
 
 While there is no administrator, every start writes a new setup secret to `data/setup-secret` and prints it to the console.
 
-The agent takes `--config` (default: `viy-agent.yaml` next to the program) and `--version`. When the file is missing and `VIY_SERVER` is set, the agent makes it from `VIY_SERVER`, `VIY_TOKEN`, `VIY_FINGERPRINT` and `VIY_DOCKER`; once the file exists, it wins and the log says if a variable differs. This is how the compose files work: the file is `agent-data/agent.yaml` in the clone. The environment variable `VIY_DISK_PATH` chooses the path whose file system is reported as the disk (default: the system disk).
+The agent takes `--config` (default: `viy-agent.yaml` next to the program) and `--version`. When the file is missing and `VIY_SERVER` is set, the agent makes it from `VIY_SERVER`, `VIY_TOKEN`, `VIY_FINGERPRINT` and `VIY_DOCKER`; once the file exists, it wins and the log says if a variable differs; only a server (with its fingerprint) or a key that the file leaves out is still taken from the variables. This is how the compose files work: the file is `agent-data/agent.yaml` in the clone. The environment variable `VIY_DISK_PATH` chooses the path whose file system is reported as the disk (default: the system disk).
 
 ## Agents
 

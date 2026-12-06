@@ -83,6 +83,17 @@ func Parse(c Config, data []byte) (Config, error) {
 	if len(c.Docker.Exclude) == 0 {
 		c.Docker.Exclude = nil
 	}
+	// A file may leave the connection to the environment. The fingerprint goes
+	// with the server: it is never put on a server the file names itself.
+	if c.Server == "" {
+		c.Server = os.Getenv("VIY_SERVER")
+		if c.Fingerprint == "" {
+			c.Fingerprint = os.Getenv("VIY_FINGERPRINT")
+		}
+	}
+	if c.Token == "" {
+		c.Token = os.Getenv("VIY_TOKEN")
+	}
 	var err error
 	switch {
 	case c.Server == "":

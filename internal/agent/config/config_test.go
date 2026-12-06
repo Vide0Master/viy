@@ -169,3 +169,30 @@ func TestUnfilledEnvironmentNamesTheVariable(t *testing.T) {
 		t.Fatalf("err %v", err)
 	}
 }
+
+// The earlier guide had owners mount a file that only forbids checks.
+func TestEnvironmentFillsWhatTheFileLacks(t *testing.T) {
+	t.Setenv("VIY_SERVER", "env.example.com:9443")
+	t.Setenv("VIY_TOKEN", "from-env")
+	t.Setenv("VIY_FINGERPRINT", "sha256:env")
+	path := filepath.Join(t.TempDir(), "agent.yaml")
+	const text = "checks:\n  enabled: false\n"
+	if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	c, notes, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.Server != "env.example.com:9443" || c.Token != "from-env" || c.Fingerprint != "sha256:env" || c.Checks.Enabled || len(notes) != 0 {
+		t.Fatalf("got %+v %v", c, notes)
+	}
+	if data, _ := os.ReadFile(path); string(data) != text {
+		t.Fatalf("the owner's file was rewritten: %s", data)
+	}
+	// A file naming its own server never takes a fingerprint meant for another.
+	own, err := load(t, base)
+	if err != nil || own.Server != "localhost:9443" || own.Token != "abc" || own.Fingerprint != "" {
+		t.Fatal(own, err)
+	}
+}
