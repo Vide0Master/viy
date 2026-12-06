@@ -3,6 +3,7 @@ package db
 import (
 	"database/sql"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -204,5 +205,72 @@ func TestExpiringStatusIsAddedOnce(t *testing.T) {
 	d = open(t, path)
 	if got := strings.Join(names(), " "); got != "down slow up nodata" {
 		t.Fatal(got)
+	}
+}
+
+func TestPruneForgetsOldRecords(t *testing.T) {
+	d := temp(t)
+	busy, silent, steady := named(t, d, "busy"), named(t, d, "silent"), named(t, d, "steady")
+	for _, e := range []Event{{Service: busy, At: 100}, {Service: busy, At: 200}, {Service: busy, At: 5000}, {Service: steady, At: 50}} {
+		if err := d.AddEvent(ctx, e); err != nil {
+			t.Fatal(err)
+		}
+	}
+	incident := func(title string, at int64, stage string) {
+		t.Helper()
+		if err := d.CreateIncident(ctx, &Incident{Title: title, Services: []int64{busy}}, Update{At: at, Stage: stage}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	incident("long over", 100, "resolved")
+	incident("still open", 100, "monitoring")
+	incident("just over", 5000, "resolved")
+	for _, end := range []int64{200, 9000} {
+		if err := d.SaveMaintenance(ctx, &Maintenance{Description: "work", Start: 100, End: end, Services: []int64{silent}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := d.Prune(ctx, 1000); err != nil {
+		t.Fatal(err)
+	}
+	events, err := d.Events(ctx, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// What was in force at the edge stays: without it a quiet service would lose its status.
+	times := func(service int64) (out []int64) {
+		for _, e := range events[service] {
+			out = append(out, e.At)
+		}
+		return out
+	}
+	if !slices.Equal(times(busy), []int64{200, 5000}) || !slices.Equal(times(steady), []int64{50}) || len(times(silent)) != 0 {
+		t.Fatal(events)
+	}
+	incidents, err := d.Incidents(ctx)
+	if err != nil || len(incidents) != 2 || incidents[0].Title != "just over" || incidents[1].Title != "still open" {
+		t.Fatal(incidents, err)
+	}
+	if windows, err := d.Maintenances(ctx); err != nil || len(windows) != 1 || windows[0].End != 9000 {
+		t.Fatal(windows, err)
+	}
+}
+
+// Visitors ask for this: it must not read every event there ever was.
+func TestEventsAreFoundByIndex(t *testing.T) {
+	d := temp(t)
+	var plan []string
+	err := each(ctx, d.SQL, func(r *sql.Rows) error {
+		var id, parent, unused int
+		var detail string
+		err := r.Scan(&id, &parent, &unused, &detail)
+		plan = append(plan, detail)
+		return err
+	}, `EXPLAIN QUERY PLAN SELECT service_id, status, effect, at FROM events WHERE `+eventsSince+` ORDER BY at, id`, 1000)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if text := strings.Join(plan, "\n"); strings.Contains(text, "SCAN events") || strings.Contains(text, "SCAN e\n") || !strings.Contains(text, "events_by_service") {
+		t.Fatal(text)
 	}
 }

@@ -166,3 +166,28 @@ func TestRefusedRestoreChangesNothing(t *testing.T) {
 		t.Fatalf("%+v\n%+v", before, after)
 	}
 }
+
+func TestDailyDropsAgedCopies(t *testing.T) {
+	d := temp(t)
+	dir := t.TempDir()
+	now := time.Date(2026, 12, 1, 3, 0, 0, 0, time.UTC)
+	if err := d.SaveHistory(ctx, History{Days: 30, PageDays: 30}); err != nil {
+		t.Fatal(err)
+	}
+	for name, age := range map[string]int{"before-restore-old.db": 31, "before-restore-new.db": 29, "viy-2026-01-01.db.part": 2, "mine.db": 400} {
+		path := filepath.Join(dir, name)
+		if err := os.WriteFile(path, nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		at := now.AddDate(0, 0, -age)
+		if err := os.Chtimes(path, at, at); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := d.Daily(ctx, dir, now); err != nil {
+		t.Fatal(err)
+	}
+	if got := files(t, dir); !slices.Equal(got, []string{"before-restore-new.db", "mine.db", "viy-2026-12-01.db"}) {
+		t.Fatal(got)
+	}
+}

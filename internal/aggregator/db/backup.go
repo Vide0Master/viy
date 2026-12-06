@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/Vide0Master/viy/internal/status"
@@ -42,7 +43,8 @@ func (d *DB) Copy(ctx context.Context, path string) error {
 }
 
 // Daily makes the copy of now's UTC day, if there is none, and drops the oldest
-// daily copies. Other files in dir are not touched.
+// daily copies, copies made before a restore that are older than the history is
+// kept, and unfinished ones. Other files in dir are not touched.
 func (d *DB) Daily(ctx context.Context, dir string, now time.Time) error {
 	if err := d.Copy(ctx, filepath.Join(dir, "viy-"+now.UTC().Format(time.DateOnly)+".db")); err != nil {
 		return err
@@ -51,13 +53,34 @@ func (d *DB) Daily(ctx context.Context, dir string, now time.Time) error {
 	if err != nil {
 		return err
 	}
-	var daily []string
+	h, err := d.History(ctx)
+	if err != nil {
+		return err
+	}
+	var daily, aged []string
 	for _, f := range list {
-		if dailyName.MatchString(f.Name()) {
-			daily = append(daily, f.Name())
+		var keep time.Duration
+		name := f.Name()
+		switch {
+		case dailyName.MatchString(name):
+			daily = append(daily, name)
+			continue
+		case strings.HasPrefix(name, "before-restore-") && strings.HasSuffix(name, ".db"):
+			keep = time.Duration(h.Days) * 24 * time.Hour
+		case strings.HasSuffix(name, ".db.part"):
+			keep = 24 * time.Hour
+		default:
+			continue
+		}
+		info, err := f.Info()
+		if err != nil {
+			return err
+		}
+		if now.Sub(info.ModTime()) > keep {
+			aged = append(aged, name)
 		}
 	}
-	for _, name := range daily[:max(len(daily)-keptCopies, 0)] {
+	for _, name := range append(aged, daily[:max(len(daily)-keptCopies, 0)]...) {
 		if err := os.Remove(filepath.Join(dir, name)); err != nil {
 			return err
 		}

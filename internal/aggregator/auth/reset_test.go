@@ -81,3 +81,27 @@ func TestResetAdminDropsTheLink(t *testing.T) {
 	a = e.auth(t)
 	want(t, a.FinishReset(ctx, client, token, "new-password"), ErrBadReset)
 }
+
+func TestTidyForgetsWhatExpired(t *testing.T) {
+	e := newEnv(t)
+	a, _ := e.registered(t)
+	e.ask(t, a, client, email)
+	_, err := a.Login(ctx, "198.51.100.7", email, "wrong-password")
+	want(t, err, ErrWrongCredentials)
+	rows := func() (n int) {
+		t.Helper()
+		if err := a.db.SQL.QueryRow(`SELECT (SELECT count(*) FROM sessions) + (SELECT count(*) FROM settings WHERE key = 'reset')`).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	want(t, a.Tidy(ctx), nil)
+	if rows() != 2 || len(a.asks) != 1 || len(a.attempts) != 1 {
+		t.Fatal("something live was forgotten", rows(), a.asks, a.attempts)
+	}
+	e.now = e.now.Add(SessionTTL)
+	want(t, a.Tidy(ctx), nil)
+	if rows() != 0 || len(a.asks) != 0 || len(a.attempts) != 0 {
+		t.Fatal("left over:", rows(), a.asks, a.attempts)
+	}
+}

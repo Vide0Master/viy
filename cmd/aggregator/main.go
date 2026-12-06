@@ -52,13 +52,17 @@ func newWebServer(h http.Handler) *http.Server {
 		ReadTimeout: 30 * time.Second, IdleTimeout: 2 * time.Minute}
 }
 
-// copyDaily keeps a copy of the database for each of the last days.
-func copyDaily(ctx context.Context, d *db.DB, dir string) {
+// housekeep keeps a copy of the database for each of the last days and forgets
+// what has expired; history ages out in the recorder.
+func housekeep(ctx context.Context, d *db.DB, a *auth.Auth, dir string) {
 	tick := time.NewTicker(time.Hour)
 	defer tick.Stop()
 	for {
 		if err := d.Daily(ctx, dir, time.Now()); err != nil && ctx.Err() == nil {
 			log.Printf("backup: %v", err)
+		}
+		if err := a.Tidy(ctx); err != nil && ctx.Err() == nil {
+			log.Printf("cleanup: %v", err)
 		}
 		select {
 		case <-ctx.Done():
@@ -223,7 +227,7 @@ func run(ctx context.Context, o options) error {
 	var jobs sync.WaitGroup
 	jobs.Go(func() { notifier.Run(working) })
 	jobs.Go(func() { recorder.Run(working) })
-	jobs.Go(func() { copyDaily(working, database, backups) })
+	jobs.Go(func() { housekeep(working, database, admin, backups) })
 	jobs.Go(func() { tracker.Run(working, func() monitor.Snapshot { return mon.Snapshot(h.Capable()) }) })
 	defer func() {
 		stop()

@@ -70,11 +70,29 @@ func (d *DB) Hours(ctx context.Context, series string, since int64) ([]Bucket, e
 	return out, err
 }
 
-// Prune drops hours older than before and the history of checks that are gone.
+// lastBefore picks, per service, the event in force just before a time.
+const lastBefore = `SELECT (SELECT id FROM events WHERE service_id = s.id AND at < ?1 ORDER BY at DESC, id DESC LIMIT 1) AS id FROM services s`
+
+// Prune forgets what is older than before: hours, events, resolved incidents and
+// ended maintenance; and the hours of checks that are gone.
 func (d *DB) Prune(ctx context.Context, before int64) error {
-	_, err := d.SQL.ExecContext(ctx, `DELETE FROM history_hours WHERE hour < ?
-		OR series LIKE 'check/%' AND CAST(substr(series, 7) AS INTEGER) NOT IN (SELECT id FROM checks)`, before)
-	return err
+	return d.tx(ctx, func(tx *sql.Tx) error {
+		for _, query := range []string{
+			`DELETE FROM history_hours WHERE hour < ?1
+				OR series LIKE 'check/%' AND CAST(substr(series, 7) AS INTEGER) NOT IN (SELECT id FROM checks)`,
+			// The event in force at the edge stays, or a quiet service would lose its status.
+			`DELETE FROM events WHERE at < ?1 AND id NOT IN (SELECT id FROM (` + lastBefore + `) WHERE id IS NOT NULL)`,
+			// An open incident stays however old it is: it is still being told.
+			`DELETE FROM incidents WHERE id IN (SELECT incident_id FROM incident_updates
+				WHERE id IN (SELECT max(id) FROM incident_updates GROUP BY incident_id) AND stage = 'resolved' AND at < ?1)`,
+			`DELETE FROM maintenance WHERE ends_at < ?1`,
+		} {
+			if _, err := tx.ExecContext(ctx, query, before); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
 }
 
 // UnderMaintenance stands in an event, or in a page, where a status ID would.
@@ -106,11 +124,13 @@ func (d *DB) events(ctx context.Context, where string, args ...any) (map[int64][
 	return out, err
 }
 
+// eventsSince goes service by service, so that the index on (service_id, at) serves both halves.
+const eventsSince = `id IN (SELECT e.id FROM services s CROSS JOIN events e ON e.service_id = s.id AND e.at >= ?1
+	UNION ALL ` + lastBefore + `)`
+
 // Events returns per service the events from since on, preceded by the one in force at since.
 func (d *DB) Events(ctx context.Context, since int64) (map[int64][]Event, error) {
-	return d.events(ctx, `at >= ? OR id IN (SELECT id FROM events e WHERE at < ? AND NOT EXISTS
-		(SELECT 1 FROM events l WHERE l.service_id = e.service_id AND l.at < ? AND (l.at > e.at OR l.at = e.at AND l.id > e.id)))`,
-		since, since, since)
+	return d.events(ctx, eventsSince, since)
 }
 
 // LastEvents returns the newest event of every service that has one.

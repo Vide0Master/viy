@@ -98,7 +98,7 @@ They are off. To turn them on for an agent in Docker: set `VIY_DOCKER=true` and 
 
 ## History
 
-Visitors see uptime bars for 30, 60 or 90 days (chosen under "History" at `/admin`) and, per service, a graph of the response time for 5 minutes to 90 days. A service can be set to show its status only. Every result is kept for 5 minutes, one point a minute for an hour, and one point an hour for as many days as set there. The finer points live in memory and are saved to `data/history.gob` on a normal stop. After a restart services show "No data" until new results arrive. Uptime is the share of known time a service was not down; days are counted in UTC.
+Visitors see uptime bars for 30, 60 or 90 days (chosen under "History" at `/admin`) and, per service, a graph of the response time for 5 minutes to 90 days. A service can be set to show its status only. Every result is kept for 5 minutes, one point a minute for an hour, and one point an hour for as many days as set there. Once an hour everything older than that is deleted: the hours, the status changes (the last one of each service before that edge stays), resolved incidents with their updates, ended maintenance and the copies made before a restore. Open incidents stay until resolved. The finer points live in memory and are saved to `data/history.gob` on a normal stop. After a restart services show "No data" until new results arrive. Uptime is the share of known time a service was not down; days are counted in UTC.
 
 `/events` lists past status changes and resolved incidents.
 
