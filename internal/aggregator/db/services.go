@@ -17,6 +17,25 @@ const maxChecks = 20
 type Group struct {
 	ID   int64  `json:"id"`
 	Name string `json:"name"`
+	// Display is how the public page first shows the group: "expanded",
+	// "collapsed", or "worse": expanded while a service is worse than WorseThan.
+	Display   string `json:"display"`
+	WorseThan int64  `json:"worseThan"` // a status; 0 unless Display is "worse"
+}
+
+// shown fills in how a group is displayed and reports the field at fault, if any.
+func (g *Group) shown() string {
+	switch g.Display {
+	case "":
+		g.Display = "expanded"
+	case "expanded", "collapsed", "worse":
+	default:
+		return "display"
+	}
+	if g.Display != "worse" {
+		g.WorseThan = 0
+	}
+	return ""
 }
 
 type Check struct {
@@ -51,10 +70,10 @@ func (d *DB) Groups(ctx context.Context) ([]Group, error) {
 	out := []Group{}
 	err := each(ctx, d.SQL, func(r *sql.Rows) error {
 		var g Group
-		err := r.Scan(&g.ID, &g.Name)
+		err := r.Scan(&g.ID, &g.Name, &g.Display, &g.WorseThan)
 		out = append(out, g)
 		return err
-	}, `SELECT id, name FROM service_groups ORDER BY position, id`)
+	}, `SELECT id, name, display, worse_than FROM service_groups ORDER BY position, id`)
 	return out, err
 }
 
@@ -64,11 +83,24 @@ func (d *DB) SaveGroup(ctx context.Context, g *Group) error {
 		return Invalid{"name"}
 	}
 	g.Name = name
-	if g.ID != 0 {
-		return affected(d.SQL.ExecContext(ctx, `UPDATE service_groups SET name = ? WHERE id = ?`, name, g.ID))
+	if field := g.shown(); field != "" {
+		return Invalid{field}
 	}
-	res, err := d.SQL.ExecContext(ctx, `INSERT INTO service_groups (name, position)
-		VALUES (?, (SELECT coalesce(max(position), 0) + 1 FROM service_groups))`, name)
+	if g.Display == "worse" {
+		// "No data" has no place in the order, so nothing can be worse than it.
+		var n int
+		if err := d.SQL.QueryRowContext(ctx, `SELECT count(*) FROM statuses WHERE id = ? AND builtin != 'nodata'`, g.WorseThan).Scan(&n); err != nil {
+			return err
+		}
+		if n == 0 {
+			return Invalid{"worseThan"}
+		}
+	}
+	if g.ID != 0 {
+		return affected(d.SQL.ExecContext(ctx, `UPDATE service_groups SET name = ?, display = ?, worse_than = ? WHERE id = ?`, name, g.Display, g.WorseThan, g.ID))
+	}
+	res, err := d.SQL.ExecContext(ctx, `INSERT INTO service_groups (name, display, worse_than, position)
+		VALUES (?, ?, ?, (SELECT coalesce(max(position), 0) + 1 FROM service_groups))`, name, g.Display, g.WorseThan)
 	if err != nil {
 		return err
 	}
@@ -78,6 +110,26 @@ func (d *DB) SaveGroup(ctx context.Context, g *Group) error {
 
 func (d *DB) DeleteGroup(ctx context.Context, id int64) error {
 	return affected(d.SQL.ExecContext(ctx, `DELETE FROM service_groups WHERE id = ?`, id))
+}
+
+// MoveService puts a service into a group (0 is none) and the services in the
+// order of ids, both or neither.
+func (d *DB) MoveService(ctx context.Context, id, group int64, ids []int64) error {
+	return d.tx(ctx, func(tx *sql.Tx) error {
+		if group != 0 {
+			var n int
+			if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM service_groups WHERE id = ?`, group).Scan(&n); err != nil {
+				return err
+			}
+			if n == 0 {
+				return Invalid{"group"}
+			}
+		}
+		if err := affected(tx.ExecContext(ctx, `UPDATE services SET group_id = nullif(?, 0) WHERE id = ?`, group, id)); err != nil {
+			return err
+		}
+		return reorder(ctx, tx, "services", ids)
+	})
 }
 
 func (d *DB) DeleteService(ctx context.Context, id int64) error {

@@ -64,6 +64,23 @@ func (c *changer) routes(mux *http.ServeMux) {
 	resource(c, mux, "statuses", func(id int64, v *status.Status) { v.ID = id }, c.DB.SaveStatus, c.DB.DeleteStatus)
 	resource(c, mux, "groups", func(id int64, v *db.Group) { v.ID = id }, c.DB.SaveGroup, c.DB.DeleteGroup)
 	resource(c, mux, "services", func(id int64, v *db.Service) { v.ID = id }, c.DB.SaveService, c.DB.DeleteService)
+	mux.Handle("POST /api/services/{id}/move", c.protect(func(w http.ResponseWriter, r *http.Request) {
+		id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+		if err != nil {
+			writeError(w, db.ErrNotFound)
+			return
+		}
+		var body struct {
+			Group int64
+			IDs   []int64
+		}
+		if !decode(w, r, maxConfigBody, &body) {
+			return
+		}
+		c.finish(w, c.change(r.Context(), func(ctx context.Context) error {
+			return c.DB.MoveService(ctx, id, body.Group, body.IDs)
+		}))
+	}))
 	mux.Handle("POST /api/order/{kind}", c.protect(func(w http.ResponseWriter, r *http.Request) {
 		var body struct{ IDs []int64 }
 		if !decode(w, r, maxConfigBody, &body) {

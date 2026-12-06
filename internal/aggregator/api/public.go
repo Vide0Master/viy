@@ -30,7 +30,12 @@ type publicStatus struct {
 }
 
 type publicGroup struct {
-	Name     string          `json:"name"` // "" holds the services outside any group
+	ID   int64  `json:"id"`   // 0 holds the services outside any group
+	Name string `json:"name"` // "" for those
+	// Open is how the group is first shown; Worst is the status its heading shows
+	// while shut, -1 when all of it is under maintenance.
+	Open     bool            `json:"open"`
+	Worst    int64           `json:"worst"`
 	Services []publicService `json:"services"`
 }
 
@@ -65,14 +70,33 @@ func publicView(s monitor.Snapshot) publicPage {
 			page.Statuses = append(page.Statuses, statusView(d))
 		}
 	}
-	add := func(id int64, name string) {
-		if list := services[id]; len(list) > 0 {
-			page.Groups = append(page.Groups, publicGroup{name, list})
-		}
+	// The definitions stand in priority order: the earlier a status, the worse.
+	rank := map[int64]int{}
+	for i, d := range s.Defs {
+		rank[d.ID] = i
 	}
-	add(0, "")
+	add := func(g db.Group) {
+		list := services[g.ID]
+		if len(list) == 0 {
+			return
+		}
+		worst := int64(db.UnderMaintenance)
+		for _, x := range list {
+			if !x.Maintenance && (worst == db.UnderMaintenance || rank[x.Status] < rank[worst]) {
+				worst = x.Status
+			}
+		}
+		open := g.Display != "collapsed"
+		if g.Display == "worse" {
+			// A threshold that was deleted meanwhile leaves the group open.
+			limit, known := rank[g.WorseThan]
+			open = !known || worst != db.UnderMaintenance && worst != nodata && rank[worst] < limit
+		}
+		page.Groups = append(page.Groups, publicGroup{g.ID, g.Name, open, worst, list})
+	}
+	add(db.Group{})
 	for _, g := range s.Groups {
-		add(g.ID, g.Name)
+		add(g)
 	}
 	return page
 }

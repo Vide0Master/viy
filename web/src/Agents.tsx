@@ -1,6 +1,7 @@
 import { useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { AgentSettingsPanel } from './AgentSettings'
+import { GearIcon } from './Icons'
 import { errorCode, request, type Agent, type ErrorCode, type Service } from './api'
 import type { Strings } from './i18n'
 import { differs } from './rules'
@@ -79,7 +80,7 @@ export function Agents({ t, locale, version, agents, services, onChanged }: Prop
                 </span>
               ) : (
                 <span className="flex gap-1">
-                  <button className="button-quiet" aria-expanded={open === a.Name} aria-label={`${t.settings}: ${a.Name}`} onClick={() => setOpen(open === a.Name ? undefined : a.Name)}>⚙</button>
+                  <button className="button-quiet" aria-expanded={open === a.Name} aria-label={`${t.settings}: ${a.Name}`} onClick={() => setOpen(open === a.Name ? undefined : a.Name)}><GearIcon /></button>
                   <button className="button-quiet" onClick={() => setRevoking(a.Name)}>{t.revoke}</button>
                 </span>
               )}

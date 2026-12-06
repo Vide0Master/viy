@@ -145,3 +145,39 @@ export function adminPlace(tab?: string, item?: string): { tab: AdminTab; item: 
   if (item && found !== 'services' && found !== 'agents') return { redirect: `/admin/${found}` }
   return { tab: found, item }
 }
+
+// The services of one group in page order; group 0 holds those outside any.
+export type Shelf = { group: number; ids: number[] }
+
+export const placeOf = (layout: Shelf[], service: number) => layout.find((s) => s.ids.includes(service))?.group
+export const flat = (layout: Shelf[]) => layout.flatMap((s) => s.ids)
+
+/** The list with id put where over stands; the same list when there is nothing to do. */
+export function reordered(ids: number[], id: number, over: number) {
+  const from = ids.indexOf(id)
+  const to = ids.indexOf(over)
+  if (from < 0 || to < 0 || from === to) return ids
+  const out = ids.filter((x) => x !== id)
+  out.splice(to, 0, id)
+  return out
+}
+
+/** A service dropped on another service, or on the free space of a group. */
+export function moveService(layout: Shelf[], id: number, over: { service: number } | { group: number }, after = false): Shelf[] {
+  const from = placeOf(layout, id)
+  const to = 'group' in over ? over.group : placeOf(layout, over.service)
+  if (from === undefined || to === undefined || !layout.some((s) => s.group === to)) return layout
+  if (from === to) {
+    if ('group' in over) return layout
+    const shelf = layout.find((s) => s.group === to)!
+    const ids = reordered(shelf.ids, id, over.service)
+    return ids === shelf.ids ? layout : layout.map((s) => (s === shelf ? { ...s, ids } : s))
+  }
+  return layout.map((s) => {
+    if (s.group === from) return { ...s, ids: s.ids.filter((x) => x !== id) }
+    if (s.group !== to) return s
+    const ids = [...s.ids]
+    ids.splice('group' in over ? ids.length : ids.indexOf(over.service) + (after ? 1 : 0), 0, id)
+    return { ...s, ids }
+  })
+}

@@ -4,6 +4,7 @@ Written by hand: what an owner of a running Viy would notice. Newest first.
 
 ## Unreleased
 
+- Groups are blocks that can be collapsed on the public page, always or until something in them is wrong. Groups, services and statuses are ordered by dragging, which replaces the arrow buttons.
 - History: uptime bars, a page and graph per service, a graph of each agent's server, past events at `/events`.
 - New checks: TLS, DNS and Docker; a status for certificates that expire soon.
 - Telegram: changes that happen together share a message, and an outage message is marked on recovery.

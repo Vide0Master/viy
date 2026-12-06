@@ -4,7 +4,9 @@ import { Agents } from './Agents'
 import { BackupSection } from './Backup'
 import { errorCode, request, type Agent, type Banner, type Config, type ErrorCode, type LiveState, type PublicHistory, type PublicPage, type Service } from './api'
 import { DayBars } from './Chart'
-import { Arrows, Groups, swapped, type Act } from './Groups'
+import { ChevronIcon } from './Icons'
+import { ServicesTab } from './ServicesTab'
+import type { Act } from './Groups'
 import { AgentPage, HistorySection, ServiceHistoryPage, usePolled } from './History'
 import { IncidentsSection, Notices } from './Incidents'
 import { MailSection } from './Mail'
@@ -32,6 +34,7 @@ export function PublicView({ language }: { language: Language }) {
   const t = languages[language]
   const [page, setPage] = useState<PublicPage>()
   const [failed, setFailed] = useState(false)
+  const [chosen, setChosen] = useState<Record<number, boolean>>({})
   const past = usePolled<PublicHistory>('/api/public/history', 60).data
 
   useEffect(() => {
@@ -64,25 +67,40 @@ export function PublicView({ language }: { language: Language }) {
       {page.groups.length > 0 && <BannerBar banner={page.banner} language={language} />}
       <Notices language={language} incidents={page.incidents} maintenance={page.maintenance} />
       {page.groups.length === 0 && <p className="text-slate-500">{t.noServices}</p>}
-      {page.groups.map((g, i) => (
-        <section key={i}>
-          {g.name && <h2 className="mb-2 text-lg font-semibold break-words">{g.name}</h2>}
-          <ul className={list}>
-            {g.services.map((s) => {
-              const days = past?.services[s.id]
-              return (
-                <li key={s.id} className={row}>
-                  {s.view === 'history'
-                    ? <Link className="min-w-0 flex-1 font-medium break-words hover:underline" to={`/services/${s.id}`}>{s.name}</Link>
-                    : <span className="min-w-0 flex-1 font-medium break-words">{s.name}</span>}
-                  <StatusBadge status={s.maintenance ? maintenanceLook : page.statuses.find((x) => x.id === s.status)} language={language} />
-                  {s.view === 'history' && days && <div className="basis-full"><DayBars t={t} days={days.days} uptime={days.uptime} /></div>}
-                </li>
-              )
-            })}
-          </ul>
-        </section>
-      ))}
+      {page.groups.map((g) => {
+        const shown = !g.name || (chosen[g.id] ?? g.open)
+        const worst = g.worst === -1 ? maintenanceLook : page.statuses.find((x) => x.id === g.worst)
+        return (
+          <section key={g.id}>
+            {g.name && (
+              <h2 className="mb-2 text-lg font-semibold">
+                <button type="button" className="flex w-full cursor-pointer flex-wrap items-center gap-2 text-left" aria-expanded={shown}
+                  onClick={() => setChosen((c) => ({ ...c, [g.id]: !shown }))}>
+                  <ChevronIcon open={shown} />
+                  <span className="min-w-0 flex-1 break-words">{g.name}</span>
+                  {!shown && <StatusBadge status={worst} language={language} />}
+                </button>
+              </h2>
+            )}
+            {shown && (
+              <ul className={list}>
+                {g.services.map((s) => {
+                  const days = past?.services[s.id]
+                  return (
+                    <li key={s.id} className={row}>
+                      {s.view === 'history'
+                        ? <Link className="min-w-0 flex-1 font-medium break-words hover:underline" to={`/services/${s.id}`}>{s.name}</Link>
+                        : <span className="min-w-0 flex-1 font-medium break-words">{s.name}</span>}
+                      <StatusBadge status={s.maintenance ? maintenanceLook : page.statuses.find((x) => x.id === s.status)} language={language} />
+                      {s.view === 'history' && days && <div className="basis-full"><DayBars t={t} days={days.days} uptime={days.uptime} /></div>}
+                    </li>
+                  )
+                })}
+              </ul>
+            )}
+          </section>
+        )
+      })}
       {page.groups.length > 0 && <Link className="self-start text-sm underline" to="/events">{t.history.past}</Link>}
     </div>
   )
@@ -152,9 +170,6 @@ export function AdminView({ language, version, onSessionLost }: { language: Lang
   if ('redirect' in place) return <Navigate to={place.redirect} replace />
   if (!config || !live) return <p>{offline ? t.errors.network : error ? t.errors[error] : t.loading}</p>
 
-  const noData = config.statuses.find((s) => s.builtin === 'nodata')
-  const sections = [{ id: 0, name: '' }, ...config.groups]
-  const ids = config.services.map((s) => s.id)
 
   const tabClass = ({ isActive }: { isActive: boolean }) =>
     `rounded-md px-3 py-2 text-sm font-medium whitespace-nowrap ${isActive ? 'bg-slate-200' : 'hover:bg-slate-100'}`
@@ -171,46 +186,8 @@ export function AdminView({ language, version, onSessionLost }: { language: Lang
 
         {place.tab === 'services' && (place.item
           ? <ServiceHistoryPage key={place.item} id={place.item} language={language} onSessionLost={onSessionLost} />
-          : (
-            <>
-              {config.services.length === 0 && <p className="text-slate-500">{t.noServices}</p>}
-              {sections.map((g) => {
-                const own = config.services.filter((s) => s.group === g.id)
-                if (own.length === 0) return null
-                return (
-                  <section key={g.id}>
-                    {g.name && <h2 className="mb-2 text-lg font-semibold break-words">{g.name}</h2>}
-                    <ul className={list}>
-                      {own.map((s, i) => {
-                        const state = live.services.find((x) => x.id === s.id)
-                        const status = state?.maintenance ? maintenanceLook : config.statuses.find((x) => x.id === state?.status) ?? noData
-                        // Order is one list for all services; moving swaps two neighbours of the same group.
-                        const move = (by: -1 | 1) =>
-                          void act(() => request('POST', '/api/order/services', { ids: swapped(ids, ids.indexOf(s.id), ids.indexOf(own[i + by].id)) }))
-                        return (
-                          <li key={s.id} className={row}>
-                            <div className="min-w-0 flex-1 basis-full sm:basis-0">
-                              <Link className="font-medium break-words hover:underline" to={`/admin/services/${s.id}`}>{s.name}</Link>
-                              {s.checks.some((c) => !c.agent) && <div className="text-sm text-orange-700">{t.noAgentMark}</div>}
-                            </div>
-                            <StatusBadge status={status} language={language} />
-                            <span className="ml-auto flex gap-1">
-                              <Arrows t={t} name={s.name} first={i === 0} last={i === own.length - 1} onMove={move} />
-                              <button className="button-quiet" aria-label={`${t.settings}: ${s.name}`} onClick={() => setEditing(s)}>⚙</button>
-                            </span>
-                          </li>
-                        )
-                      })}
-                    </ul>
-                  </section>
-                )
-              })}
-              <button className="button self-start" onClick={() => setEditing({ id: 0, name: '', group: 0, rule: 'all', view: 'history', checks: [newCheck(agents[0]?.Name)] })}>
-                {t.addService}
-              </button>
-              <Groups t={t} groups={config.groups} act={act} />
-            </>
-          ))}
+          : <ServicesTab language={language} config={config} live={live} act={act} reload={reload} onEdit={setEditing}
+              onAdd={() => setEditing({ id: 0, name: '', group: 0, rule: 'all', view: 'history', checks: [newCheck(agents[0]?.Name)] })} />)}
         {place.tab === 'incidents' && <IncidentsSection language={language} services={config.services} />}
         {place.tab === 'statuses' && <Statuses language={language} statuses={config.statuses} act={act} onSaved={() => void reload()} />}
         {place.tab === 'agents' && (place.item

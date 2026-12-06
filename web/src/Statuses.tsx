@@ -1,7 +1,9 @@
-import { useState, type FormEvent } from 'react'
+import { useState, type FormEvent, type ReactNode } from 'react'
 import { ApiError, errorCode, request, type Effect, type ErrorCode, type Kind, type Status } from './api'
-import { Arrows, ConfirmButton, swapped, type Act } from './Groups'
-import { languages, type Language } from './i18n'
+import { SortableList, useDragItem } from './Drag'
+import { ConfirmButton, type Act } from './Groups'
+import { GearIcon } from './Icons'
+import { languages, type Language, type Strings } from './i18n'
 import { newStatus } from './rules'
 import { icons, StatusBadge, StatusIcon, statusName } from './StatusBadge'
 
@@ -18,41 +20,53 @@ export function Statuses({ language, statuses, act, onSaved }: Props) {
       onSaved={() => { setOpen(undefined); onSaved() }} />
   )
 
+  const row = (s: Status, handle?: ReactNode) => (
+    <>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        {handle}
+        <span className="min-w-0 flex-1"><StatusBadge status={s} language={language} /></span>
+        <button className="button-quiet ml-auto" aria-expanded={open === s.id} aria-label={`${t.settings}: ${statusName(s, language)}`}
+          onClick={() => setOpen(open === s.id ? undefined : s.id)}><GearIcon /></button>
+      </div>
+      {open === s.id && (
+        <>
+          {editor(s)}
+          {s.builtin !== 'down' && s.builtin !== 'up' && s.builtin !== 'nodata' && (
+            <div className="flex flex-wrap">
+              <ConfirmButton t={t} label={t.remove} question={t.removeStatus}
+                onYes={() => { setOpen(undefined); void act(() => request('DELETE', `/api/statuses/${s.id}`)) }} />
+            </div>
+          )}
+        </>
+      )}
+    </>
+  )
+  const nodata = statuses.find((s) => s.builtin === 'nodata')
+
   return (
     <section className="flex flex-col gap-3">
       <h2 className="text-lg font-semibold">{t.statuses}</h2>
       <p className="text-sm text-slate-500">{t.statusHint}</p>
-      <ul className="divide-y divide-slate-200 rounded-md border border-slate-200">
-        {statuses.map((s, i) => (
-          <li key={s.id} className="flex flex-col gap-3 px-4 py-3">
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-              <span className="min-w-0 flex-1"><StatusBadge status={s} language={language} /></span>
-              <span className="ml-auto flex gap-1">
-                {s.builtin !== 'nodata' && (
-                  <Arrows t={t} name={statusName(s, language)} first={i === 0} last={i === ranked.length - 1}
-                    onMove={(by) => void act(() => request('POST', '/api/order/statuses', { ids: swapped(ranked, i, i + by) }))} />
-                )}
-                <button className="button-quiet" aria-expanded={open === s.id} aria-label={`${t.settings}: ${statusName(s, language)}`}
-                  onClick={() => setOpen(open === s.id ? undefined : s.id)}>⚙</button>
-              </span>
-            </div>
-            {open === s.id && (
-              <>
-                {editor(s)}
-                {s.builtin !== 'down' && s.builtin !== 'up' && s.builtin !== 'nodata' && (
-                  <div className="flex flex-wrap">
-                    <ConfirmButton t={t} label={t.remove} question={t.removeStatus}
-                      onYes={() => { setOpen(undefined); void act(() => request('DELETE', `/api/statuses/${s.id}`)) }} />
-                  </div>
-                )}
-              </>
-            )}
-          </li>
-        ))}
-      </ul>
+      <SortableList t={t} ids={ranked} className="divide-y divide-slate-200 rounded-md border border-slate-200"
+        onOrder={(ids) => act(() => request('POST', '/api/order/statuses', { ids }))}>
+        {(ids) => (
+          <>
+            {ids.map((id) => {
+              const s = statuses.find((x) => x.id === id)
+              return s && <StatusRow key={id} t={t} status={s} name={statusName(s, language)}>{(handle) => row(s, handle)}</StatusRow>
+            })}
+            {nodata && <li className="flex flex-col gap-3 px-3 py-3">{row(nodata)}</li>}
+          </>
+        )}
+      </SortableList>
       {open === 0 ? editor(newStatus) : <button className="button-quiet self-start" onClick={() => setOpen(0)}>{t.addStatus}</button>}
     </section>
   )
+}
+
+function StatusRow({ t, status, name, children }: { t: Strings; status: Status; name: string; children: (handle: ReactNode) => ReactNode }) {
+  const { setNodeRef, style, lifted, handle } = useDragItem(t, status.id, name)
+  return <li ref={setNodeRef} style={style} className={`flex flex-col gap-3 px-3 py-3 ${lifted}`}>{children(handle)}</li>
 }
 
 function StatusEditor({ language, status, onClose, onSaved }: { language: Language; status: Status; onClose: () => void; onSaved: () => void }) {

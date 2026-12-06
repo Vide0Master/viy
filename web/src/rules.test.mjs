@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { adminPlace, pending, words, fromLocalInput, toLocalInput, bindCommand, buildOf, compareUrl, dayLevel, daysLeft, memorySize, groupByDay, differs, niceTop, segments, stepOf, newStatus, parseNotes, passwordMayTravel, readComparison, screen } from './rules.ts'
+import { flat, moveService, placeOf, reordered, adminPlace, pending, words, fromLocalInput, toLocalInput, bindCommand, buildOf, compareUrl, dayLevel, daysLeft, memorySize, groupByDay, differs, niceTop, segments, stepOf, newStatus, parseNotes, passwordMayTravel, readComparison, screen } from './rules.ts'
 
 // "/" is what a guest sees, signed in or not; the password form and the controls exist only at "/admin".
 test('which screen an address shows', () => {
@@ -141,4 +141,29 @@ test('which tab of the admin an address opens', () => {
   assert.deepEqual(adminPlace('agents', 'vmde1'), { tab: 'agents', item: 'vmde1' })
   // Only services and agents have pages of their own.
   assert.deepEqual(adminPlace('settings', 'x'), { redirect: '/admin/settings' })
+})
+
+test('dragging a service within a group and between groups', () => {
+  const start = [{ group: 0, ids: [1] }, { group: 5, ids: [2, 3, 4] }, { group: 6, ids: [] }]
+  const ids = (layout) => layout.map((s) => s.ids)
+  assert.deepEqual(ids(moveService(start, 2, { service: 4 })), [[1], [3, 4, 2], []])
+  assert.deepEqual(ids(moveService(start, 4, { service: 2 })), [[1], [4, 2, 3], []])
+  assert.deepEqual(ids(moveService(start, 1, { service: 3 })), [[], [2, 1, 3, 4], []])
+  assert.deepEqual(ids(moveService(start, 1, { service: 4 }, true)), [[], [2, 3, 4, 1], []])
+  assert.deepEqual(ids(moveService(start, 1, { group: 6 })), [[], [2, 3, 4], [1]])
+  // Over itself or the empty space of its own group: nothing to do.
+  assert.equal(moveService(start, 3, { service: 3 }), start)
+  assert.equal(moveService(start, 3, { group: 5 }), start)
+  assert.equal(moveService(start, 99, { group: 6 }), start)
+  const moved = moveService(start, 3, { group: 0 })
+  assert.equal(placeOf(moved, 3), 0)
+  assert.deepEqual(flat(moved), [1, 3, 2, 4])
+})
+
+test('dragging in a plain list', () => {
+  assert.deepEqual(reordered([1, 2, 3], 3, 1), [3, 1, 2])
+  assert.deepEqual(reordered([1, 2, 3], 1, 3), [2, 3, 1])
+  const same = [1, 2]
+  assert.equal(reordered(same, 2, 2), same)
+  assert.equal(reordered(same, 2, 9), same)
 })

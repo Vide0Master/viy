@@ -90,6 +90,10 @@ Each check has its own agent, interval (5â€“3600 s, default 30) and timeout (1â€
 
 Statuses are checked from top to bottom, and a check takes the first one whose condition holds: it passes, fails, is slower than a limit, or returns a listed HTTP code, a number of times in a row. The built-in ones are Down (3 failures), Slow (over 800 ms, 3 times), Certificate expires soon (fewer than 14 days, for TLS and HTTPS checks) and Operational. You can change their names, icons, colours and conditions, add your own, and override thresholds for a single check. "No data" is shown whenever there are no fresh results.
 
+Groups, services and statuses are ordered by dragging the handle beside them: with a mouse, a finger, or the keyboard (space picks up, arrows move, space drops). A service can be dragged into another group. The order of the statuses is their priority.
+
+The cogwheel of a group sets how the public page first shows it: expanded, collapsed, or expanded only while one of its services has a status above the chosen one in the list ("No data" and maintenance never open it). A visitor can still open and close groups, and a closed group shows its worst status.
+
 Visitors see only group names, service names and statuses. Addresses, agents and error messages are shown to the administrator alone.
 
 ### Docker checks

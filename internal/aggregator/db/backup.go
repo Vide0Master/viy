@@ -145,7 +145,7 @@ func (d *DB) Restore(ctx context.Context, e Exported) (missing []string, err err
 		if err != nil {
 			return err
 		}
-		groups, err := restoreGroups(ctx, tx, e.Groups)
+		groups, err := restoreGroups(ctx, tx, e.Groups, statuses)
 		if err != nil {
 			return err
 		}
@@ -264,7 +264,7 @@ func restoreStatuses(ctx context.Context, tx *sql.Tx, current, file []status.Sta
 }
 
 // restoreGroups replaces the groups, which have no history of their own.
-func restoreGroups(ctx context.Context, tx *sql.Tx, file []Group) (map[int64]int64, error) {
+func restoreGroups(ctx context.Context, tx *sql.Tx, file []Group, statuses map[int64]int64) (map[int64]int64, error) {
 	if _, err := tx.ExecContext(ctx, `DELETE FROM service_groups`); err != nil {
 		return nil, err
 	}
@@ -274,7 +274,16 @@ func restoreGroups(ctx context.Context, tx *sql.Tx, file []Group) (map[int64]int
 		if !ok {
 			return nil, Invalid{fmt.Sprintf("groups.%d.name", i)}
 		}
-		res, err := tx.ExecContext(ctx, `INSERT INTO service_groups (name, position) VALUES (?, ?)`, name, i+1)
+		if field := g.shown(); field != "" {
+			return nil, Invalid{fmt.Sprintf("groups.%d.%s", i, field)}
+		}
+		if g.Display == "worse" {
+			// A threshold the file does not hold must not keep the group shut.
+			if g.WorseThan = statuses[g.WorseThan]; g.WorseThan == 0 {
+				g.Display = "expanded"
+			}
+		}
+		res, err := tx.ExecContext(ctx, `INSERT INTO service_groups (name, display, worse_than, position) VALUES (?, ?, ?, ?)`, name, g.Display, g.WorseThan, i+1)
 		if err != nil {
 			return nil, err
 		}

@@ -28,7 +28,7 @@ export type Banner = 'ok' | 'degraded' | 'partial' | 'major' | 'nodata' | 'maint
 export type PublicPage = {
   banner: Banner
   statuses: StatusLook[]
-  groups: { name: string; services: { id: number; view: Service['view']; name: string; status: number; maintenance?: boolean }[] }[]
+  groups: { id: number; open: boolean; worst: number; name: string; services: { id: number; view: Service['view']; name: string; status: number; maintenance?: boolean }[] }[]
   incidents: PublicIncident[]
   maintenance: PublicMaintenance[]
 }
@@ -60,7 +60,7 @@ export type Check = {
 }
 export type Container = { state: string; restarts: number; cpuPercent: number; memoryBytes: number }
 export type Service = { id: number; name: string; group: number; rule: 'all' | 'any'; view: 'history' | 'status'; checks: Check[] }
-export type Group = { id: number; name: string }
+export type Group = { id: number; name: string; display: 'expanded' | 'collapsed' | 'worse'; worseThan: number }
 export type Config = { statuses: Status[]; groups: Group[]; services: Service[] }
 export type Observation = { at: string; ok: boolean; latencyNs: number; code?: number; error?: string; certExpires?: string; container?: Container }
 export type CheckState = { id: number; status: number; last?: Observation }

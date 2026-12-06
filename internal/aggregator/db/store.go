@@ -78,32 +78,34 @@ var tables = map[string]struct{ name, ids string }{
 
 // Reorder puts statuses, groups or services in the given order; ids must name each exactly once.
 func (d *DB) Reorder(ctx context.Context, kind string, ids []int64) error {
+	return d.tx(ctx, func(tx *sql.Tx) error { return reorder(ctx, tx, kind, ids) })
+}
+
+func reorder(ctx context.Context, tx *sql.Tx, kind string, ids []int64) error {
 	t, ok := tables[kind]
 	if !ok {
 		return Invalid{"kind"}
 	}
-	return d.tx(ctx, func(tx *sql.Tx) error {
-		var have []int64
-		err := each(ctx, tx, func(r *sql.Rows) error {
-			var id int64
-			err := r.Scan(&id)
-			have = append(have, id)
+	var have []int64
+	err := each(ctx, tx, func(r *sql.Rows) error {
+		var id int64
+		err := r.Scan(&id)
+		have = append(have, id)
+		return err
+	}, t.ids)
+	if err != nil {
+		return err
+	}
+	given := slices.Clone(ids)
+	slices.Sort(given)
+	slices.Sort(have)
+	if !slices.Equal(given, have) {
+		return Invalid{"ids"}
+	}
+	for i, id := range ids {
+		if _, err := tx.ExecContext(ctx, `UPDATE `+t.name+` SET position = ? WHERE id = ?`, i, id); err != nil {
 			return err
-		}, t.ids)
-		if err != nil {
-			return err
 		}
-		given := slices.Clone(ids)
-		slices.Sort(given)
-		slices.Sort(have)
-		if !slices.Equal(given, have) {
-			return Invalid{"ids"}
-		}
-		for i, id := range ids {
-			if _, err := tx.ExecContext(ctx, `UPDATE `+t.name+` SET position = ? WHERE id = ?`, i, id); err != nil {
-				return err
-			}
-		}
-		return nil
-	})
+	}
+	return nil
 }
