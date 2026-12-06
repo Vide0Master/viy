@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, Navigate, Route, Routes, useLocation } from 'react-router'
 import { request } from './api'
-import { AgentPage, EventsPage, ServiceHistoryPage, ServicePage } from './History'
+import { EventsPage, ServicePage } from './History'
 import { languages, type Language } from './i18n'
 import { Login } from './Login'
 import { AdminView, PublicView } from './Page'
@@ -44,7 +44,7 @@ export function App() {
     lost()
   }
 
-  function view(at: '/' | '/admin', admin = <AdminView language={language} version={session?.version ?? ''} onSessionLost={lost} />) {
+  function view(at: '/' | '/admin') {
     switch (screen(at, session)) {
       case 'public':
         return <PublicView language={language} />
@@ -56,12 +56,12 @@ export function App() {
         return <Login key={String(session!.needsSetup)} t={t} language={language} register={session!.needsSetup} canReset={session!.canReset}
           canLogin={session!.canLogin && passwordMayTravel(location)} onDone={refresh} />
       case 'admin':
-        return admin
+        return <AdminView language={language} version={session!.version} onSessionLost={lost} />
     }
   }
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-6">
+    <div className={`mx-auto px-4 py-6 ${atAdmin && session?.loggedIn ? 'max-w-5xl' : 'max-w-3xl'}`}>
       <header className="mb-8 flex flex-wrap items-center gap-3">
         <span className="text-2xl font-bold">Viy</span>
         <span className="flex-1" />
@@ -77,10 +77,8 @@ export function App() {
           <Route path="/" element={view('/')} />
           <Route path="/services/:id" element={<ServicePage language={language} />} />
           <Route path="/events" element={<EventsPage language={language} />} />
-          <Route path="/admin" element={view('/admin')} />
           <Route path="/admin/reset" element={session ? <NewPassword t={t} canLogin={session.canLogin && passwordMayTravel(location)} onDone={refresh} /> : <p>{t.loading}</p>} />
-          <Route path="/admin/services/:id" element={view('/admin', <ServiceHistoryPage language={language} onSessionLost={lost} />)} />
-          <Route path="/admin/agents/:name" element={view('/admin', <AgentPage language={language} onSessionLost={lost} />)} />
+          <Route path="/admin/:tab?/:item?" element={view('/admin')} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>

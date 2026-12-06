@@ -117,14 +117,13 @@ export function EventsPage({ language }: { language: Language }) {
 }
 
 /** Every check of a service, for the administrator. */
-export function ServiceHistoryPage({ language, onSessionLost }: { language: Language; onSessionLost: () => void }) {
+export function ServiceHistoryPage({ id, language, onSessionLost }: { id: string; language: Language; onSessionLost: () => void }) {
   const t = languages[language]
-  const { id } = useParams()
   const [span, setSpan] = useState<Span>('24h')
-  const { data, error } = usePolled<ServiceHistory>(`/api/services/${encodeURIComponent(id!)}/history?range=${span}`, every(span), onSessionLost)
+  const { data, error } = usePolled<ServiceHistory>(`/api/services/${encodeURIComponent(id)}/history?range=${span}`, every(span), onSessionLost)
   return (
     <div className="flex flex-col gap-5">
-      <Link className="text-sm underline" to="/admin">← {t.history.back}</Link>
+      <Link className="text-sm underline" to="/admin/services">← {t.history.back}</Link>
       {error && <p role="alert" className="text-red-700">{t.errors[error]}</p>}
       {!data && !error && <p>{t.loading}</p>}
       <SpanPicker t={t} value={span} onChange={setSpan} />
@@ -151,16 +150,15 @@ function Metric({ language, agent, metric, span, onSessionLost }: { language: La
   return <Chart t={t} locale={language} points={data} span={span} unit="%" top={100} label={t.history.metrics[metric]} />
 }
 
-export function AgentPage({ language, onSessionLost }: { language: Language; onSessionLost: () => void }) {
+export function AgentPage({ name, language, onSessionLost }: { name: string; language: Language; onSessionLost: () => void }) {
   const t = languages[language]
-  const { name } = useParams()
   const [span, setSpan] = useState<Span>('1h')
   return (
     <div className="flex flex-col gap-5">
-      <Link className="text-sm underline" to="/admin">← {t.history.back}</Link>
+      <Link className="text-sm underline" to="/admin/agents">← {t.history.back}</Link>
       <h1 className="text-xl font-semibold break-all">{name}</h1>
       <SpanPicker t={t} value={span} onChange={setSpan} />
-      {hostMetrics.map((m) => <Metric key={m} language={language} agent={name!} metric={m} span={span} onSessionLost={onSessionLost} />)}
+      {hostMetrics.map((m) => <Metric key={m} language={language} agent={name} metric={m} span={span} onSessionLost={onSessionLost} />)}
     </div>
   )
 }

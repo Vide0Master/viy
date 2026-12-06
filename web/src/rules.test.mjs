@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { pending, words, fromLocalInput, toLocalInput, bindCommand, buildOf, compareUrl, dayLevel, daysLeft, memorySize, groupByDay, differs, niceTop, segments, stepOf, newStatus, parseNotes, passwordMayTravel, readComparison, screen } from './rules.ts'
+import { adminPlace, pending, words, fromLocalInput, toLocalInput, bindCommand, buildOf, compareUrl, dayLevel, daysLeft, memorySize, groupByDay, differs, niceTop, segments, stepOf, newStatus, parseNotes, passwordMayTravel, readComparison, screen } from './rules.ts'
 
 // "/" is what a guest sees, signed in or not; the password form and the controls exist only at "/admin".
 test('which screen an address shows', () => {
@@ -131,4 +131,14 @@ test('settings are pending until the agent reports every one of them', () => {
   assert.equal(pending(s, { ...s, dockerExclude: ['db'] }), true)
   assert.equal(pending(s, { ...s, server: 'b:1' }), true)
   assert.deepEqual([pending(null, s), pending(s, null)], [false, true])
+})
+
+test('which tab of the admin an address opens', () => {
+  assert.deepEqual(adminPlace(undefined), { redirect: '/admin/services' })
+  assert.deepEqual(adminPlace('nonsense'), { redirect: '/admin/services' })
+  assert.deepEqual(adminPlace('statuses'), { tab: 'statuses', item: undefined })
+  assert.deepEqual(adminPlace('Services', '4'), { tab: 'services', item: '4' })
+  assert.deepEqual(adminPlace('agents', 'vmde1'), { tab: 'agents', item: 'vmde1' })
+  // Only services and agents have pages of their own.
+  assert.deepEqual(adminPlace('settings', 'x'), { redirect: '/admin/settings' })
 })

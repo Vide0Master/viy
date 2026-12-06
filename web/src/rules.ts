@@ -134,3 +134,14 @@ export function pending(dictated: AgentSettings | null, reported: AgentSettings 
   const same = (key: keyof AgentSettings) => JSON.stringify(dictated[key]) === JSON.stringify(reported![key])
   return !reported || !(Object.keys(dictated) as (keyof AgentSettings)[]).every(same)
 }
+
+export const adminTabs = ['services', 'incidents', 'statuses', 'agents', 'notifications', 'settings'] as const
+export type AdminTab = (typeof adminTabs)[number]
+
+// What /admin/<tab>/<item> opens; an address that names nothing is sent to one that does.
+export function adminPlace(tab?: string, item?: string): { tab: AdminTab; item: string | undefined } | { redirect: string } {
+  const found = adminTabs.find((t) => t === tab?.toLowerCase())
+  if (!found) return { redirect: '/admin/services' }
+  if (item && found !== 'services' && found !== 'agents') return { redirect: `/admin/${found}` }
+  return { tab: found, item }
+}
