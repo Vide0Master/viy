@@ -3,6 +3,7 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -91,22 +92,72 @@ func TestDockerIsOffUntilAsked(t *testing.T) {
 	if c, err = load(t, base+"docker:\n  enabled: true\n  socket: /run/x.sock\n"); err != nil || !c.Docker.Enabled || c.Docker.Socket != "/run/x.sock" {
 		t.Fatalf("got %+v, %v", c.Docker, err)
 	}
+	absent := filepath.Join(t.TempDir(), "absent.yaml")
+	t.Setenv("VIY_SERVER", "a:1")
+	t.Setenv("VIY_TOKEN", "abc")
 	t.Setenv("VIY_DOCKER", "true")
-	if c, err = load(t, base); err != nil || !c.Docker.Enabled {
+	if c, err = Load(absent); err != nil || !c.Docker.Enabled {
 		t.Fatalf("got %+v, %v", c.Docker, err)
 	}
 	t.Setenv("VIY_DOCKER", "yes please")
-	if _, err = load(t, base); err == nil || !strings.Contains(err.Error(), "VIY_DOCKER") {
+	if _, err = Load(absent); err == nil || !strings.Contains(err.Error(), "VIY_DOCKER") {
 		t.Fatal(err)
 	}
 }
 
-func TestEnvironmentOverridesFile(t *testing.T) {
-	t.Setenv("VIY_TOKEN", "fresh")
-	t.Setenv("VIY_FINGERPRINT", "")
-	c, err := load(t, base+"fingerprint: sha256:x\n")
-	if err != nil || c.Token != "fresh" || c.Server != "localhost:9443" || c.Fingerprint != "sha256:x" {
+// Once there is a file, the aggregator and the owner change it; .env must not undo that.
+func TestFileWinsOverEnvironment(t *testing.T) {
+	t.Setenv("VIY_TOKEN", "other")
+	t.Setenv("VIY_DOCKER", "true")
+	c, err := load(t, base)
+	if err != nil || c.Token != "abc" || c.Docker.Enabled {
 		t.Fatalf("got %+v, %v", c, err)
+	}
+	_, notes, err := Open(c.Path)
+	if err != nil || len(notes) == 0 || !strings.Contains(strings.Join(notes, " "), "VIY_TOKEN") || strings.Contains(strings.Join(notes, " "), "other") {
+		t.Fatal(notes, err)
+	}
+}
+
+func TestEnvironmentCreatesTheFile(t *testing.T) {
+	t.Setenv("VIY_SERVER", "a:1")
+	t.Setenv("VIY_TOKEN", "abc")
+	t.Setenv("VIY_FINGERPRINT", "sha256:x")
+	path := filepath.Join(t.TempDir(), "agent.yaml")
+	first, notes, err := Open(path)
+	if err != nil || len(notes) != 0 {
+		t.Fatal(notes, err)
+	}
+	t.Setenv("VIY_SERVER", "")
+	t.Setenv("VIY_TOKEN", "")
+	t.Setenv("VIY_FINGERPRINT", "")
+	again, err := Load(path)
+	if err != nil || !reflect.DeepEqual(first, again) {
+		t.Fatalf("%+v\n%+v\n%v", first, again, err)
+	}
+}
+
+// Without a mounted folder the agent keeps working from the environment.
+func TestUnwritableFileIsOnlyNoted(t *testing.T) {
+	t.Setenv("VIY_SERVER", "a:1")
+	t.Setenv("VIY_TOKEN", "abc")
+	c, notes, err := Open(filepath.Join(t.TempDir(), "no", "such", "agent.yaml"))
+	if err != nil || c.Server != "a:1" || len(notes) != 1 {
+		t.Fatal(c, notes, err)
+	}
+}
+
+func TestSaveKeepsEverything(t *testing.T) {
+	c, err := load(t, base+"interval: 90s\nhost:\n  enabled: false\nchecks:\n  enabled: false\ndocker:\n  enabled: true\n  exclude: [db, cache]\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := Save(c); err != nil {
+		t.Fatal(err)
+	}
+	again, err := Load(c.Path)
+	if err != nil || !reflect.DeepEqual(c, again) {
+		t.Fatalf("%+v\n%+v\n%v", c, again, err)
 	}
 }
 

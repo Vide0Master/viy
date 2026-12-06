@@ -67,6 +67,7 @@ func setupWith(t *testing.T, change func(*Options)) *env {
 		t.Fatal(err)
 	}
 	h := hub.New(store, d.LookupToken, nil, time.Now, mon)
+	h.Dictated = Dictated(d)
 	telegram := telegramtest.New(t)
 	notifier, err := notify.New(context.Background(), notify.Options{DB: d, Now: time.Now, BaseURL: telegram.URL(),
 		Snapshot: func() monitor.Snapshot { return mon.Snapshot(h.Capable()) }})

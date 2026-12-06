@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { fromLocalInput, toLocalInput, bindCommand, buildOf, compareUrl, dayLevel, daysLeft, memorySize, groupByDay, differs, niceTop, segments, stepOf, newStatus, parseNotes, passwordMayTravel, readComparison, screen } from './rules.ts'
+import { pending, words, fromLocalInput, toLocalInput, bindCommand, buildOf, compareUrl, dayLevel, daysLeft, memorySize, groupByDay, differs, niceTop, segments, stepOf, newStatus, parseNotes, passwordMayTravel, readComparison, screen } from './rules.ts'
 
 // "/" is what a guest sees, signed in or not; the password form and the controls exist only at "/admin".
 test('which screen an address shows', () => {
@@ -118,4 +118,17 @@ test('a time field shows local time and reads it back', () => {
   assert.equal(toLocalInput(at), '2026-12-06T09:05')
   assert.equal(fromLocalInput('2026-12-06T09:05'), at)
   assert.deepEqual([toLocalInput(0), fromLocalInput('')], ['', 0])
+})
+
+test('container names are told apart by spaces, commas or lines', () => {
+  assert.deepEqual(words(' db, web\n\ncache '), ['db', 'web', 'cache'])
+  assert.deepEqual(words('  '), [])
+})
+
+test('settings are pending until the agent reports every one of them', () => {
+  const s = { server: 'a:1', fingerprint: '', interval: 1, host: true, checks: true, docker: false, dockerExclude: [] }
+  assert.equal(pending(s, { ...s, dockerExclude: [] }), false)
+  assert.equal(pending(s, { ...s, dockerExclude: ['db'] }), true)
+  assert.equal(pending(s, { ...s, server: 'b:1' }), true)
+  assert.deepEqual([pending(null, s), pending(s, null)], [false, true])
 })

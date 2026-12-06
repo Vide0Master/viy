@@ -28,9 +28,12 @@ func main() {
 	}
 	log.Printf("viy agent %s", version.Version)
 
-	cfg, err := config.Load(*path)
+	cfg, notes, err := config.Open(*path)
 	if err != nil {
 		log.Fatal(err)
+	}
+	for _, note := range notes {
+		log.Print(note)
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()

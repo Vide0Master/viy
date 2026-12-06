@@ -22,11 +22,17 @@ for compose in deploy/aggregator.yml deploy/all.yml; do
 done
 
 # Filled-in copies and the data stay out of git and out of the build context.
-for path in docker-compose.yml .env data/viy.db; do
+for compose in deploy/agent.yml deploy/all.yml; do
+	grep -qF 'source: ./agent-data' "$compose" || fail "$compose must keep the agent settings in ./agent-data"
+done
+
+for path in docker-compose.yml .env data/viy.db agent-data/agent.yaml; do
 	git check-ignore -q "$path" || fail "$path is not ignored by git"
 done
 if git check-ignore -q .env.example; then fail ".env.example is ignored"; fi
-grep -qx 'data' .dockerignore || fail "data must stay out of the build context"
+for dir in data agent-data; do
+	grep -qx "$dir" .dockerignore || fail "$dir must stay out of the build context"
+done
 
 # The changelog is written by hand and embedded into the aggregator.
 [ -f CHANGELOG.md ] || fail "CHANGELOG.md is missing"

@@ -4,6 +4,14 @@ Written by hand: what an owner of a running Viy would notice. Newest first.
 
 ## Unreleased
 
+- History: uptime bars, a page and graph per service, a graph of each agent's server, past events at `/events`.
+- New checks: TLS, DNS and Docker; a status for certificates that expire soon.
+- Telegram: changes that happen together share a message, and an outage message is marked on recovery.
+- Mail settings with detection of the server, and password reset by a link.
+- Incidents and maintenance windows.
+- Agent settings can be set at `/admin`. The agent keeps them in `agent-data/agent.yaml`; `VIY_SERVER`, `VIY_TOKEN`, `VIY_FINGERPRINT` and `VIY_DOCKER` only create that file.
+- Daily database copies in `data/backups`; download and restore of the configuration.
+- **Copy your compose file from `deploy` again**, and set `VIY_UID` and `VIY_GID` in `.env` on agent-only servers: the agent now runs as that user and needs the folder `agent-data`. With the old file the agent keeps working from `.env`, but settings set at `/admin` are lost when it restarts.
 - Agents run HTTP and TCP checks; statuses and their conditions are editable.
 - A public status page at `/`; signing in and all management at `/admin`.
 - Telegram messages about status changes.

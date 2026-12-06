@@ -55,6 +55,7 @@ head=$(git -C "$work/server" rev-parse --short=12 HEAD)
 branch=$(git -C "$work/server" symbolic-ref --short HEAD)
 want "server VIY_VERSION=0.0.1-dev.2+$head.$branch compose up -d --build"
 [ -d "$work/server/data" ] || fail "the data folder was not created"
+[ -d "$work/server/agent-data" ] || fail "the agent settings folder was not created"
 
 # Checked out at a tag, the server stays there whatever happens upstream.
 git -C "$work/origin" tag v0.0.1

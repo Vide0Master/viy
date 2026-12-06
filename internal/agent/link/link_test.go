@@ -255,12 +255,7 @@ func TestMissingWelcomeIsNamed(t *testing.T) {
 	viyv1.RegisterAgentServiceServer(g, silent{})
 	go func() { _ = g.Serve(ln) }()
 	t.Cleanup(g.Stop)
-	tlsCfg, err := pki.ClientConfig(s.fingerprint)
-	if err != nil {
-		t.Fatal(err)
-	}
-	opts := []grpc.DialOption{grpc.WithTransportCredentials(credentials.NewTLS(tlsCfg))}
-	err = session(context.Background(), config.Config{Server: s.addr, Token: token}, opts, NewBuffer(1), nil, func() {})
+	err = try(context.Background(), config.Config{Server: s.addr, Token: token, Fingerprint: s.fingerprint}, &viyv1.SettingsState{})
 	if err == nil || !strings.Contains(err.Error(), "no welcome") {
 		t.Fatalf("err %v", err)
 	}

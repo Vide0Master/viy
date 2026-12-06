@@ -33,6 +33,8 @@ services:
       target: agent
       args:
         VERSION: ${VIY_VERSION:-dev}
+    # Owner of ./agent-data on this server.
+    user: "${VIY_UID:?set VIY_UID in .env: the output of id -u}:${VIY_GID:?set VIY_GID in .env: the output of id -g}"
     network_mode: host
     restart: unless-stopped
     environment:
@@ -47,4 +49,10 @@ services:
     volumes:
       # Any file on the server's system disk shows how full that disk is.
       - /etc/hostname:/host/disk:ro
+      # The settings file agent.yaml: made from .env at the first start, then changed here or at /admin.
+      - type: bind
+        source: ./agent-data
+        target: /etc/viy
+        bind:
+          create_host_path: false
       #- /var/run/docker.sock:/var/run/docker.sock

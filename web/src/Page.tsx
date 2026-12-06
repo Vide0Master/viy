@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { Agents } from './Agents'
+import { BackupSection } from './Backup'
 import { errorCode, request, type Agent, type Banner, type Config, type ErrorCode, type LiveState, type PublicHistory, type PublicPage, type Service } from './api'
 import { DayBars } from './Chart'
 import { Arrows, Groups, swapped, type Act } from './Groups'
@@ -194,6 +195,7 @@ export function AdminView({ language, version, onSessionLost }: { language: Lang
       <Notifications language={language} />
       <HistorySection language={language} />
       <MailSection language={language} />
+      <BackupSection language={language} onRestored={() => void reload()} />
       <VersionSection language={language} version={version} />
 
       {editing && (

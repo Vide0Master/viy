@@ -1,5 +1,5 @@
 // Decisions of the page worth testing on their own; type imports only, so Node can run this file.
-import type { Status } from './api'
+import type { AgentSettings, Status } from './api'
 
 // A new status is checked first, so it starts with an unfinished condition: the
 // server refuses to save it until the admin says when it applies.
@@ -125,3 +125,12 @@ export function toLocalInput(seconds: number) {
 }
 
 export const fromLocalInput = (value: string) => (value ? Math.floor(new Date(value).getTime() / 1000) : 0)
+
+export const words = (text: string) => text.split(/[\s,]+/).filter(Boolean)
+
+// What was set but the agent does not yet say it runs with.
+export function pending(dictated: AgentSettings | null, reported: AgentSettings | null) {
+  if (!dictated) return false
+  const same = (key: keyof AgentSettings) => JSON.stringify(dictated[key]) === JSON.stringify(reported![key])
+  return !reported || !(Object.keys(dictated) as (keyof AgentSettings)[]).every(same)
+}

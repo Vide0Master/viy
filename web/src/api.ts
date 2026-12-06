@@ -79,6 +79,9 @@ export type Telegram = {
 export type Mail = { server: string; port: number; security: 'starttls' | 'tls' | 'none'; login: string; password?: string; hasPassword: boolean; from: string; pageUrl: string }
 export type MailGuess = { found: boolean; server: string; port: number; security: Mail['security']; login: string }
 
+export type AgentSettings = { server: string; fingerprint: string; interval: number; host: boolean; checks: boolean; docker: boolean; dockerExclude: string[] }
+export type AgentSettingsView = { reported: AgentSettings | null; dictated: AgentSettings | null; error: string }
+
 export class ApiError extends Error {
   constructor(public code: ErrorCode, public field = '', public detail = '') {
     super(code)

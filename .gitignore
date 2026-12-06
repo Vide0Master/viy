@@ -15,6 +15,7 @@ test-results/
 bin/
 *.exe
 data/
+agent-data/
 viy-agent.yaml
 
 # admin panel

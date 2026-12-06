@@ -14,8 +14,10 @@ main() {
 	if git symbolic-ref -q HEAD >/dev/null; then git pull --ff-only; fi
 	VIY_VERSION=$(sh scripts/version.sh)
 	export VIY_VERSION
-	# The aggregator's database and certificate; an agent leaves it empty.
-	if [ ! -d data ]; then mkdir data && chmod 700 data; fi
+	# The aggregator's database and certificate, and the agent's settings file with its key.
+	for dir in data agent-data; do
+		if [ ! -d "$dir" ]; then mkdir "$dir" && chmod 700 "$dir"; fi
+	done
 	docker compose up -d --build
 }
 main; exit

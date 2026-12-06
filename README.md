@@ -1,6 +1,6 @@
 # Viy
 
-Self-hosted monitoring: a central aggregator, agents on your servers, and a public status page. HTTP and TCP checks, Telegram notifications; English, Ukrainian and Russian. Early development: no history or charts yet.
+Self-hosted monitoring: a central aggregator, agents on your servers, and a public status page. HTTP, TCP, TLS, DNS and Docker checks, history with graphs, incidents and maintenance, Telegram notifications; English, Ukrainian and Russian. Early development.
 
 ## Install
 
@@ -29,13 +29,13 @@ The page listens on the server's loopback only. Run `ssh -L 8080:127.0.0.1:8080 
 
 ## Agents
 
-Press "Add agent" at `/admin` and copy the shown values into `.env` of the server that runs the agent, then run `sh scripts/update.sh` there. With `deploy/all.yml` the agent keeps restarting until its key is filled in.
+Press "Add agent" at `/admin` and copy the shown values into `.env` of the server that runs the agent, then run `sh scripts/update.sh` there. With `deploy/all.yml` the agent keeps restarting until its key is filled in. At the first start the agent writes `agent-data/agent.yaml`; after that change the file, or the agent's settings at `/admin`.
 
 ## Update
 
     sh scripts/update.sh
 
-It pulls your branch, rebuilds and restarts what changed. Update the aggregator first. To follow another branch: `git switch dev && sh scripts/update.sh`. Back up the folder `data` (database and certificate): see the [guide](docs/guide.md#backup-and-forgotten-password).
+It pulls your branch, rebuilds and restarts what changed. Update the aggregator first. To follow another branch: `git switch dev && sh scripts/update.sh`. Back up the folders `data` (database, certificate, daily database copies) and `agent-data` (the agent's key): see the [guide](docs/guide.md#backup-and-forgotten-password).
 
 ## HTTPS
 

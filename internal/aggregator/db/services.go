@@ -134,6 +134,16 @@ func (d *DB) Services(ctx context.Context) ([]Service, error) {
 // SaveService creates a service (ID 0) or replaces it with its checks. A check
 // that changed gets a new revision; ids and revisions are filled into s.
 func (d *DB) SaveService(ctx context.Context, s *Service) error {
+	// Work on a copy, so a refused save leaves the caller's service alone.
+	next := *s
+	if err := d.tx(ctx, func(tx *sql.Tx) error { return saveService(ctx, tx, &next) }); err != nil {
+		return err
+	}
+	*s = next
+	return nil
+}
+
+func saveService(ctx context.Context, tx *sql.Tx, s *Service) error {
 	name, ok := cleanName(s.Name)
 	if !ok {
 		return Invalid{"name"}
@@ -155,67 +165,61 @@ func (d *DB) SaveService(ctx context.Context, s *Service) error {
 	// Work on a copy, so a refused save leaves the caller's service alone.
 	checks := slices.Clone(s.Checks)
 	id := s.ID
-	err := d.tx(ctx, func(tx *sql.Tx) error {
-		group := sql.NullInt64{Int64: s.Group, Valid: s.Group != 0}
-		if group.Valid {
-			var n int
-			if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM service_groups WHERE id = ?`, s.Group).Scan(&n); err != nil {
-				return err
-			}
-			if n == 0 {
-				return Invalid{"group"}
-			}
-		}
-		if id == 0 {
-			res, err := tx.ExecContext(ctx, `INSERT INTO services (name, group_id, rule, view, position)
-				VALUES (?, ?, ?, ?, (SELECT coalesce(max(position), 0) + 1 FROM services))`, name, group, s.Rule, view)
-			if err != nil {
-				return err
-			}
-			if id, err = res.LastInsertId(); err != nil {
-				return err
-			}
-		} else if err := affected(tx.ExecContext(ctx, `UPDATE services SET name = ?, group_id = ?, rule = ?, view = ? WHERE id = ?`,
-			name, group, s.Rule, view, id)); err != nil {
+	group := sql.NullInt64{Int64: s.Group, Valid: s.Group != 0}
+	if group.Valid {
+		var n int
+		if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM service_groups WHERE id = ?`, s.Group).Scan(&n); err != nil {
 			return err
 		}
-		old := map[int64]Check{}
-		if err := loadChecks(ctx, tx, func(_ int64, c Check) { old[c.ID] = c }, "WHERE service_id = ?", id); err != nil {
+		if n == 0 {
+			return Invalid{"group"}
+		}
+	}
+	if id == 0 {
+		res, err := tx.ExecContext(ctx, `INSERT INTO services (name, group_id, rule, view, position)
+			VALUES (?, ?, ?, ?, (SELECT coalesce(max(position), 0) + 1 FROM services))`, name, group, s.Rule, view)
+		if err != nil {
 			return err
 		}
-		kept := map[int64]bool{}
-		for i := range checks {
-			c := &checks[i]
-			if err := checkCheck(ctx, tx, c, i); err != nil {
-				return err
-			}
-			previous, mine := old[c.ID]
-			if c.ID != 0 && (!mine || kept[c.ID]) {
-				return Invalid{fmt.Sprintf("checks.%d.id", i)}
-			}
-			c.Revision = 1
-			if mine {
-				kept[c.ID] = true
-				c.Revision = previous.Revision
-				if !same(previous, *c) {
-					c.Revision++
-				}
-			}
-			if err := writeCheck(ctx, tx, id, c, i); err != nil {
-				return err
-			}
+		if id, err = res.LastInsertId(); err != nil {
+			return err
 		}
-		for old := range old {
-			if !kept[old] {
-				if _, err := tx.ExecContext(ctx, `DELETE FROM checks WHERE id = ?`, old); err != nil {
-					return err
-				}
-			}
-		}
-		return nil
-	})
-	if err != nil {
+	} else if err := affected(tx.ExecContext(ctx, `UPDATE services SET name = ?, group_id = ?, rule = ?, view = ? WHERE id = ?`,
+		name, group, s.Rule, view, id)); err != nil {
 		return err
+	}
+	old := map[int64]Check{}
+	if err := loadChecks(ctx, tx, func(_ int64, c Check) { old[c.ID] = c }, "WHERE service_id = ?", id); err != nil {
+		return err
+	}
+	kept := map[int64]bool{}
+	for i := range checks {
+		c := &checks[i]
+		if err := checkCheck(ctx, tx, c, i); err != nil {
+			return err
+		}
+		previous, mine := old[c.ID]
+		if c.ID != 0 && (!mine || kept[c.ID]) {
+			return Invalid{fmt.Sprintf("checks.%d.id", i)}
+		}
+		c.Revision = 1
+		if mine {
+			kept[c.ID] = true
+			c.Revision = previous.Revision
+			if !same(previous, *c) {
+				c.Revision++
+			}
+		}
+		if err := writeCheck(ctx, tx, id, c, i); err != nil {
+			return err
+		}
+	}
+	for old := range old {
+		if !kept[old] {
+			if _, err := tx.ExecContext(ctx, `DELETE FROM checks WHERE id = ?`, old); err != nil {
+				return err
+			}
+		}
 	}
 	s.ID, s.Checks, s.View = id, checks, view
 	return nil

@@ -12,7 +12,11 @@ The folder `data` holds the database and the certificate. Losing it means regist
     cp -a data "../viy-data-$(date +%Y%m%d-%H%M%S)"    # a new folder every time
     docker compose start aggregator
 
-Forgot the password? Remove the administrator, then register again with the secret from the log. Agents, their keys and your services stay.
+The aggregator also saves a copy of the database every day into `data/backups` and keeps the last 7. They lie on the same disk, so copy them elsewhere if the disk matters. To return to one, stop the aggregator, put the copy in place of `data/viy.db` and start it.
+
+"Download configuration" under "Backups" at `/admin` gives groups, services, checks and statuses as a file, without agent keys, passwords or tokens (an address you typed with a password in it stays as typed). Restoring replaces all four with the file's, after copying the database to `data/backups/before-restore-*.db`. A service or status with the same number and name as an existing one keeps its history; checks of agents that do not exist are left without one.
+
+Forgot the password? With mail set up (see [Mail](#mail-and-password-reset)), use "Forgot password?" on the sign-in page. Without mail, remove the administrator, then register again with the secret from the log. Agents, their keys and your services stay.
 
     docker compose stop aggregator
     docker compose run --rm aggregator --reset-admin    # press Ctrl+C once it prints the secret
@@ -41,7 +45,7 @@ Aggregator flags:
 
 While there is no administrator, every start writes a new setup secret to `data/setup-secret` and prints it to the console.
 
-The agent takes `--config` (default: `viy-agent.yaml` next to the program) and `--version`. The variables `VIY_SERVER`, `VIY_TOKEN` and `VIY_FINGERPRINT` override the file; with `VIY_SERVER` set no file is needed, which is how the compose files work. The environment variable `VIY_DISK_PATH` chooses the path whose file system is reported as the disk (default: the system disk).
+The agent takes `--config` (default: `viy-agent.yaml` next to the program) and `--version`. When the file is missing and `VIY_SERVER` is set, the agent makes it from `VIY_SERVER`, `VIY_TOKEN`, `VIY_FINGERPRINT` and `VIY_DOCKER`; once the file exists, it wins and the log says if a variable differs. This is how the compose files work: the file is `agent-data/agent.yaml` in the clone. The environment variable `VIY_DISK_PATH` chooses the path whose file system is reported as the disk (default: the system disk).
 
 ## Agents
 
@@ -53,10 +57,24 @@ The block shown by "Add agent" is the whole config:
 
 The key is shown only once. "Revoke" deletes it and disconnects the agent at once. Its checks stay without an agent until you give them another one.
 
-Whoever controls the aggregator can make an agent connect to any address that agent's machine can reach. To forbid that on a machine, set this in its YAML (with Docker, mount that file at `/etc/viy/agent.yaml` in `docker-compose.override.yml`):
+The settings file (with Docker, `agent-data/agent.yaml`):
 
+    server: myhost:9443
+    token: viy_...
+    fingerprint: sha256:...
+    interval: 1s          # how often server metrics are sent
+    host:
+      enabled: true       # server metrics: CPU, memory, disk
     checks:
+      enabled: true
+    docker:
       enabled: false
+      socket: /var/run/docker.sock
+      exclude: [database] # containers this agent does not look at
+
+The cogwheel next to an agent at `/admin` shows what it reports. Once you save there, those settings win: the agent obeys them and rewrites its file (comments in it are not kept), and undoes edits made by hand while it is connected. Without a connection it follows its file and takes edits within seconds. "Leave to the agent" stops dictating. A new aggregator address or fingerprint is taken into use only after the agent has connected with it; otherwise it stays where it was and reports why. The key cannot be changed from the page: edit the file.
+
+Whoever controls the aggregator controls the agent: it can make the agent connect to any address its machine can reach, and turn checks and Docker checks on, whatever the file says. Docker stays out of reach while the socket is not mounted.
 
 ## Services and statuses
 
@@ -64,14 +82,33 @@ Whoever controls the aggregator can make an agent connect to any address that ag
 
 - **HTTP:** a GET request. It passes on any 2xx or 3xx code, or only on the code you name. Certificate verification can be turned off per check.
 - **TCP:** passes when a connection to `host:port` opens in time.
+- **TLS:** a TLS connection to `host:port` with a verified certificate (verification can be turned off), optionally expecting a piece of the first line the server sends.
+- **DNS:** asks for an A, AAAA, CNAME, MX, TXT or NS record, optionally expecting a value, through the agent's resolver or one you name.
+- **Docker:** passes while the named container runs and is not "unhealthy"; shows its state, restarts, CPU and memory. Container events start a check at once.
 
 Each check has its own agent, interval (5–3600 s, default 30) and timeout (1–60 s, default 5).
 
-Statuses are checked from top to bottom, and a check takes the first one whose condition holds: it passes, fails, is slower than a limit, or returns a listed HTTP code, a number of times in a row. The built-in ones are Down (3 failures), Slow (over 800 ms, 3 times) and Operational. You can change their names, icons, colours and conditions, add your own, and override thresholds for a single check. "No data" is shown whenever there are no fresh results.
+Statuses are checked from top to bottom, and a check takes the first one whose condition holds: it passes, fails, is slower than a limit, or returns a listed HTTP code, a number of times in a row. The built-in ones are Down (3 failures), Slow (over 800 ms, 3 times), Certificate expires soon (fewer than 14 days, for TLS and HTTPS checks) and Operational. You can change their names, icons, colours and conditions, add your own, and override thresholds for a single check. "No data" is shown whenever there are no fresh results.
 
 Visitors see only group names, service names and statuses. Addresses, agents and error messages are shown to the administrator alone.
 
-Results are kept in memory: after a restart of the aggregator services show "No data" until new results arrive.
+### Docker checks
+
+They are off. To turn them on for an agent in Docker: set `VIY_DOCKER=true` and `VIY_DOCKER_GID` in `.env` (or allow Docker in the agent's settings at `/admin`), and uncomment the two lines in `docker-compose.yml` that add the group and mount the socket. Whoever can use that socket controls the whole server; the agent only reads container state.
+
+## History
+
+Visitors see uptime bars for 30, 60 or 90 days (chosen under "History" at `/admin`) and, per service, a graph of the response time for 5 minutes to 90 days. A service can be set to show its status only. Every result is kept for 5 minutes, one point a minute for an hour, and one point an hour for as many days as set there. The finer points live in memory and are saved to `data/history.gob` on a normal stop. After a restart services show "No data" until new results arrive. Uptime is the share of known time a service was not down; days are counted in UTC.
+
+`/events` lists past status changes and resolved incidents.
+
+## Incidents and maintenance
+
+An incident has a title, affected services and a series of updates; its latest update gives the stage. Unresolved incidents are shown under the banner. A maintenance window has a description, a start, an end and services: meanwhile they are shown "Under maintenance", Telegram says nothing about them and their downtime does not count against uptime. What is still broken when the window ends is reported then. Titles and texts are shown to visitors as typed, in one language.
+
+## Mail and password reset
+
+Under "Mail" at `/admin` enter the SMTP server, or let Viy look for it from the sender address: it asks the domain, Mozilla's database of mail providers (which receives the domain name), DNS and the usual ports. Only the "PLAIN" way of signing in to the server is supported. "Address of this page" starts the links in letters, so it must be your public HTTPS address. "Forgot password?" sends a link that works once, for 30 minutes.
 
 ## Telegram notifications
 
@@ -79,7 +116,7 @@ Results are kept in memory: after a restart of the aggregator services show "No 
 2. Press "Bind a chat" and send the shown `/bind@yourbot CODE` to a private chat with the bot, a group, a topic, or a channel where the bot is an administrator. The code works once, for ten minutes.
 3. "Send a test" checks that messages arrive.
 
-Each change of a service's status is one message with its group, name and new status, in English, Ukrainian or Russian. Addresses, agents and error messages are never sent. Outages and slowdowns are told as soon as the status says so; "No data" after more than a minute without an agent (longer while a connected agent is still collecting results). Restarts do not repeat what the chat already knows. While Telegram is unreachable Viy retries, and afterwards sends only what still differs. Nobody is told if the aggregator's own server dies.
+Changes of status are told with group, name and new status, in English, Ukrainian or Russian; changes that fall due together share one message, and the message about an outage is marked once the service has recovered. Addresses, agents and error messages are never sent. Outages and slowdowns are told as soon as the status says so; "No data" after more than a minute without an agent (longer while a connected agent is still collecting results). Restarts do not repeat what the chat already knows. While Telegram is unreachable Viy retries, and afterwards sends only what still differs. Nobody is told if the aggregator's own server dies.
 
 Viy reads messages sent to the bot only while a binding code is waiting. Use a bot that no other program reads. The token is stored in the aggregator's database; treat its backups accordingly.
 

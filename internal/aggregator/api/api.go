@@ -29,6 +29,8 @@ type Options struct {
 	Store *metrics.Store
 	// Monitor holds what the pages show; Reload fills it.
 	Monitor *monitor.Monitor
+	// Backups is where a copy of the database goes before a restore; "" makes none.
+	Backups string
 	// History keeps what was measured.
 	History *history.Recorder
 	// Changelog is the history of this build.
@@ -51,9 +53,11 @@ func New(o Options) http.Handler {
 	o.admin(mux, changes)
 	changes.routes(mux)
 	changes.incidentRoutes(mux)
+	changes.backupRoutes(mux)
 	o.notifications(mux)
 	o.historyRoutes(mux)
 	o.mailRoutes(mux)
+	o.agentSettingsRoutes(mux)
 	mux.Handle("GET /api/changelog", o.protect(func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]string{"text": o.Changelog})
 	}))

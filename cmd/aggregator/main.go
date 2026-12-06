@@ -52,6 +52,22 @@ func newWebServer(h http.Handler) *http.Server {
 		ReadTimeout: 30 * time.Second, IdleTimeout: 2 * time.Minute}
 }
 
+// copyDaily keeps a copy of the database for each of the last days.
+func copyDaily(ctx context.Context, d *db.DB, dir string) {
+	tick := time.NewTicker(time.Hour)
+	defer tick.Stop()
+	for {
+		if err := d.Daily(ctx, dir, time.Now()); err != nil && ctx.Err() == nil {
+			log.Printf("backup: %v", err)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-tick.C:
+		}
+	}
+}
+
 // publicAddress is what new agents are told to connect to.
 func publicAddress(flagValue, grpcAddr, hostname string) (string, error) {
 	if flagValue == "" {
@@ -126,6 +142,7 @@ func run(ctx context.Context, o options) error {
 	}
 	defer httpListener.Close()
 
+	backups := filepath.Join(o.data, "backups")
 	database, err := db.Open(filepath.Join(o.data, "viy.db"))
 	if err != nil {
 		return err
@@ -164,6 +181,7 @@ func run(ctx context.Context, o options) error {
 		return err
 	}
 	h := hub.New(store, database.LookupToken, names, time.Now, mon)
+	h.Dictated = api.Dictated(database)
 	h.Record = func(agent, name string, at time.Time, v float64) {
 		recorder.Add(db.AgentSeries(agent, name), at, v, true)
 	}
@@ -184,7 +202,7 @@ func run(ctx context.Context, o options) error {
 		log.Print("the admin panel is not built into this binary: run npm --prefix web run build, then build again")
 		panel = nil
 	}
-	webServer := newWebServer(api.New(api.Options{History: recorder, Changelog: updates.Changelog(), Notify: notifier, DB: database, Auth: admin, Hub: h, Store: store, Monitor: mon,
+	webServer := newWebServer(api.New(api.Options{Backups: backups, History: recorder, Changelog: updates.Changelog(), Notify: notifier, DB: database, Auth: admin, Hub: h, Store: store, Monitor: mon,
 		Server: server, Fingerprint: fingerprint, Static: panel, TrustedProxies: proxies}))
 
 	fmt.Println("certificate fingerprint:", fingerprint)
@@ -205,6 +223,7 @@ func run(ctx context.Context, o options) error {
 	var jobs sync.WaitGroup
 	jobs.Go(func() { notifier.Run(working) })
 	jobs.Go(func() { recorder.Run(working) })
+	jobs.Go(func() { copyDaily(working, database, backups) })
 	jobs.Go(func() { tracker.Run(working, func() monitor.Snapshot { return mon.Snapshot(h.Capable()) }) })
 	defer func() {
 		stop()

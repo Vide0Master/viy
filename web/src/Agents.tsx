@@ -1,5 +1,6 @@
 import { useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
+import { AgentSettingsPanel } from './AgentSettings'
 import { errorCode, request, type Agent, type ErrorCode, type Service } from './api'
 import type { Strings } from './i18n'
 import { differs } from './rules'
@@ -10,6 +11,7 @@ export function Agents({ t, locale, version, agents, services, onChanged }: Prop
   const checksOf = (name: string) => services.flatMap((s) => s.checks).filter((c) => c.agent === name).length
   const [created, setCreated] = useState<{ name: string; config: string }>()
   const [revoking, setRevoking] = useState<string>()
+  const [open, setOpen] = useState<string>()
   const [error, setError] = useState<ErrorCode>()
 
   async function act(action: () => Promise<void>) {
@@ -76,8 +78,12 @@ export function Agents({ t, locale, version, agents, services, onChanged }: Prop
                   <button className="button-quiet" onClick={() => setRevoking(undefined)}>{t.cancel}</button>
                 </span>
               ) : (
-                <button className="button-quiet" onClick={() => setRevoking(a.Name)}>{t.revoke}</button>
+                <span className="flex gap-1">
+                  <button className="button-quiet" aria-expanded={open === a.Name} aria-label={`${t.settings}: ${a.Name}`} onClick={() => setOpen(open === a.Name ? undefined : a.Name)}>⚙</button>
+                  <button className="button-quiet" onClick={() => setRevoking(a.Name)}>{t.revoke}</button>
+                </span>
               )}
+              {open === a.Name && <AgentSettingsPanel t={t} name={a.Name} />}
             </li>
           ))}
         </ul>
