@@ -16,6 +16,12 @@ services:
     # Host network: the page stays on this machine's loopback, agents connect to 9443.
     network_mode: host
     restart: unless-stopped
+    # The log of the container: one file of 10 MB at most.
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "1"
     command:
       - --web=${VIY_WEB:-127.0.0.1:8080}
       - --public-address=${VIY_PUBLIC_ADDRESS:?set VIY_PUBLIC_ADDRESS in .env, for example viy.example.com:9443}
@@ -37,6 +43,12 @@ services:
     user: "${VIY_UID:?set VIY_UID in .env: the output of id -u}:${VIY_GID:?set VIY_GID in .env: the output of id -g}"
     network_mode: host
     restart: unless-stopped
+    # The log of the container: one file of 10 MB at most.
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "1"
     environment:
       # The aggregator is on this machine.
       VIY_SERVER: 127.0.0.1:9443

@@ -16,6 +16,7 @@ for compose in deploy/aggregator.yml deploy/agent.yml deploy/all.yml; do
 	if grep -q 'image:' "$compose"; then fail "$compose must build from the clone, not name an image"; fi
 	builds=$(grep -cx '      context: \.' "$compose") || fail "$compose does not build from the repository root"
 	[ "$(grep -cF 'VERSION: ${VIY_VERSION:-dev}' "$compose")" -eq "$builds" ] || fail "every build in $compose needs the version"
+	[ "$(grep -cx '        max-size: 10m' "$compose")" -eq "$builds" ] || fail "every service in $compose must limit its log to 10 MB"
 done
 for compose in deploy/aggregator.yml deploy/all.yml; do
 	grep -qF 'source: ./data' "$compose" || fail "$compose must keep the data in ./data"

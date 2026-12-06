@@ -13,6 +13,12 @@ services:
     user: "${VIY_UID:?set VIY_UID in .env: the output of id -u}:${VIY_GID:?set VIY_GID in .env: the output of id -g}"
     network_mode: host
     restart: unless-stopped
+    # The log of the container: one file of 10 MB at most.
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "1"
     environment:
       VIY_SERVER: ${VIY_SERVER:?set VIY_SERVER in .env}
       VIY_TOKEN: ${VIY_TOKEN:?set VIY_TOKEN in .env}
