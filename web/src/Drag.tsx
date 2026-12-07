@@ -31,10 +31,10 @@ export function useDragItem(t: Strings, id: string | number, name: string) {
   return {
     setNodeRef,
     style: { transform: CSS.Translate.toString(transform), transition },
-    lifted: isDragging ? 'relative z-10 bg-page shadow-lg' : '',
+    lifted: isDragging ? 'relative z-10 rounded-xl bg-card shadow-lg' : '',
     handle: (
       <button type="button" ref={setActivatorNodeRef} {...attributes} {...listeners} aria-label={`${t.drag}: ${name}`}
-        className="-ml-1 cursor-grab touch-none rounded p-1 text-slate-400 hover:text-slate-700 active:cursor-grabbing">
+        className="-ml-1 cursor-grab touch-none rounded-lg p-1 text-slate-400 hover:text-slate-700 active:cursor-grabbing">
         <GripIcon />
       </button>
     ),

@@ -51,7 +51,7 @@ export function Notifications({ language }: { language: Language }) {
       <h2 className="text-lg font-semibold">{a.title}</h2>
       {error && <p role="alert" className="text-red-700">{t.errors[error]}</p>}
       {view.lastError && (
-        <p role="alert" className="rounded-md border border-orange-300 bg-orange-50 px-4 py-2 break-words">
+        <p role="alert" className="rounded-xl border border-orange-300 bg-orange-50 px-4 py-2 break-words">
           {view.lastError === 'conflict' ? a.conflict : `${a.lastError}: ${view.lastError}`}
         </p>
       )}
@@ -73,15 +73,15 @@ export function Notifications({ language }: { language: Language }) {
           </div>
           <label className="flex flex-wrap items-center gap-2">
             <span className="font-medium">{a.messageLanguage}</span>
-            <select className="rounded-md border border-slate-300 px-2 py-1 text-sm" value={view.language} disabled={busy}
+            <select className="rounded-xl border border-slate-300 px-2 py-1 text-sm" value={view.language} disabled={busy}
               onChange={(e) => void send('PUT', '/api/telegram/language', { language: e.target.value })}>
               {Object.entries(languageNames).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
             </select>
           </label>
           {view.code && (
-            <div className="rounded-md border border-orange-300 bg-orange-50 p-4">
+            <div className="rounded-xl border border-orange-300 bg-orange-50 p-4">
               <p>{a.sendThis}</p>
-              <pre className="my-2 overflow-x-auto rounded bg-slate-900 p-3 text-sm text-white">{bindCommand(view.bot, view.code)}</pre>
+              <pre className="my-2 overflow-x-auto rounded-lg bg-slate-900 p-3 text-sm text-white">{bindCommand(view.bot, view.code)}</pre>
               <p className="text-sm">{a.bindHint} {a.validUntil} {new Date(view.codeExpires!).toLocaleTimeString(language)}.</p>
             </div>
           )}

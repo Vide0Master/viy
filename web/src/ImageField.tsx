@@ -77,12 +77,12 @@ export function ImageField({ language, kind, label, version, aspects, longest, o
   }
 
   return (
-    <fieldset className="flex min-w-0 flex-col gap-2 rounded-md border border-slate-200 p-3">
+    <fieldset className="flex min-w-0 flex-col gap-2 rounded-xl border border-slate-200 p-3">
       <legend className="px-1 font-medium">{label}</legend>
       {!file && version && <img src={imageUrl(kind, version)} alt={label} className="max-h-24 max-w-full self-start object-contain" />}
       {file && (
         <>
-          <div ref={box} className="relative h-72 overflow-hidden rounded-md bg-slate-900">
+          <div ref={box} className="relative h-72 overflow-hidden rounded-xl bg-slate-900">
             <Cropper image={file.url} crop={crop} zoom={zoom} aspect={aspect} minZoom={0.2} maxZoom={5} restrictPosition={false}
               disableAutomaticStylesInjection onCropChange={setCrop} onZoomChange={setZoom} onCropComplete={(_, pixels) => setArea(pixels)}
               objectFit={fit} onMediaLoaded={(m) => setFit(m.naturalWidth / m.naturalHeight > box.current!.clientWidth / box.current!.clientHeight ? 'horizontal-cover' : 'vertical-cover')} />

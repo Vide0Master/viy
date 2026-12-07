@@ -14,21 +14,29 @@ import { MailSection } from './Mail'
 import { languages, type Language } from './i18n'
 import { Notifications } from './Notifications'
 import { newCheck, ServicePanel } from './ServicePanel'
-import { maintenanceLook, StatusBadge } from './StatusBadge'
+import { maintenanceLook, StatusBadge, StatusIcon } from './StatusBadge'
 import { Statuses } from './Statuses'
 import { VersionSection } from './Updates'
 import { ServiceLogo } from './ServiceLogo'
 import { adminPlace, adminTabs, named } from './rules'
 
-const bannerColor: Record<Banner, string> = {
-  ok: 'bg-green-700', degraded: 'bg-amber-700', partial: 'bg-orange-700', major: 'bg-red-700', nodata: 'bg-slate-600', maintenance: 'bg-blue-700',
+const bannerLook: Record<Banner, { icon: string; color: string }> = {
+  ok: { icon: 'check', color: '#16a34a' }, degraded: { icon: 'warning', color: '#d97706' }, partial: { icon: 'warning', color: '#ea580c' },
+  major: { icon: 'cross', color: '#dc2626' }, nodata: { icon: 'question', color: '#64748b' }, maintenance: { icon: 'wrench', color: '#2563eb' },
 }
 
+// A tint and an icon carry the colour; the words stay in the colour of the text.
 function BannerBar({ banner, language }: { banner: Banner; language: Language }) {
-  return <div className={`rounded-md px-5 py-3.5 text-lg font-semibold text-white ${bannerColor[banner]}`}>{languages[language].banners[banner]}</div>
+  const { icon, color } = bannerLook[banner]
+  return (
+    <div className="card flex items-center gap-4 px-5 py-4 text-xl font-semibold" style={{ backgroundImage: `linear-gradient(100deg, ${color}2e, ${color}0a)` }}>
+      <span className="grid size-11 flex-none place-items-center rounded-full" style={{ background: `${color}26` }}><StatusIcon icon={icon} color={color} /></span>
+      <span className="min-w-0 break-words">{languages[language].banners[banner]}</span>
+    </div>
+  )
 }
 
-const list = 'divide-y divide-slate-200 rounded-md border border-slate-200'
+const list = 'appear divide-y divide-slate-200'
 const row = 'flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3'
 
 /** What anybody sees. */
@@ -64,7 +72,7 @@ export function PublicView({ language }: { language: Language }) {
   if (!page) return <p role={failed ? 'alert' : undefined}>{failed ? t.errors.network : t.loading}</p>
   return (
     <div className="flex flex-col gap-6">
-      {failed && <p role="alert" className="rounded-md border border-orange-300 bg-orange-50 px-4 py-2">{t.stale}</p>}
+      {failed && <p role="alert" className="rounded-xl border border-orange-300 bg-orange-50 px-4 py-2">{t.stale}</p>}
       {/* With nothing to watch there is nothing to report. */}
       {page.groups.length > 0 && <BannerBar banner={page.banner} language={language} />}
       <Notices language={language} incidents={page.incidents} maintenance={page.maintenance} />
@@ -73,10 +81,10 @@ export function PublicView({ language }: { language: Language }) {
         const shown = !g.name || (chosen[g.id] ?? g.open)
         const worst = g.worst === -1 ? maintenanceLook : page.statuses.find((x) => x.id === g.worst)
         return (
-          <section key={g.id}>
+          <section key={g.id} className="card">
             {g.name && (
-              <h2 className="mb-2 text-lg font-semibold">
-                <button type="button" className="flex w-full cursor-pointer flex-wrap items-center gap-2 text-left" aria-expanded={shown}
+              <h2 className={`text-lg font-semibold ${shown ? 'border-b border-slate-200' : ''}`}>
+                <button type="button" className="flex w-full cursor-pointer flex-wrap items-center gap-2 px-4 py-3.5 text-left" aria-expanded={shown}
                   onClick={() => setChosen((c) => ({ ...c, [g.id]: !shown }))}>
                   <ChevronIcon open={shown} />
                   <span className="min-w-0 flex-1 break-words">{g.name}</span>
@@ -176,15 +184,15 @@ export function AdminView({ language, version, onSessionLost, look, onLookSaved 
 
 
   const tabClass = ({ isActive }: { isActive: boolean }) =>
-    `rounded-md px-3 py-2 text-sm font-medium whitespace-nowrap ${isActive ? 'bg-accent text-on-accent' : 'hover:bg-slate-100'}`
+    `rounded-full px-3.5 py-2 text-sm font-medium whitespace-nowrap transition ${isActive ? 'bg-accent text-on-accent shadow-sm' : 'hover:bg-slate-500/10'}`
 
   return (
     <div className="flex flex-col gap-6 md:flex-row md:items-start">
-      <nav aria-label={t.sections} className="flex gap-1 overflow-x-auto md:w-44 md:flex-none md:flex-col">
+      <nav aria-label={t.sections} className="glass flex flex-wrap gap-1 rounded-3xl p-1.5 md:sticky md:top-24 md:w-48 md:flex-none md:flex-col">
         {adminTabs.map((tab) => <NavLink key={tab} to={`/admin/${tab}`} className={tabClass}>{t.tabs[tab]}</NavLink>)}
       </nav>
       <div className="flex min-w-0 flex-1 flex-col gap-6">
-        {offline && <p role="alert" className="rounded-md border border-orange-300 bg-orange-50 px-4 py-2">{t.stale}</p>}
+        {offline && <p role="alert" className="rounded-xl border border-orange-300 bg-orange-50 px-4 py-2">{t.stale}</p>}
         {config.services.length > 0 && <BannerBar banner={live.banner} language={language} />}
         {error && <p role="alert" className="text-red-700">{t.errors[error]}</p>}
 
@@ -198,20 +206,20 @@ export function AdminView({ language, version, onSessionLost, look, onLookSaved 
           ? <AgentPage key={place.item} name={place.item} language={language} onSessionLost={onSessionLost} />
           : <Agents t={t} locale={language} version={version} agents={agents} services={config.services} onChanged={() => void reload()} />)}
         {place.tab === 'notifications' && (
-          <>
+          <div className="panels flex flex-col gap-4">
             <Notifications language={language} />
             <MailSection language={language} />
-          </>
+          </div>
         )}
         {place.tab === 'appearance' && (look
-          ? <AppearanceSection language={language} look={look} onSaved={onLookSaved} />
+          ? <div className="panels"><AppearanceSection language={language} look={look} onSaved={onLookSaved} /></div>
           : <p>{t.loading}</p>)}
         {place.tab === 'settings' && (
-          <>
+          <div className="panels flex flex-col gap-4">
             <HistorySection language={language} />
             <BackupSection language={language} onRestored={() => { void reload(); void onLookSaved() }} />
             <VersionSection language={language} version={version} />
-          </>
+          </div>
         )}
       </div>
 

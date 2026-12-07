@@ -89,7 +89,7 @@ export function ServicePanel({ language, service, config, agents, live, onClose,
 
   return (
     <dialog ref={dialog} onClose={onClose} aria-label={t.settings}
-      className="fixed inset-y-0 right-0 left-auto m-0 h-full max-h-full w-full max-w-md overflow-y-auto border-l border-slate-300 bg-page p-4 text-slate-800 shadow-xl backdrop:bg-slate-900/30">
+      className="glass fixed inset-y-2 right-2 left-auto m-0 h-auto max-h-none w-[calc(100%-1rem)] max-w-md overflow-y-auto rounded-3xl bg-card/85 p-5 text-slate-800 backdrop:bg-slate-900/30">
       <form onSubmit={save} noValidate className="flex flex-col gap-4">
         <div className="flex items-center gap-2">
           <h2 className="min-w-0 flex-1 text-lg font-semibold break-words">{service.id ? service.name : t.newService}</h2>
@@ -128,7 +128,7 @@ export function ServicePanel({ language, service, config, agents, live, onClose,
           const at = `checks.${i}`
           const seen = live.find((s) => s.id === c.id)
           return (
-            <fieldset key={c.id ?? `new-${i}`} className="flex min-w-0 flex-col gap-3 rounded-md border border-slate-200 p-3">
+            <fieldset key={c.id ?? `new-${i}`} className="flex min-w-0 flex-col gap-3 rounded-xl border border-slate-200 p-3">
               <legend className="px-1 font-semibold">{t.check} {i + 1}</legend>
               {hint(`${at}.id`)}
               {field(t.type, `${at}.type`, (
@@ -218,7 +218,7 @@ export function ServicePanel({ language, service, config, agents, live, onClose,
                 })}
               </details>
               {c.id && (
-                <div className="rounded bg-slate-50 p-2 text-sm">
+                <div className="rounded-lg bg-slate-50 p-2 text-sm">
                   <span className="font-medium">{t.lastResult}: </span>
                   {seen?.last ? (
                     <span className="break-words">

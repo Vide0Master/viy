@@ -11,7 +11,7 @@ export function IncidentCard({ incident, language }: { incident: PublicIncident;
   const t = languages[language]
   const open = incident.updates[0].stage !== 'resolved'
   return (
-    <article className={`flex flex-col gap-2 rounded-md border px-4 py-3 ${open ? 'border-orange-300 bg-orange-50' : 'border-slate-200'}`}>
+    <article className={`flex flex-col gap-2 rounded-xl border px-4 py-3 ${open ? 'border-orange-300 bg-orange-50' : 'border-transparent bg-card shadow-sm'}`}>
       <h3 className="font-semibold break-words">{incident.title}</h3>
       {incident.services.length > 0 && <p className="text-sm break-words text-slate-600">{incident.services.map((s) => named(s, language)).join(', ')}</p>}
       <ul className="flex flex-col gap-1 text-sm">
@@ -34,7 +34,7 @@ export function Notices({ language, incidents, maintenance }: { language: Langua
     <>
       {incidents.map((i) => <IncidentCard key={i.id} incident={i} language={language} />)}
       {maintenance.map((m) => (
-        <article key={m.id} className="flex flex-col gap-1 rounded-md border border-blue-300 bg-blue-50 px-4 py-3">
+        <article key={m.id} className="flex flex-col gap-1 rounded-xl border border-blue-300 bg-blue-50 px-4 py-3">
           <h3 className="font-semibold">{m.start <= Date.now() ? t.incidents.ongoing : t.incidents.planned}</h3>
           <p className="text-sm text-slate-600">{when(m.start, language)} – {when(m.end, language)}</p>
           {m.services.length > 0 && <p className="text-sm break-words text-slate-600">{m.services.map((s) => named(s, language)).join(', ')}</p>}
@@ -192,7 +192,7 @@ export function IncidentsSection({ language, services }: { language: Language; s
 
       <h2 className="mt-3 text-lg font-semibold">{t.incidents.maintenance}</h2>
       {data?.maintenance.map((m) => (
-        <div key={m.id} className="flex flex-col gap-2 rounded-md border border-slate-200 px-4 py-3">
+        <div key={m.id} className="card flex flex-col gap-2 px-4 py-3">
           <p className="text-sm text-slate-600">{when(m.start * 1000, language)} – {when(m.end * 1000, language)} · {names(m.services)}</p>
           <p className="text-sm break-words whitespace-pre-line">{m.description}</p>
           <div className="flex flex-wrap items-start gap-2">

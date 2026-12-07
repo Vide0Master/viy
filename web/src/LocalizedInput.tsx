@@ -23,7 +23,7 @@ export function LocalizedInput({ t, label, value, translations = {}, placeholder
         <div role="group" aria-label={t.translations} className="flex gap-1 text-xs font-normal">
           {(['', ...codes] as const).map((c) => (
             <button key={c} type="button" aria-pressed={code === c} onClick={() => setCode(c)}
-              className={`cursor-pointer rounded border px-1.5 py-0.5 ${code === c ? 'border-accent-ink font-semibold' : 'border-slate-300'}`}>
+              className={`cursor-pointer rounded-lg border px-1.5 py-0.5 ${code === c ? 'border-accent-ink font-semibold' : 'border-slate-300'}`}>
               {c ? c.toUpperCase() : t.mainText}
               {c && translations[c] && <span aria-label={t.translated} className="ml-0.5 text-accent-ink">•</span>}
             </button>

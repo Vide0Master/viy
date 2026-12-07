@@ -48,7 +48,7 @@ export function Statuses({ language, statuses, act, onSaved }: Props) {
     <section className="flex flex-col gap-3">
       <h2 className="text-lg font-semibold">{t.statuses}</h2>
       <p className="text-sm text-slate-500">{t.statusHint}</p>
-      <SortableList t={t} ids={ranked} className="divide-y divide-slate-200 rounded-md border border-slate-200"
+      <SortableList t={t} ids={ranked} className="card divide-y divide-slate-200"
         onOrder={(ids) => act(() => request('POST', '/api/order/statuses', { ids }))}>
         {(ids) => (
           <>
@@ -100,7 +100,7 @@ function StatusEditor({ language, status, onClose, onSaved }: { language: Langua
   const label = 'flex min-w-0 flex-col gap-1 text-sm font-medium'
 
   return (
-    <form onSubmit={save} noValidate className="flex flex-col gap-3 rounded-md bg-slate-50 p-3">
+    <form onSubmit={save} noValidate className="card appear flex flex-col gap-3 p-4">
       <div className="flex flex-col gap-1">
         <LocalizedInput t={t} label={t.serviceName} value={draft.name} translations={draft.translations}
           placeholder={draft.builtin ? t.statusNames[draft.builtin] : ''} onChange={set} />
@@ -112,7 +112,7 @@ function StatusEditor({ language, status, onClose, onSaved }: { language: Langua
         <legend className="text-sm font-medium">{t.icon}</legend>
         <div className="flex flex-wrap gap-1">
           {Object.keys(icons).map((icon) => (
-            <label key={icon} className="cursor-pointer rounded-md border border-slate-300 bg-page p-1.5 has-checked:border-accent-ink has-checked:outline-2 has-checked:outline-accent-ink">
+            <label key={icon} className="cursor-pointer rounded-xl border border-slate-300 bg-card p-1.5 has-checked:border-accent-ink has-checked:outline-2 has-checked:outline-accent-ink">
               <input type="radio" className="sr-only" aria-label={icon} checked={draft.icon === icon} onChange={() => set({ icon })} />
               <StatusIcon icon={icon} color={draft.color} />
             </label>

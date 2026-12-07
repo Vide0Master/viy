@@ -51,7 +51,7 @@ export function Agents({ t, locale, version, agents, services, onChanged }: Prop
       {error && <p role="alert" className="text-red-700">{t.errors[error]}</p>}
 
       {agents.length > 0 && (
-        <ul className="divide-y divide-slate-200 rounded-md border border-slate-200">
+        <ul className="card divide-y divide-slate-200">
           {agents.map((a) => (
             <li key={a.Name} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
               <div className="min-w-0 flex-1 basis-full sm:basis-0">
@@ -122,10 +122,10 @@ function NewKey({ t, name, config, onClose }: { t: Strings; name: string; config
   }
 
   return (
-    <section className="rounded-md border border-orange-300 bg-orange-50 p-4">
+    <section className="rounded-xl border border-orange-300 bg-orange-50 p-4">
       <h2 className="font-semibold break-all">{name}</h2>
       <p>{t.configTitle}</p>
-      <pre ref={block} className="my-3 overflow-x-auto rounded bg-slate-900 p-3 text-sm text-white">{config}</pre>
+      <pre ref={block} className="my-3 overflow-x-auto rounded-lg bg-slate-900 p-3 text-sm text-white">{config}</pre>
       <p className="mb-3 text-sm font-medium text-orange-800">{t.configWarning}</p>
       <div className="flex gap-2">
         <button className="button" onClick={copyConfig}>{copy ? t[copy] : t.copy}</button>

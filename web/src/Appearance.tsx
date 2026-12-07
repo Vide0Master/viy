@@ -58,7 +58,7 @@ export function AppearanceSection({ language, look, onSaved }: Props) {
             const kind = dark && images.logoDark ? 'logoDark' : 'logo'
             const logo = images[kind]
             return (
-              <figure key={String(dark)} className="flex min-w-0 flex-col gap-2 rounded-md border border-slate-300 p-3"
+              <figure key={String(dark)} className="flex min-w-0 flex-col gap-2 rounded-xl border border-slate-300 p-3"
                 style={{ background: dark ? darkPage : '#ffffff', color: dark ? '#e2e8f0' : '#1e293b' }}>
                 <figcaption className="text-xs opacity-70">{dark ? t.themes.dark : t.themes.light}</figcaption>
                 <div className="flex min-w-0 items-center gap-2">
@@ -66,7 +66,7 @@ export function AppearanceSection({ language, look, onSaved }: Props) {
                   {!(draft.hideTitle && logo) && <span className="min-w-0 text-lg font-bold break-words">{draft.title || 'Viy'}</span>}
                 </div>
                 <div className="flex flex-wrap items-center gap-3">
-                  <span className="rounded-md px-3 py-1.5 font-medium" style={{ background: c.accent, color: c.on }}>{t.save}</span>
+                  <span className="rounded-xl px-3 py-1.5 font-medium" style={{ background: c.accent, color: c.on }}>{t.save}</span>
                   <span className="underline" style={{ color: c.ink }}>{a.link}</span>
                 </div>
               </figure>

@@ -18,7 +18,7 @@ type Props = { language: Language; config: Config; live: LiveState; act: Act; re
 const newGroup: Group = { id: 0, name: '', display: 'expanded', worseThan: 0 }
 const rows = 'divide-y divide-slate-200'
 const row = 'flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-3'
-const block = 'rounded-md border border-slate-200'
+const block = 'card'
 const folded = 'viy.collapsed'
 
 // "g:" names a group, "s:" a service.
@@ -150,7 +150,7 @@ function Loose({ title, children }: { title: string; children: React.ReactNode }
   const { setNodeRef } = useDroppable({ id: 'g:0' })
   return (
     <section ref={setNodeRef} className={block}>
-      {title && <h2 className="border-b border-slate-200 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-500">{title}</h2>}
+      {title && <h2 className="rounded-t-2xl border-b border-slate-200 px-4 py-2 text-sm font-semibold text-slate-500">{title}</h2>}
       {children}
     </section>
   )
@@ -162,7 +162,7 @@ function GroupBlock({ language, group, count, shut, editing, onToggle, onEdit, c
   const { setNodeRef, style, lifted, handle } = useDragItem(t, `g:${group.id}`, group.name)
   return (
     <section ref={setNodeRef} style={style} className={`${block} ${lifted}`}>
-      <div className={`flex items-center gap-2 border-slate-200 bg-slate-50 px-3 py-2 ${shut && !editing ? '' : 'border-b'}`}>
+      <div className={`flex items-center gap-2 border-slate-200 px-3 py-2 ${shut && !editing ? '' : 'border-b'}`}>
         {handle}
         <h2 className="min-w-0 flex-1 text-lg font-semibold">
           <button type="button" className="flex w-full cursor-pointer items-center gap-2 text-left" aria-expanded={!shut} onClick={onToggle}>

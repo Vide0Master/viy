@@ -103,7 +103,7 @@ export function EventsPage({ language }: { language: Language }) {
       {data && groupByDay(data.events).map((day) => (
         <section key={day[0].at} className="flex flex-col gap-1">
           <h2 className="font-semibold">{new Date(day[0].at).toLocaleDateString(language, { dateStyle: 'long' })}</h2>
-          <ul className="divide-y divide-slate-200 rounded-md border border-slate-200">
+          <ul className="card divide-y divide-slate-200">
             {day.map((e) => (
               <li key={`${e.service}-${e.at}-${e.status}`} className="flex flex-wrap items-center gap-3 px-4 py-2 text-sm">
                 <span className="text-slate-500">{new Date(e.at).toLocaleTimeString(language, { timeStyle: 'short' })}</span>
