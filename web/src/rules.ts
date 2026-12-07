@@ -226,3 +226,6 @@ export function outputSize(width: number, height: number, longest: number, vecto
 
 /** A name in the language of the page, or as it was first written. */
 export const named = (x: { name: string; translations?: Record<string, string> }, language: string) => x.translations?.[language] || x.name
+
+/** A degraded service still answers, so it counts as up, as the server counts it. */
+export const dayUptime = (d: DayTotals) => (d.up + d.degraded + d.down ? (100 * (d.up + d.degraded)) / (d.up + d.degraded + d.down) : null)

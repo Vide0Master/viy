@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { named, contrast, darkPage, outputSize, themeColors, flat, moveService, placeOf, reordered, adminPlace, pending, words, fromLocalInput, toLocalInput, bindCommand, buildOf, compareUrl, dayLevel, daysLeft, memorySize, groupByDay, differs, niceTop, segments, stepOf, newStatus, parseNotes, passwordMayTravel, readComparison, screen } from './rules.ts'
+import { dayUptime, named, contrast, darkPage, outputSize, themeColors, flat, moveService, placeOf, reordered, adminPlace, pending, words, fromLocalInput, toLocalInput, bindCommand, buildOf, compareUrl, dayLevel, daysLeft, memorySize, groupByDay, differs, niceTop, segments, stepOf, newStatus, parseNotes, passwordMayTravel, readComparison, screen } from './rules.ts'
 
 // "/" is what a guest sees, signed in or not; the password form and the controls exist only at "/admin".
 test('which screen an address shows', () => {
@@ -194,4 +194,9 @@ test('a name in the language of the page', () => {
   assert.equal(named(s, 'ru'), 'Магазин')
   assert.equal(named(s, 'uk'), 'Shop')
   assert.equal(named({ name: 'Shop' }, 'ru'), 'Shop')
+})
+
+test('the uptime of one day', () => {
+  assert.equal(dayUptime({ date: '', up: 6, degraded: 6, down: 4 }), 75)
+  assert.equal(dayUptime({ date: '', up: 0, degraded: 0, down: 0 }), null)
 })

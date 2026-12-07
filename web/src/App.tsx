@@ -23,7 +23,7 @@ function Picker({ icon: Shape, label, value, options, onChange }:
   return (
     <span title={label} className="relative grid size-11 place-items-center rounded-full bg-slate-500/10 transition focus-within:outline-2 focus-within:outline-accent-ink hover:bg-slate-500/20">
       <Shape aria-hidden="true" className="size-5" />
-      <select aria-label={label} className="absolute inset-0 w-full cursor-pointer appearance-none opacity-0" value={value} onChange={(e) => onChange(e.target.value)}>
+      <select aria-label={label} className="absolute inset-0 size-full cursor-pointer appearance-none overflow-hidden p-0 opacity-0" value={value} onChange={(e) => onChange(e.target.value)}>
         {options.map(([v, text]) => <option key={v} value={v} className="bg-card text-slate-800">{text}</option>)}
       </select>
     </span>

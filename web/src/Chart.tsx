@@ -1,6 +1,6 @@
-import { useState, type PointerEvent } from 'react'
+import { useState, type KeyboardEvent, type PointerEvent } from 'react'
 import type { Strings } from './i18n'
-import { dayLevel, niceTop, segments, stepOf, type DayTotals, type Point } from './rules'
+import { dayLevel, dayUptime, niceTop, segments, stepOf, type DayTotals, type Point } from './rules'
 
 export const spans = ['5m', '1h', '24h', '7d', '30d', '90d'] as const
 export type Span = (typeof spans)[number]
@@ -21,20 +21,66 @@ const minutes = (seconds: number) => Math.ceil(seconds / 60)
 
 export const share = (uptime: number | null) => (uptime === null ? '' : `${(Math.floor(uptime * 100) / 100).toFixed(2)}%`)
 
-/** One bar per day. The totals are written into each bar's title, so colour is never the only sign. */
+/** One bar per day. A card says what the bar under the pointer, or picked by the arrow keys, stands for. */
 export function DayBars({ t, days, uptime }: { t: Strings; days: DayTotals[]; uptime: number | null }) {
   const h = t.history
-  const title = (d: DayTotals) =>
-    `${d.date}: ${dayLevel(d) === 'none' ? h.noData : `${h.down} ${minutes(d.down)} ${h.min}, ${h.degraded} ${minutes(d.degraded)} ${h.min}`}`
+  const [at, setAt] = useState<number>()
+  const day = at === undefined ? undefined : days[at]
+  const pick = (e: PointerEvent<HTMLDivElement>) => {
+    const box = e.currentTarget.getBoundingClientRect()
+    setAt(Math.max(0, Math.min(days.length - 1, Math.floor(((e.clientX - box.left) / box.width) * days.length))))
+  }
+  const step = (e: KeyboardEvent) => {
+    const by = { ArrowLeft: -1, ArrowRight: 1 }[e.key]
+    if (e.key === 'Escape') setAt(undefined)
+    if (!by) return
+    e.preventDefault()
+    setAt(Math.max(0, Math.min(days.length - 1, (at ?? days.length) + by)))
+  }
   return (
     <div className="flex flex-col gap-1">
-      <div role="img" aria-label={`${days.length} ${h.days}. ${h.uptime}: ${share(uptime) || h.noData}`} className="flex h-8 gap-px">
-        {days.map((d) => <span key={d.date} title={title(d)} className="min-w-0 flex-1 rounded-sm" style={{ background: dayColor[dayLevel(d)] }} />)}
+      <div className="relative">
+        <div role="group" tabIndex={0} aria-label={`${days.length} ${h.days}. ${h.uptime}: ${share(uptime) || h.noData}`} className="flex h-8 touch-pan-y gap-px rounded-sm"
+          onPointerMove={pick} onPointerDown={pick} onKeyDown={step} onBlur={() => setAt(undefined)}
+          // A finger leaves as soon as it lifts; its card stays until something else is touched.
+          onPointerLeave={(e) => { if (e.pointerType === 'mouse') setAt(undefined) }}>
+          {days.map((d, i) => <span key={d.date} className={`min-w-0 flex-1 rounded-sm transition ${i === at ? 'scale-y-125' : ''}`} style={{ background: dayColor[dayLevel(d)] }} />)}
+        </div>
+        <div role="status" className="pointer-events-none absolute bottom-full z-10 mb-2 w-max max-w-full"
+          // The card slides from hanging right of the first bar to left of the last, so it never leaves the row.
+          style={day && { left: `${((at! + 0.5) / days.length) * 100}%`, translate: `-${((at! + 0.5) / days.length) * 100}%` }}>
+          {day && <DayCard t={t} day={day} />}
+        </div>
       </div>
       <div className="flex justify-between text-xs text-slate-500">
         <span>{days.length} {h.days}</span>
         <span>{uptime === null ? h.noData : `${h.uptime} ${share(uptime)}`}</span>
       </div>
+    </div>
+  )
+}
+
+function DayCard({ t, day }: { t: Strings; day: DayTotals }) {
+  const h = t.history
+  const level = dayLevel(day)
+  const date = new Date(`${day.date}T00:00:00Z`).toLocaleDateString(document.documentElement.lang, { dateStyle: 'long', timeZone: 'UTC' })
+  const row = (name: string, value: string, color?: string) => (
+    <span className="flex items-center gap-2">
+      {color && <span aria-hidden="true" className="size-2 rounded-full" style={{ background: color }} />}
+      <span className="flex-1 first-letter:uppercase">{name}</span>
+      <span className="font-semibold tabular-nums">{value}</span>
+    </span>
+  )
+  return (
+    <div className="glass flex min-w-44 flex-col gap-1 rounded-2xl bg-card/90 px-3.5 py-2.5 text-sm">
+      <strong>{date}</strong>
+      {level === 'none' ? <span className="text-slate-500">{h.noData}</span> : (
+        <>
+          {row(h.uptime, share(dayUptime(day)))}
+          {row(h.down, `${minutes(day.down)} ${h.min}`, dayColor.down)}
+          {row(h.degraded, `${minutes(day.degraded)} ${h.min}`, dayColor.degraded)}
+        </>
+      )}
     </div>
   )
 }

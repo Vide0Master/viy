@@ -98,3 +98,30 @@ html.dark .glass { --tw-ring-color: rgb(255 255 255 / 0.08); }
 @media (prefers-reduced-transparency: reduce) {
   .glass { background-color: var(--color-card); backdrop-filter: none; }
 }
+
+/* The menus of the lists look like the rest of the page. Browsers without
+   customizable selects keep their own, which on a phone is the better one. */
+@supports (appearance: base-select) {
+  select,
+  ::picker(select) { appearance: base-select; }
+  select { min-height: 0; align-items: center; cursor: pointer; }
+  select::picker-icon { margin-inline-start: auto; font-size: 0.7em; opacity: 0.6; transition: rotate 0.2s; }
+  select:open::picker-icon { rotate: 180deg; }
+  ::picker(select) {
+    margin-block: 0.35rem;
+    padding: 0.3rem;
+    border: 1px solid color-mix(in srgb, var(--color-slate-500) 22%, transparent);
+    border-radius: 1rem;
+    background: color-mix(in srgb, var(--color-card) 88%, transparent);
+    backdrop-filter: blur(24px) saturate(180%);
+    box-shadow: 0 12px 32px rgb(15 23 42 / 0.18);
+    color: inherit;
+    font-size: 0.875rem;
+    font-weight: 400;
+  }
+  select option { gap: 0.5rem; padding: 0.45rem 0.7rem; border-radius: 0.7rem; background: transparent; cursor: pointer; }
+  select option:hover,
+  select option:focus-visible { background: color-mix(in srgb, var(--color-slate-500) 16%, transparent); outline: none; }
+  select option:checked { color: var(--color-accent-ink); font-weight: 600; }
+  select option::checkmark { order: 1; margin-inline-start: auto; }
+}
