@@ -10,13 +10,13 @@ export function SpanPicker({ t, value, onChange }: { t: Strings; value: Span; on
     <div role="group" aria-label={t.history.period} className="flex flex-wrap gap-1">
       {spans.map((s) => (
         <button key={s} type="button" aria-pressed={s === value} onClick={() => onChange(s)}
-          className={`button-quiet ${s === value ? 'border-blue-700 bg-blue-50 font-semibold' : ''}`}>{t.history.spans[s]}</button>
+          className={`button-quiet ${s === value ? 'border-accent-ink bg-slate-100 font-semibold' : ''}`}>{t.history.spans[s]}</button>
       ))}
     </div>
   )
 }
 
-const dayColor = { up: '#2fbf71', degraded: '#d99a00', down: '#e5484d', none: '#dfe1e6' }
+const dayColor = { up: '#2fbf71', degraded: '#d99a00', down: '#e5484d', none: 'var(--color-slate-200)' }
 const minutes = (seconds: number) => Math.ceil(seconds / 60)
 
 export const share = (uptime: number | null) => (uptime === null ? '' : `${(Math.floor(uptime * 100) / 100).toFixed(2)}%`)
@@ -78,21 +78,21 @@ export function Chart({ t, locale, points, span, unit, top: fixed, label }:
         onPointerMove={move} onPointerLeave={() => setHover(undefined)}>
         {[0, 0.5, 1].map((f) => (
           <g key={f}>
-            <line x1={left} x2={width} y1={y(top * f)} y2={y(top * f)} stroke="#e2e8f0" />
-            <text x={left - 6} y={y(top * f) + 4} textAnchor="end" fontSize="11" fill="#64748b">{Math.round(top * f * 10) / 10}</text>
+            <line x1={left} x2={width} y1={y(top * f)} y2={y(top * f)} className="stroke-slate-200" />
+            <text x={left - 6} y={y(top * f) + 4} textAnchor="end" fontSize="11" className="fill-slate-500">{Math.round(top * f * 10) / 10}</text>
           </g>
         ))}
         {segments(points, stepOf(points)).map((run) => (
           <g key={run[0].t}>
             <path d={`M${run.map((p) => `${x(p.t)},${y(p.max)}`).join('L')}L${[...run].reverse().map((p) => `${x(p.t)},${y(p.min)}`).join('L')}Z`}
-              fill="#2a78d6" opacity="0.18" />
+              className="fill-accent-ink" opacity="0.18" />
             {run.length === 1
-              ? <circle cx={x(run[0].t)} cy={y(run[0].avg)} r="2" fill="#2a78d6" />
-              : <path d={`M${run.map((p) => `${x(p.t)},${y(p.avg)}`).join('L')}`} fill="none" stroke="#2a78d6" strokeWidth="2" strokeLinejoin="round" />}
+              ? <circle cx={x(run[0].t)} cy={y(run[0].avg)} r="2" className="fill-accent-ink" />
+              : <path d={`M${run.map((p) => `${x(p.t)},${y(p.avg)}`).join('L')}`} fill="none" className="stroke-accent-ink" strokeWidth="2" strokeLinejoin="round" />}
           </g>
         ))}
         {points.filter((p) => p.fails > 0).map((p) => <rect key={p.t} x={x(p.t) - 1.5} y={height - 10} width="3" height="10" fill="#e5484d" />)}
-        {hover !== undefined && <line x1={x(shown.t)} x2={x(shown.t)} y1="0" y2={height} stroke="#475569" strokeDasharray="3 3" />}
+        {hover !== undefined && <line x1={x(shown.t)} x2={x(shown.t)} y1="0" y2={height} className="stroke-slate-500" strokeDasharray="3 3" />}
       </svg>
       <p className="min-h-5 text-sm text-slate-600">{describe(shown)}</p>
       <details className="text-sm">

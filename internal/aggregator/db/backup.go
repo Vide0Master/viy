@@ -89,12 +89,15 @@ func (d *DB) Daily(ctx context.Context, dir string, now time.Time) error {
 }
 
 // Exported is the configuration as a file: what is watched and how, without keys
-// of agents, the admin account, mail or Telegram.
+// of agents, the admin account, mail or Telegram. Files of earlier versions have
+// no appearance; restoring one leaves the present look alone.
 type Exported struct {
 	Viy      int             `json:"viy"` // version of this format
 	Statuses []status.Status `json:"statuses"`
 	Groups   []Group         `json:"groups"`
 	Services []Service       `json:"services"`
+
+	Appearance *Brand `json:"appearance,omitempty"`
 }
 
 func (d *DB) Export(ctx context.Context) (e Exported, err error) {
@@ -105,7 +108,10 @@ func (d *DB) Export(ctx context.Context) (e Exported, err error) {
 	if e.Groups, err = d.Groups(ctx); err != nil {
 		return e, err
 	}
-	e.Services, err = d.Services(ctx)
+	if e.Services, err = d.Services(ctx); err != nil {
+		return e, err
+	}
+	e.Appearance, err = d.brand(ctx)
 	return e, err
 }
 
@@ -141,6 +147,11 @@ func (d *DB) Restore(ctx context.Context, e Exported) (missing []string, err err
 		return nil, err
 	}
 	err = d.tx(ctx, func(tx *sql.Tx) error {
+		if e.Appearance != nil {
+			if err := restoreBrand(ctx, tx, e.Appearance); err != nil {
+				return err
+			}
+		}
 		statuses, err := restoreStatuses(ctx, tx, current.Statuses, e.Statuses)
 		if err != nil {
 			return err

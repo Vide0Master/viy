@@ -58,6 +58,7 @@ func New(o Options) http.Handler {
 	o.historyRoutes(mux)
 	o.mailRoutes(mux)
 	o.agentSettingsRoutes(mux)
+	o.appearanceRoutes(mux)
 	mux.Handle("GET /api/changelog", o.protect(func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]string{"text": o.Changelog})
 	}))
@@ -80,7 +81,7 @@ func New(o Options) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// The admin's browser, not the server, asks GitHub about newer commits.
 		// Framing the panel would let another page trick the admin into clicking "revoke".
-		w.Header().Set("Content-Security-Policy", "default-src 'self'; connect-src 'self' https://api.github.com; frame-ancestors 'none'")
+		w.Header().Set("Content-Security-Policy", "default-src 'self'; img-src 'self' blob:; connect-src 'self' https://api.github.com; frame-ancestors 'none'")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		guarded.ServeHTTP(w, r)
 	})

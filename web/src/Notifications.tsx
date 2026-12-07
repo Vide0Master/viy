@@ -81,7 +81,7 @@ export function Notifications({ language }: { language: Language }) {
           {view.code && (
             <div className="rounded-md border border-orange-300 bg-orange-50 p-4">
               <p>{a.sendThis}</p>
-              <pre className="my-2 overflow-x-auto rounded bg-slate-900 p-3 text-sm text-slate-100">{bindCommand(view.bot, view.code)}</pre>
+              <pre className="my-2 overflow-x-auto rounded bg-slate-900 p-3 text-sm text-white">{bindCommand(view.bot, view.code)}</pre>
               <p className="text-sm">{a.bindHint} {a.validUntil} {new Date(view.codeExpires!).toLocaleTimeString(language)}.</p>
             </div>
           )}

@@ -9,7 +9,8 @@ import (
 	"github.com/Vide0Master/viy/internal/aggregator/db"
 )
 
-const maxImportBody = 1 << 20
+// Room for the pictures, which a file holds as text.
+const maxImportBody = 1<<20 + 3*db.MaxImage*4/3
 
 func (c *changer) backupRoutes(mux *http.ServeMux) {
 	mux.Handle("GET /api/config/export", c.protect(func(w http.ResponseWriter, r *http.Request) {

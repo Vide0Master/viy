@@ -14,7 +14,7 @@ The folder `data` holds the database and the certificate. Losing it means regist
 
 The aggregator also saves a copy of the database every day into `data/backups` and keeps the last 7. They lie on the same disk, so copy them elsewhere if the disk matters. To return to one, stop the aggregator, put the copy in place of `data/viy.db` and start it.
 
-"Download configuration" under "Backups" at `/admin` gives groups, services, checks and statuses as a file, without agent keys, passwords or tokens (an address you typed with a password in it stays as typed). Restoring replaces all four with the file's, after copying the database to `data/backups/before-restore-*.db`. A service or status with the same number and name as an existing one keeps its history; checks of agents that do not exist are left without one.
+"Download configuration" under "Backups" at `/admin` gives groups, services, checks, statuses and the appearance as a file, without agent keys, passwords or tokens (an address you typed with a password in it stays as typed). Restoring replaces them with the file's (a file made before appearance existed leaves the present look), after copying the database to `data/backups/before-restore-*.db`. A service or status with the same number and name as an existing one keeps its history; checks of agents that do not exist are left without one.
 
 Forgot the password? With mail set up (see [Mail](#mail-and-password-reset)), use "Forgot password?" on the sign-in page. Without mail, remove the administrator, then register again with the secret from the log. Agents, their keys and your services stay.
 
@@ -100,6 +100,12 @@ Visitors see only group names, service names and statuses. Addresses, agents and
 
 They are off. To turn them on for an agent in Docker: set `VIY_DOCKER=true` and `VIY_DOCKER_GID` in `.env` (or allow Docker in the agent's settings at `/admin`), and uncomment the two lines in `docker-compose.yml` that add the group and mount the socket. Whoever can use that socket controls the whole server; the agent only reads container state.
 
+## Appearance
+
+The "Appearance" tab at `/admin` sets what everyone sees: the page title, one accent colour, a logo (with an optional one for the dark theme) and a banner on the public page. A picture of any size can be chosen: you place the frame (1:1 or 3:1 for the logo, 4:1 for the banner) and the browser cuts and shrinks it before sending. Animation is lost. The accent is adjusted where needed to stay readable. Each visitor picks light, dark or the system's theme.
+
+Behind a reverse proxy, allow request bodies of 40 MB (`client_max_body_size` in nginx), or large pictures and configuration files are refused.
+
 ## History
 
 Visitors see uptime bars for 30, 60 or 90 days (chosen under "History" at `/admin`) and, per service, a graph of the response time for 5 minutes to 90 days. A service can be set to show its status only. Every result is kept for 5 minutes, one point a minute for an hour, and one point an hour for as many days as set there. Once an hour everything older than that is deleted: the hours, the status changes (the last one of each service before that edge stays), resolved incidents with their updates, ended maintenance and the copies made before a restore. Open incidents stay until resolved. The finer points live in memory and are saved to `data/history.gob` on a normal stop. After a restart services show "No data" until new results arrive. Uptime is the share of known time a service was not down; days are counted in UTC.
@@ -149,6 +155,8 @@ nginx:
         proxy_set_header Host              $host;
         proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
+        # pictures, and configuration files that hold them
+        client_max_body_size 40m;
 
         location / {
             proxy_pass http://127.0.0.1:8080;

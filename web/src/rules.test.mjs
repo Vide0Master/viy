@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { flat, moveService, placeOf, reordered, adminPlace, pending, words, fromLocalInput, toLocalInput, bindCommand, buildOf, compareUrl, dayLevel, daysLeft, memorySize, groupByDay, differs, niceTop, segments, stepOf, newStatus, parseNotes, passwordMayTravel, readComparison, screen } from './rules.ts'
+import { contrast, darkPage, outputSize, themeColors, flat, moveService, placeOf, reordered, adminPlace, pending, words, fromLocalInput, toLocalInput, bindCommand, buildOf, compareUrl, dayLevel, daysLeft, memorySize, groupByDay, differs, niceTop, segments, stepOf, newStatus, parseNotes, passwordMayTravel, readComparison, screen } from './rules.ts'
 
 // "/" is what a guest sees, signed in or not; the password form and the controls exist only at "/admin".
 test('which screen an address shows', () => {
@@ -166,4 +166,25 @@ test('dragging in a plain list', () => {
   const same = [1, 2]
   assert.equal(reordered(same, 2, 2), same)
   assert.equal(reordered(same, 2, 9), same)
+})
+
+test('an accent stays readable in both themes', () => {
+  for (const chosen of ['', '#1447e6', '#ffeb3b', '#000000', '#ffffff', '#7a0026']) {
+    for (const dark of [false, true]) {
+      const c = themeColors(chosen, dark)
+      const page = dark ? darkPage : '#ffffff'
+      assert.ok(contrast(c.on, c.accent) >= 4.5, `text on ${chosen} ${dark}: ${c.on} on ${c.accent}`)
+      assert.ok(contrast(c.ink, page) >= 4.5, `ink of ${chosen} ${dark}: ${c.ink}`)
+      if (dark) assert.ok(contrast(c.accent, page) >= 3, `button ${chosen} on the dark page: ${c.accent}`)
+    }
+  }
+  // A colour that already reads well in the light theme is left as chosen.
+  assert.equal(themeColors('#7a0026', false).accent, '#7a0026')
+})
+
+test('a cut picture is never larger than allowed and keeps its shape', () => {
+  assert.deepEqual(outputSize(6000, 1500, 2560), { width: 2560, height: 640 })
+  assert.deepEqual(outputSize(300, 300, 1024), { width: 300, height: 300 })
+  assert.deepEqual(outputSize(900, 3000, 1024), { width: 307, height: 1024 })
+  assert.deepEqual(outputSize(24, 24, 1024, true), { width: 1024, height: 1024 })
 })

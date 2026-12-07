@@ -1,15 +1,49 @@
 @import "tailwindcss";
 
-body {
-  @apply bg-white text-slate-800 antialiased;
+/* The accent is the administrator's; theme.ts sets it for the theme being shown. */
+@theme {
+  --color-page: #ffffff;
+  --color-accent: #1447e6;
+  --color-on-accent: #ffffff;
+  --color-accent-ink: #1447e6;
 }
+
+body {
+  @apply bg-page text-slate-800 antialiased;
+}
+
+/* The dark theme turns the pale shades over. Shades that also fill the status
+   banner (600 and up) stay, and only the text that uses them is lightened. */
+html.dark {
+  color-scheme: dark;
+  --color-page: #0f172a;
+  --color-slate-50: #1a2438;
+  --color-slate-100: #243049;
+  --color-slate-200: #2e3b54;
+  --color-slate-300: #475569;
+  --color-slate-500: #94a3b8;
+  --color-blue-50: #172554;
+  --color-blue-300: #1e40af;
+  --color-orange-50: #3b1a0a;
+  --color-orange-300: #9a3412;
+}
+html.dark body,
+html.dark .text-slate-800 { color: #e2e8f0; }
+html.dark .text-slate-600,
+html.dark .text-slate-700 { color: #cbd5e1; }
+html.dark .text-red-700 { color: #f87171; }
+html.dark .text-orange-700,
+html.dark .text-orange-800 { color: #fb923c; }
+html.dark .text-green-700 { color: #4ade80; }
+
+main a.underline { color: var(--color-accent-ink); }
 
 @layer components {
   .input {
-    @apply w-full rounded-md border border-slate-300 px-3 py-2 focus:border-blue-600 focus:outline-2 focus:outline-blue-600;
+    @apply w-full rounded-md border border-slate-300 px-3 py-2 focus:border-accent-ink focus:outline-2 focus:outline-accent-ink;
   }
   .button {
-    @apply cursor-pointer rounded-md bg-blue-700 px-4 py-2 font-medium text-white hover:bg-blue-800 disabled:cursor-default disabled:opacity-50;
+    @apply cursor-pointer rounded-md bg-accent px-4 py-2 font-medium text-on-accent hover:brightness-90 disabled:cursor-default disabled:opacity-50;
   }
   .button-quiet {
     @apply cursor-pointer rounded-md border border-slate-300 px-3 py-1.5 text-sm hover:bg-slate-50;
@@ -18,3 +52,8 @@ body {
     @apply cursor-pointer rounded-md bg-red-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-red-700;
   }
 }
+
+/* The logo made for the dark theme, where there is one. */
+.only-dark,
+html.dark .only-light { display: none; }
+html.dark .only-dark { display: block; }

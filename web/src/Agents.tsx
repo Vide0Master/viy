@@ -125,7 +125,7 @@ function NewKey({ t, name, config, onClose }: { t: Strings; name: string; config
     <section className="rounded-md border border-orange-300 bg-orange-50 p-4">
       <h2 className="font-semibold break-all">{name}</h2>
       <p>{t.configTitle}</p>
-      <pre ref={block} className="my-3 overflow-x-auto rounded bg-slate-900 p-3 text-sm text-slate-100">{config}</pre>
+      <pre ref={block} className="my-3 overflow-x-auto rounded bg-slate-900 p-3 text-sm text-white">{config}</pre>
       <p className="mb-3 text-sm font-medium text-orange-800">{t.configWarning}</p>
       <div className="flex gap-2">
         <button className="button" onClick={copyConfig}>{copy ? t[copy] : t.copy}</button>

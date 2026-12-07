@@ -95,7 +95,7 @@ export async function request<T = void>(method: string, path: string, body?: unk
   try {
     res = await fetch(path, {
       method,
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: body === undefined ? undefined : body instanceof Blob ? body : JSON.stringify(body),
       signal: AbortSignal.timeout(timeout),
     })
   } catch {
@@ -107,3 +107,8 @@ export async function request<T = void>(method: string, path: string, body?: unk
   }
   return (res.status === 204 ? undefined : await res.json()) as T
 }
+
+export type ImageKind = 'logo' | 'logoDark' | 'banner'
+export type Appearance = { title: string; accent: string; hideTitle: boolean; images?: Partial<Record<ImageKind, string>> }
+
+export const imageUrl = (kind: ImageKind, version: string) => `/api/brand/${kind}?v=${version}`

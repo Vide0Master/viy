@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, Navigate, Route, Routes, useLocation } from 'react-router'
-import { request } from './api'
+import { imageUrl, request, type Appearance } from './api'
 import { EventsPage, ServicePage } from './History'
 import { languages, type Language } from './i18n'
 import { Login } from './Login'
 import { AdminView, PublicView } from './Page'
 import { NewPassword } from './Reset'
 import { passwordMayTravel, screen } from './rules'
+import { themes, useTheme, type Theme } from './theme'
 
 type Session = { needsSetup: boolean; loggedIn: boolean; canLogin: boolean; canReset: boolean; version: string }
 
@@ -20,6 +21,24 @@ export function App() {
   const [session, setSession] = useState<Session>()
   const atAdmin = /^\/admin(\/|$)/i.test(useLocation().pathname)
   const t = languages[language]
+  const [look, setLook] = useState<Appearance>()
+  const [theme, setTheme] = useTheme(look?.accent)
+  const title = look?.title || 'Viy'
+  const logo = look?.images?.logo
+  const logoDark = look?.images?.logoDark
+  const banner = look?.images?.banner
+
+  // Without an answer the page keeps Viy's own look.
+  const loadLook = useCallback(() => request<Appearance>('GET', '/api/appearance').then(setLook).catch(() => {}), [])
+  useEffect(() => { void loadLook() }, [loadLook])
+  useEffect(() => {
+    if (!look) return
+    document.title = title
+    let icon = document.querySelector<HTMLLinkElement>('link[rel="icon"]')
+    if (!logo) return icon?.remove()
+    if (!icon) icon = document.head.appendChild(Object.assign(document.createElement('link'), { rel: 'icon' }))
+    icon.href = imageUrl('logo', logo)
+  }, [look, title, logo])
 
   useEffect(() => {
     localStorage.setItem('viy.language', language)
@@ -56,15 +75,20 @@ export function App() {
         return <Login key={String(session!.needsSetup)} t={t} language={language} register={session!.needsSetup} canReset={session!.canReset}
           canLogin={session!.canLogin && passwordMayTravel(location)} onDone={refresh} />
       case 'admin':
-        return <AdminView language={language} version={session!.version} onSessionLost={lost} />
+        return <AdminView language={language} version={session!.version} onSessionLost={lost} look={look} onLookSaved={loadLook} />
     }
   }
 
   return (
     <div className={`mx-auto px-4 py-6 ${atAdmin && session?.loggedIn ? 'max-w-5xl' : 'max-w-3xl'}`}>
       <header className="mb-8 flex flex-wrap items-center gap-3">
-        <span className="text-2xl font-bold">Viy</span>
+        {logo && <img src={imageUrl('logo', logo)} alt={look!.hideTitle ? title : ''} className={`h-10 max-w-48 object-contain ${logoDark ? 'only-light' : ''}`} />}
+        {logo && logoDark && <img src={imageUrl('logoDark', logoDark)} alt={look!.hideTitle ? title : ''} className="only-dark h-10 max-w-48 object-contain" />}
+        {!(look?.hideTitle && logo) && <span className="min-w-0 text-2xl font-bold break-words">{title}</span>}
         <span className="flex-1" />
+        <select aria-label={t.theme} className="rounded-md border border-slate-300 px-2 py-1 text-sm" value={theme} onChange={(e) => setTheme(e.target.value as Theme)}>
+          {themes.map((x) => <option key={x} value={x}>{t.themes[x]}</option>)}
+        </select>
         <select aria-label={t.language} className="rounded-md border border-slate-300 px-2 py-1 text-sm"
           value={language} onChange={(e) => setLanguage(e.target.value as Language)}>
           <option value="en">English</option>
@@ -72,6 +96,7 @@ export function App() {
           <option value="ru">Русский</option>
         </select>
       </header>
+      {banner && !atAdmin && <img src={imageUrl('banner', banner)} alt="" className="mb-6 aspect-4/1 w-full rounded-md object-cover" />}
       <main>
         <Routes>
           <Route path="/" element={view('/')} />

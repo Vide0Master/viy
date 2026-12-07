@@ -2,7 +2,8 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link, Navigate, NavLink, useParams } from 'react-router'
 import { Agents } from './Agents'
 import { BackupSection } from './Backup'
-import { errorCode, request, type Agent, type Banner, type Config, type ErrorCode, type LiveState, type PublicHistory, type PublicPage, type Service } from './api'
+import { errorCode, request, type Agent, type Banner, type Config, type ErrorCode, type LiveState, type PublicHistory, type PublicPage, type Service, type Appearance } from './api'
+import { AppearanceSection } from './Appearance'
 import { DayBars } from './Chart'
 import { ChevronIcon } from './Icons'
 import { ServicesTab } from './ServicesTab'
@@ -107,7 +108,8 @@ export function PublicView({ language }: { language: Language }) {
 }
 
 /** Everything the administrator can change, one tab at a time. */
-export function AdminView({ language, version, onSessionLost }: { language: Language; version: string; onSessionLost: () => void }) {
+export function AdminView({ language, version, onSessionLost, look, onLookSaved }:
+  { language: Language; version: string; onSessionLost: () => void; look?: Appearance; onLookSaved: () => Promise<void> }) {
   const t = languages[language]
   const [config, setConfig] = useState<Config>()
   const [live, setLive] = useState<LiveState>()
@@ -172,7 +174,7 @@ export function AdminView({ language, version, onSessionLost }: { language: Lang
 
 
   const tabClass = ({ isActive }: { isActive: boolean }) =>
-    `rounded-md px-3 py-2 text-sm font-medium whitespace-nowrap ${isActive ? 'bg-slate-200' : 'hover:bg-slate-100'}`
+    `rounded-md px-3 py-2 text-sm font-medium whitespace-nowrap ${isActive ? 'bg-accent text-on-accent' : 'hover:bg-slate-100'}`
 
   return (
     <div className="flex flex-col gap-6 md:flex-row md:items-start">
@@ -199,10 +201,13 @@ export function AdminView({ language, version, onSessionLost }: { language: Lang
             <MailSection language={language} />
           </>
         )}
+        {place.tab === 'appearance' && (look
+          ? <AppearanceSection language={language} look={look} onSaved={onLookSaved} />
+          : <p>{t.loading}</p>)}
         {place.tab === 'settings' && (
           <>
             <HistorySection language={language} />
-            <BackupSection language={language} onRestored={() => void reload()} />
+            <BackupSection language={language} onRestored={() => { void reload(); void onLookSaved() }} />
             <VersionSection language={language} version={version} />
           </>
         )}

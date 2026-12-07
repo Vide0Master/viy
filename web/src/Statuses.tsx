@@ -122,7 +122,7 @@ function StatusEditor({ language, status, onClose, onSaved }: { language: Langua
         <legend className="text-sm font-medium">{t.icon}</legend>
         <div className="flex flex-wrap gap-1">
           {Object.keys(icons).map((icon) => (
-            <label key={icon} className="cursor-pointer rounded-md border border-slate-300 bg-white p-1.5 has-checked:border-blue-600 has-checked:outline-2 has-checked:outline-blue-600">
+            <label key={icon} className="cursor-pointer rounded-md border border-slate-300 bg-page p-1.5 has-checked:border-accent-ink has-checked:outline-2 has-checked:outline-accent-ink">
               <input type="radio" className="sr-only" aria-label={icon} checked={draft.icon === icon} onChange={() => set({ icon })} />
               <StatusIcon icon={icon} color={draft.color} />
             </label>

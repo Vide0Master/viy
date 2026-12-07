@@ -85,7 +85,7 @@ export function ServicePanel({ language, service, config, agents, live, onClose,
 
   return (
     <dialog ref={dialog} onClose={onClose} aria-label={t.settings}
-      className="fixed inset-y-0 right-0 left-auto m-0 h-full max-h-full w-full max-w-md overflow-y-auto border-l border-slate-300 bg-white p-4 text-slate-800 shadow-xl backdrop:bg-slate-900/30">
+      className="fixed inset-y-0 right-0 left-auto m-0 h-full max-h-full w-full max-w-md overflow-y-auto border-l border-slate-300 bg-page p-4 text-slate-800 shadow-xl backdrop:bg-slate-900/30">
       <form onSubmit={save} noValidate className="flex flex-col gap-4">
         <div className="flex items-center gap-2">
           <h2 className="min-w-0 flex-1 text-lg font-semibold break-words">{service.id ? service.name : t.newService}</h2>

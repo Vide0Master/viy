@@ -135,7 +135,7 @@ export function pending(dictated: AgentSettings | null, reported: AgentSettings 
   return !reported || !(Object.keys(dictated) as (keyof AgentSettings)[]).every(same)
 }
 
-export const adminTabs = ['services', 'incidents', 'statuses', 'agents', 'notifications', 'settings'] as const
+export const adminTabs = ['services', 'incidents', 'statuses', 'agents', 'notifications', 'appearance', 'settings'] as const
 export type AdminTab = (typeof adminTabs)[number]
 
 // What /admin/<tab>/<item> opens; an address that names nothing is sent to one that does.
@@ -180,4 +180,46 @@ export function moveService(layout: Shelf[], id: number, over: { service: number
     ids.splice('group' in over ? ids.length : ids.indexOf(over.service) + (after ? 1 : 0), 0, id)
     return { ...s, ids }
   })
+}
+
+export const darkPage = '#0f172a'
+const defaultAccent = '#1447e6'
+
+const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))
+
+function luminance(hex: string) {
+  const [r, g, b] = rgb(hex).map((v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4))
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b
+}
+
+export function contrast(a: string, b: string) {
+  const [low, high] = [luminance(a), luminance(b)].sort((x, y) => x - y)
+  return (high + 0.05) / (low + 0.05)
+}
+
+// The colour moved towards white or black only as far as it takes to stand out.
+function standOut(color: string, page: string, wanted: number) {
+  const towards = luminance(page) < 0.5 ? 255 : 0
+  for (let part = 0; part < 1; part += 0.02) {
+    const mixed = '#' + rgb(color).map((v) => Math.round(v + (towards - v) * part).toString(16).padStart(2, '0')).join('')
+    if (contrast(mixed, page) >= wanted) return mixed
+  }
+  return towards ? '#ffffff' : '#000000'
+}
+
+/** What the chosen accent becomes in a theme: a button, the text on it, and the accent used as text or a line. */
+export function themeColors(chosen: string, dark: boolean) {
+  const base = chosen || defaultAccent
+  const page = dark ? darkPage : '#ffffff'
+  const accent = dark ? standOut(base, page, 3) : base
+  const on = contrast('#ffffff', accent) >= contrast('#000000', accent) ? '#ffffff' : '#000000'
+  return { accent, on, ink: standOut(base, page, 4.5) }
+}
+
+/** The size a cut part of a picture is saved at. */
+export function outputSize(width: number, height: number, longest: number, vector = false) {
+  // A drawing has no pixels of its own to lose, so it is drawn as large as allowed.
+  const fit = longest / Math.max(width, height)
+  const scale = vector ? fit : Math.min(1, fit)
+  return { width: Math.round(width * scale), height: Math.round(height * scale) }
 }
