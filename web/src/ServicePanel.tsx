@@ -2,6 +2,8 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'rea
 import { ApiError, errorCode, request, type Agent, type Check, type CheckState, type Config, type ErrorCode, type Override, type Service } from './api'
 import { ConfirmButton } from './Groups'
 import { languages, type Language } from './i18n'
+import { ImageField } from './ImageField'
+import { LocalizedInput } from './LocalizedInput'
 import { daysLeft, memorySize } from './rules'
 import { StatusBadge, statusName } from './StatusBadge'
 
@@ -19,14 +21,16 @@ type Props = {
   live: CheckState[]
   onClose: () => void
   onSaved: () => void
+  onChanged: () => Promise<void> // a picture was saved; the panel stays open
 }
 
-export function ServicePanel({ language, service, config, agents, live, onClose, onSaved }: Props) {
+export function ServicePanel({ language, service, config, agents, live, onClose, onSaved, onChanged }: Props) {
   const t = languages[language]
   const dialog = useRef<HTMLDialogElement>(null)
   const [draft, setDraft] = useState(service)
   const [error, setError] = useState<{ code: ErrorCode; field: string }>()
   const [busy, setBusy] = useState(false)
+  const stored = config.services.find((s) => s.id === service.id)
   useEffect(() => {
     if (!dialog.current?.open) dialog.current?.showModal()
   }, [])
@@ -91,7 +95,15 @@ export function ServicePanel({ language, service, config, agents, live, onClose,
           <h2 className="min-w-0 flex-1 text-lg font-semibold break-words">{service.id ? service.name : t.newService}</h2>
           <button type="button" className="button-quiet" aria-label={t.close} onClick={onClose}>✕</button>
         </div>
-        {field(t.serviceName, 'name', <input className="input" value={draft.name} maxLength={80} onChange={(e) => set({ name: e.target.value })} />)}
+        <div className="flex flex-col gap-1">
+          <LocalizedInput t={t} label={t.serviceName} value={draft.name} translations={draft.translations} onChange={set} />
+          {hint('name')}
+          {hint('translations')}
+        </div>
+        {stored && ([['service', t.appearance.logo], ['serviceDark', t.appearance.logoDark]] as const).map(([prefix, label]) => (
+          <ImageField key={prefix} language={language} kind={`${prefix}-${stored.id}`} label={label}
+            version={prefix === 'service' ? stored.logo : stored.logoDark} aspects={[1]} longest={512} onSaved={onChanged} />
+        ))}
         {field(t.group, 'group', (
           <select className="input" value={draft.group} onChange={(e) => set({ group: Number(e.target.value) })}>
             <option value={0}>{t.noGroup}</option>

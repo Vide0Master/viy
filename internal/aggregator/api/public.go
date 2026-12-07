@@ -40,12 +40,22 @@ type publicGroup struct {
 }
 
 type publicService struct {
-	ID          int64  `json:"id"`
-	View        string `json:"view"`
-	Name        string `json:"name"`
+	ID   int64  `json:"id"`
+	View string `json:"view"`
+	publicName
+	Logo        string `json:"logo,omitempty"`
+	LogoDark    string `json:"logoDark,omitempty"`
 	Status      int64  `json:"status"`
 	Maintenance bool   `json:"maintenance,omitempty"`
 }
+
+// publicName is a service's name with its translations.
+type publicName struct {
+	Name         string            `json:"name"`
+	Translations map[string]string `json:"translations,omitempty"`
+}
+
+func nameOf(s db.Service) publicName { return publicName{s.Name, s.Translations} }
 
 func publicView(s monitor.Snapshot) publicPage {
 	var nodata int64
@@ -62,7 +72,7 @@ func publicView(s monitor.Snapshot) publicPage {
 			id = nodata
 		}
 		used[id] = true
-		services[state.Service.Group] = append(services[state.Service.Group], publicService{state.ID, state.Service.View, state.Service.Name, id, state.Maintenance})
+		services[state.Service.Group] = append(services[state.Service.Group], publicService{state.ID, state.Service.View, nameOf(state.Service), state.Service.Logo, state.Service.LogoDark, id, state.Maintenance})
 	}
 	page := publicPage{Banner: s.Banner, Statuses: []publicStatus{}, Groups: []publicGroup{}}
 	for _, d := range s.Defs {

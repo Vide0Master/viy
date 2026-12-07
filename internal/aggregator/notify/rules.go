@@ -1,6 +1,7 @@
 package notify
 
 import (
+	"cmp"
 	"slices"
 	"time"
 
@@ -48,7 +49,7 @@ func text(s monitor.Snapshot, service monitor.ServiceState, language string) str
 	if icon == "" {
 		icon = "❓"
 	}
-	title := service.Service.Name
+	title := cmp.Or(service.Service.Translations[language], service.Service.Name)
 	for _, g := range s.Groups {
 		if g.ID == service.Service.Group {
 			title = g.Name + " / " + title

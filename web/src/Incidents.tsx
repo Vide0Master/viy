@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from
 import { ApiError, errorCode, request, type AdminIncidents, type Maintenance, type PublicIncident, type PublicMaintenance, type Service, type Stage } from './api'
 import { ConfirmButton } from './Groups'
 import { languages, type Language, type Strings } from './i18n'
-import { fromLocalInput, toLocalInput } from './rules'
+import { fromLocalInput, toLocalInput, named } from './rules'
 
 const stages: Stage[] = ['investigating', 'identified', 'monitoring', 'resolved']
 const when = (ms: number, language: Language) => new Date(ms).toLocaleString(language, { dateStyle: 'medium', timeStyle: 'short' })
@@ -13,7 +13,7 @@ export function IncidentCard({ incident, language }: { incident: PublicIncident;
   return (
     <article className={`flex flex-col gap-2 rounded-md border px-4 py-3 ${open ? 'border-orange-300 bg-orange-50' : 'border-slate-200'}`}>
       <h3 className="font-semibold break-words">{incident.title}</h3>
-      {incident.services.length > 0 && <p className="text-sm break-words text-slate-600">{incident.services.join(', ')}</p>}
+      {incident.services.length > 0 && <p className="text-sm break-words text-slate-600">{incident.services.map((s) => named(s, language)).join(', ')}</p>}
       <ul className="flex flex-col gap-1 text-sm">
         {incident.updates.map((u, i) => (
           <li key={i} className="break-words whitespace-pre-line">
@@ -37,7 +37,7 @@ export function Notices({ language, incidents, maintenance }: { language: Langua
         <article key={m.id} className="flex flex-col gap-1 rounded-md border border-blue-300 bg-blue-50 px-4 py-3">
           <h3 className="font-semibold">{m.start <= Date.now() ? t.incidents.ongoing : t.incidents.planned}</h3>
           <p className="text-sm text-slate-600">{when(m.start, language)} – {when(m.end, language)}</p>
-          {m.services.length > 0 && <p className="text-sm break-words text-slate-600">{m.services.join(', ')}</p>}
+          {m.services.length > 0 && <p className="text-sm break-words text-slate-600">{m.services.map((s) => named(s, language)).join(', ')}</p>}
           <p className="text-sm break-words whitespace-pre-line">{m.description}</p>
         </article>
       ))}
@@ -150,11 +150,12 @@ export function IncidentsSection({ language, services }: { language: Language; s
     await load()
   }
   const remove = (path: string) => void send('DELETE', path).catch((err) => setError(t.errors[errorCode(err)]))
-  const names = (ids: number[]) => services.filter((s) => ids.includes(s.id)).map((s) => s.name).join(', ')
+  const chosen = (ids: number[]) => services.filter((s) => ids.includes(s.id))
+  const names = (ids: number[]) => chosen(ids).map((s) => named(s, language)).join(', ')
 
   const incident = (i: AdminIncidents['incidents'][number]) => (
     <div key={i.id} className="flex flex-col gap-2">
-      <IncidentCard language={language} incident={{ ...i, services: names(i.services) ? [names(i.services)] : [], updates: i.updates.map((u) => ({ ...u, at: u.at * 1000 })) }} />
+      <IncidentCard language={language} incident={{ ...i, services: chosen(i.services), updates: i.updates.map((u) => ({ ...u, at: u.at * 1000 })) }} />
       <div className="flex flex-wrap items-start gap-2">
         <FoldedForm t={t} title={t.incidents.update} send={(f) => send('POST', `/api/incidents/${i.id}/updates`, { stage: f.get('stage'), text: f.get('text') })}>
           <UpdateFields t={t} stage={i.updates[0].stage} />

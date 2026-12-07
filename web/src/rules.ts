@@ -223,3 +223,6 @@ export function outputSize(width: number, height: number, longest: number, vecto
   const scale = vector ? fit : Math.min(1, fit)
   return { width: Math.round(width * scale), height: Math.round(height * scale) }
 }
+
+/** A name in the language of the page, or as it was first written. */
+export const named = (x: { name: string; translations?: Record<string, string> }, language: string) => x.translations?.[language] || x.name

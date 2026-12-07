@@ -57,10 +57,15 @@ type Check struct {
 }
 
 type Service struct {
-	ID    int64  `json:"id"`
-	Name  string `json:"name"`
-	Group int64  `json:"group"` // 0 is no group
-	Rule  string `json:"rule"`  // "all" or "any"
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
+	// Translations of the name; languages without one show Name.
+	Translations map[string]string `json:"translations,omitempty"`
+	// Logo and LogoDark are the versions of its pictures, kept apart from the service.
+	Logo     string `json:"logo,omitempty"`
+	LogoDark string `json:"logoDark,omitempty"`
+	Group    int64  `json:"group"` // 0 is no group
+	Rule     string `json:"rule"`  // "all" or "any"
 	// View is what visitors get: "history" or "status" alone.
 	View   string  `json:"view"`
 	Checks []Check `json:"checks"`
@@ -167,11 +172,17 @@ func (d *DB) Services(ctx context.Context) ([]Service, error) {
 	at := map[int64]int{}
 	err := each(ctx, d.SQL, func(r *sql.Rows) error {
 		s := Service{Checks: []Check{}}
-		err := r.Scan(&s.ID, &s.Name, &s.Group, &s.Rule, &s.View)
+		var translations string
+		if err := r.Scan(&s.ID, &s.Name, &translations, &s.Group, &s.Rule, &s.View, &s.Logo, &s.LogoDark); err != nil {
+			return err
+		}
 		at[s.ID] = len(out)
 		out = append(out, s)
-		return err
-	}, `SELECT id, name, coalesce(group_id, 0), rule, view FROM services ORDER BY position, id`)
+		return fromJSON(translations, &out[len(out)-1].Translations)
+	}, `SELECT id, name, translations, coalesce(group_id, 0), rule, view,
+		coalesce((SELECT version FROM images WHERE kind = 'service-' || services.id), ''),
+		coalesce((SELECT version FROM images WHERE kind = 'serviceDark-' || services.id), '')
+		FROM services ORDER BY position, id`)
 	if err != nil {
 		return nil, err
 	}
@@ -210,7 +221,15 @@ func saveService(ctx context.Context, tx *sql.Tx, s *Service) error {
 	if len(s.Checks) > maxChecks {
 		return Invalid{"checks"}
 	}
-	s.Name = name
+	translated, ok := cleanTranslations(s.Translations)
+	if !ok {
+		return Invalid{"translations"}
+	}
+	translations, err := toJSON(translated)
+	if err != nil {
+		return err
+	}
+	s.Name, s.Translations = name, translated
 	if s.Checks == nil {
 		s.Checks = []Check{}
 	}
@@ -228,16 +247,16 @@ func saveService(ctx context.Context, tx *sql.Tx, s *Service) error {
 		}
 	}
 	if id == 0 {
-		res, err := tx.ExecContext(ctx, `INSERT INTO services (name, group_id, rule, view, position)
-			VALUES (?, ?, ?, ?, (SELECT coalesce(max(position), 0) + 1 FROM services))`, name, group, s.Rule, view)
+		res, err := tx.ExecContext(ctx, `INSERT INTO services (name, translations, group_id, rule, view, position)
+			VALUES (?, ?, ?, ?, ?, (SELECT coalesce(max(position), 0) + 1 FROM services))`, name, translations, group, s.Rule, view)
 		if err != nil {
 			return err
 		}
 		if id, err = res.LastInsertId(); err != nil {
 			return err
 		}
-	} else if err := affected(tx.ExecContext(ctx, `UPDATE services SET name = ?, group_id = ?, rule = ?, view = ? WHERE id = ?`,
-		name, group, s.Rule, view, id)); err != nil {
+	} else if err := affected(tx.ExecContext(ctx, `UPDATE services SET name = ?, translations = ?, group_id = ?, rule = ?, view = ? WHERE id = ?`,
+		name, translations, group, s.Rule, view, id)); err != nil {
 		return err
 	}
 	old := map[int64]Check{}

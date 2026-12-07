@@ -4,7 +4,8 @@ import { errorCode, request, type ErrorCode, type HistorySettings, type PastEven
 import { Chart, DayBars, SpanPicker, type Span } from './Chart'
 import { IncidentCard } from './Incidents'
 import { languages, type Language } from './i18n'
-import { groupByDay, type Point } from './rules'
+import { ServiceLogo } from './ServiceLogo'
+import { groupByDay, type Point, named } from './rules'
 import { maintenanceLook, StatusBadge, statusName } from './StatusBadge'
 
 /** Asks again every few seconds: often for the freshest range, rarely for long ones. */
@@ -56,7 +57,8 @@ export function ServicePage({ language }: { language: Language }) {
       {data && (
         <>
           <div className="flex flex-wrap items-center gap-3">
-            <h1 className="min-w-0 flex-1 text-xl font-semibold break-words">{data.name}</h1>
+            <ServiceLogo service={{ ...data, id: Number(id) }} />
+            <h1 className="min-w-0 flex-1 text-xl font-semibold break-words">{named(data, language)}</h1>
             <StatusBadge status={data.maintenance ? maintenanceLook : look(data.status)} language={language} />
           </div>
           <Chart t={t} locale={language} points={data.points} span={span} unit={t.ms} label={t.history.responseTime} />
@@ -105,7 +107,7 @@ export function EventsPage({ language }: { language: Language }) {
             {day.map((e) => (
               <li key={`${e.service}-${e.at}-${e.status}`} className="flex flex-wrap items-center gap-3 px-4 py-2 text-sm">
                 <span className="text-slate-500">{new Date(e.at).toLocaleTimeString(language, { timeStyle: 'short' })}</span>
-                <Link className="min-w-0 flex-1 font-medium break-words hover:underline" to={`/services/${e.service}`}>{e.name}</Link>
+                <Link className="min-w-0 flex-1 font-medium break-words hover:underline" to={`/services/${e.service}`}>{named(e, language)}</Link>
                 <StatusBadge status={look(e.status)} language={language} />
               </li>
             ))}
@@ -129,7 +131,7 @@ export function ServiceHistoryPage({ id, language, onSessionLost }: { id: string
       <SpanPicker t={t} value={span} onChange={setSpan} />
       {data && (
         <>
-          <h1 className="text-xl font-semibold break-words">{data.name}</h1>
+          <h1 className="text-xl font-semibold break-words">{named(data, language)}</h1>
           <DayBars t={t} days={data.days} uptime={data.uptime} />
           {data.checks.map((c) => (
             <Chart key={c.id} t={t} locale={language} points={c.points} span={span} unit={t.ms} label={`${c.type.toUpperCase()} ${c.target} · ${c.agent || t.noAgent}`} />

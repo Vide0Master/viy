@@ -17,7 +17,8 @@ import { newCheck, ServicePanel } from './ServicePanel'
 import { maintenanceLook, StatusBadge } from './StatusBadge'
 import { Statuses } from './Statuses'
 import { VersionSection } from './Updates'
-import { adminPlace, adminTabs } from './rules'
+import { ServiceLogo } from './ServiceLogo'
+import { adminPlace, adminTabs, named } from './rules'
 
 const bannerColor: Record<Banner, string> = {
   ok: 'bg-green-700', degraded: 'bg-amber-700', partial: 'bg-orange-700', major: 'bg-red-700', nodata: 'bg-slate-600', maintenance: 'bg-blue-700',
@@ -89,9 +90,10 @@ export function PublicView({ language }: { language: Language }) {
                   const days = past?.services[s.id]
                   return (
                     <li key={s.id} className={row}>
+                      <ServiceLogo service={s} />
                       {s.view === 'history'
-                        ? <Link className="min-w-0 flex-1 font-medium break-words hover:underline" to={`/services/${s.id}`}>{s.name}</Link>
-                        : <span className="min-w-0 flex-1 font-medium break-words">{s.name}</span>}
+                        ? <Link className="min-w-0 flex-1 font-medium break-words hover:underline" to={`/services/${s.id}`}>{named(s, language)}</Link>
+                        : <span className="min-w-0 flex-1 font-medium break-words">{named(s, language)}</span>}
                       <StatusBadge status={s.maintenance ? maintenanceLook : page.statuses.find((x) => x.id === s.status)} language={language} />
                       {s.view === 'history' && days && <div className="basis-full"><DayBars t={t} days={days.days} uptime={days.uptime} /></div>}
                     </li>
@@ -215,7 +217,7 @@ export function AdminView({ language, version, onSessionLost, look, onLookSaved 
 
       {editing && (
         <ServicePanel key={editing.id} language={language} service={editing} config={config} agents={agents}
-          live={live.services.find((s) => s.id === editing.id)?.checks ?? []}
+          live={live.services.find((s) => s.id === editing.id)?.checks ?? []} onChanged={reload}
           onClose={() => setEditing(undefined)}
           onSaved={() => { setEditing(undefined); void reload() }} />
       )}

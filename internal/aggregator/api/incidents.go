@@ -14,7 +14,7 @@ import (
 type publicIncident struct {
 	ID       int64          `json:"id"`
 	Title    string         `json:"title"`
-	Services []string       `json:"services"`
+	Services []publicName   `json:"services"`
 	Updates  []publicUpdate `json:"updates"` // newest first
 }
 
@@ -25,19 +25,19 @@ type publicUpdate struct {
 }
 
 type publicMaintenance struct {
-	ID          int64    `json:"id"`
-	Description string   `json:"description"`
-	Start       int64    `json:"start"` // unix milliseconds
-	End         int64    `json:"end"`
-	Services    []string `json:"services"`
+	ID          int64        `json:"id"`
+	Description string       `json:"description"`
+	Start       int64        `json:"start"` // unix milliseconds
+	End         int64        `json:"end"`
+	Services    []publicName `json:"services"`
 }
 
 // names turns service ids into what the page calls them.
-func names(s monitor.Snapshot, ids []int64) []string {
-	out := []string{}
+func names(s monitor.Snapshot, ids []int64) []publicName {
+	out := []publicName{}
 	for _, service := range s.Services {
 		if slices.Contains(ids, service.ID) {
-			out = append(out, service.Service.Name)
+			out = append(out, nameOf(service.Service))
 		}
 	}
 	return out

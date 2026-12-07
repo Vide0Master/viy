@@ -96,6 +96,8 @@ The cogwheel of a group sets how the public page first shows it: expanded, colla
 
 Visitors see only group names, service names and statuses. Addresses, agents and error messages are shown to the administrator alone.
 
+A service's name can have its own text for English, Ukrainian and Russian (the switches above the field); a language without one shows the main name. Once a service is saved, its settings also take a square logo, shown left of the name, and optionally another for the dark theme.
+
 ### Docker checks
 
 They are off. To turn them on for an agent in Docker: set `VIY_DOCKER=true` and `VIY_DOCKER_GID` in `.env` (or allow Docker in the agent's settings at `/admin`), and uncomment the two lines in `docker-compose.yml` that add the group and mount the socket. Whoever can use that socket controls the whole server; the agent only reads container state.
@@ -104,7 +106,7 @@ They are off. To turn them on for an agent in Docker: set `VIY_DOCKER=true` and 
 
 The "Appearance" tab at `/admin` sets what everyone sees: the page title, one accent colour, a logo (with an optional one for the dark theme) and a banner on the public page. A picture of any size can be chosen: you place the frame (1:1 or 3:1 for the logo, 4:1 for the banner) and the browser cuts and shrinks it before sending. Animation is lost. The accent is adjusted where needed to stay readable. Each visitor picks light, dark or the system's theme.
 
-Behind a reverse proxy, allow request bodies of 40 MB (`client_max_body_size` in nginx), or large pictures and configuration files are refused.
+Behind a reverse proxy, allow request bodies of 64 MB (`client_max_body_size` in nginx), or large pictures and configuration files are refused.
 
 ## History
 
@@ -156,7 +158,7 @@ nginx:
         proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
         # pictures, and configuration files that hold them
-        client_max_body_size 40m;
+        client_max_body_size 64m;
 
         location / {
             proxy_pass http://127.0.0.1:8080;

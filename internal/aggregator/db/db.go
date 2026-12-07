@@ -25,6 +25,9 @@ CREATE TABLE IF NOT EXISTS services (id INTEGER PRIMARY KEY AUTOINCREMENT, name 
 CREATE TABLE IF NOT EXISTS checks (id INTEGER PRIMARY KEY AUTOINCREMENT, service_id INTEGER NOT NULL REFERENCES services(id) ON DELETE CASCADE,
 	revision INTEGER NOT NULL, type TEXT NOT NULL, target TEXT NOT NULL, agent TEXT NOT NULL, interval_s INTEGER NOT NULL,
 	timeout_s INTEGER NOT NULL, expect_code INTEGER NOT NULL, skip_verify INTEGER NOT NULL, overrides TEXT NOT NULL, position INTEGER NOT NULL);
+CREATE TRIGGER IF NOT EXISTS service_images AFTER DELETE ON services BEGIN
+	DELETE FROM images WHERE kind IN ('service-' || old.id, 'serviceDark-' || old.id);
+END;
 CREATE TABLE IF NOT EXISTS notified (service_id INTEGER PRIMARY KEY REFERENCES services(id) ON DELETE CASCADE, status INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS history_hours (series TEXT NOT NULL, hour INTEGER NOT NULL, min REAL NOT NULL, max REAL NOT NULL,
 	sum REAL NOT NULL, n INTEGER NOT NULL, fails INTEGER NOT NULL, PRIMARY KEY (series, hour)) WITHOUT ROWID;
@@ -45,6 +48,7 @@ CREATE TABLE IF NOT EXISTS cards (message INTEGER NOT NULL, position INTEGER NOT
 
 // added lists the columns that tables of earlier versions lack.
 var added = []struct{ table, column, definition string }{
+	{"services", "translations", "TEXT NOT NULL DEFAULT '{}'"},
 	{"services", "view", "TEXT NOT NULL DEFAULT 'history'"},
 	{"service_groups", "display", "TEXT NOT NULL DEFAULT 'expanded'"},
 	{"service_groups", "worse_than", "INTEGER NOT NULL DEFAULT 0"},

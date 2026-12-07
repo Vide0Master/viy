@@ -115,6 +115,8 @@ const en = {
   theme: "Theme",
   themes: { system: "As the system", light: "Light", dark: "Dark" },
   appearance: { title: "Page title", hideTitle: "Show only the logo, without the title", accent: "Accent colour", defaultAccent: "Default colour", link: "A link", saved: "Saved", logo: "Logo", logoDark: "Logo for the dark theme (optional)", banner: "Banner on the public page", choose: "Choose a picture", zoom: "Zoom", frame: "Frame", removeImage: "Remove this picture?", badPicture: "The picture could not be read" },
+  mainText: "Main",
+  translated: "translated",
   history: {
     past: "Past events",
     title: "History",
@@ -323,6 +325,8 @@ const uk: Strings = {
   theme: "Тема",
   themes: { system: "Як у системі", light: "Світла", dark: "Темна" },
   appearance: { title: "Заголовок сайту", hideTitle: "Показувати лише логотип, без заголовка", accent: "Акцентний колір", defaultAccent: "Типовий колір", link: "Посилання", saved: "Збережено", logo: "Логотип", logoDark: "Логотип для темної теми (необовʼязково)", banner: "Банер на публічній сторінці", choose: "Вибрати картинку", zoom: "Масштаб", frame: "Рамка", removeImage: "Прибрати цю картинку?", badPicture: "Не вдалося прочитати картинку" },
+  mainText: "Осн.",
+  translated: "є переклад",
   history: {
     past: "Минулі події",
     title: "Історія",
@@ -529,6 +533,8 @@ const ru: Strings = {
   theme: "Тема",
   themes: { system: "Как в системе", light: "Светлая", dark: "Тёмная" },
   appearance: { title: "Заголовок сайта", hideTitle: "Показывать только логотип, без заголовка", accent: "Акцентный цвет", defaultAccent: "Цвет по умолчанию", link: "Ссылка", saved: "Сохранено", logo: "Логотип", logoDark: "Логотип для тёмной темы (необязательно)", banner: "Баннер на публичной странице", choose: "Выбрать картинку", zoom: "Масштаб", frame: "Рамка", removeImage: "Убрать эту картинку?", badPicture: "Не удалось прочитать картинку" },
+  mainText: "Осн.",
+  translated: "есть перевод",
   history: {
     past: "Прошлые события",
     title: "История",

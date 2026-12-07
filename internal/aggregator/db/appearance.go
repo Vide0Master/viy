@@ -19,6 +19,8 @@ const MaxImage = 8 << 20
 
 var (
 	imageKinds = []string{"logo", "logoDark", "banner"}
+	// A service's logo is named after the service.
+	serviceKind = regexp.MustCompile(`^service(?:Dark)?-([0-9]+)$`)
 	// No SVG: it can carry scripts, and the page sends ordinary pictures only.
 	imageTypes = []string{"image/png", "image/jpeg", "image/webp"}
 	accent     = regexp.MustCompile(`^(#[0-9a-f]{6})?$`)
@@ -53,7 +55,7 @@ func (d *DB) Appearance(ctx context.Context) (a Appearance, err error) {
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return a, err
 	}
-	rows, err := d.SQL.QueryContext(ctx, `SELECT kind, version FROM images`)
+	rows, err := d.SQL.QueryContext(ctx, `SELECT kind, version FROM images WHERE kind IN ('logo', 'logoDark', 'banner')`)
 	if err != nil {
 		return a, err
 	}
@@ -71,6 +73,7 @@ func (d *DB) Appearance(ctx context.Context) (a Appearance, err error) {
 
 type execer interface {
 	ExecContext(context.Context, string, ...any) (sql.Result, error)
+	QueryRowContext(context.Context, string, ...any) *sql.Row
 }
 
 func saveAppearance(ctx context.Context, x execer, a Appearance) error {
@@ -92,7 +95,15 @@ func (d *DB) SaveAppearance(ctx context.Context, a Appearance) error {
 }
 
 func saveImage(ctx context.Context, x execer, kind string, data []byte) error {
-	if !slices.Contains(imageKinds, kind) {
+	if m := serviceKind.FindStringSubmatch(kind); m != nil {
+		var n int
+		if err := x.QueryRowContext(ctx, `SELECT count(*) FROM services WHERE id = ?`, m[1]).Scan(&n); err != nil {
+			return err
+		}
+		if n == 0 {
+			return ErrNotFound
+		}
+	} else if !slices.Contains(imageKinds, kind) {
 		return Invalid{"kind"}
 	}
 	typ := http.DetectContentType(data)
@@ -147,7 +158,7 @@ func restoreBrand(ctx context.Context, tx *sql.Tx, b *Brand) error {
 	if err := saveAppearance(ctx, tx, b.Appearance); err != nil {
 		return prefixed(err, "appearance")
 	}
-	if _, err := tx.ExecContext(ctx, `DELETE FROM images`); err != nil {
+	if _, err := tx.ExecContext(ctx, `DELETE FROM images WHERE kind IN ('logo', 'logoDark', 'banner')`); err != nil {
 		return err
 	}
 	for kind, data := range b.Files {

@@ -4,6 +4,7 @@ import { SortableList, useDragItem } from './Drag'
 import { ConfirmButton, type Act } from './Groups'
 import { GearIcon } from './Icons'
 import { languages, type Language, type Strings } from './i18n'
+import { LocalizedInput } from './LocalizedInput'
 import { newStatus } from './rules'
 import { icons, StatusBadge, StatusIcon, statusName } from './StatusBadge'
 
@@ -100,24 +101,13 @@ function StatusEditor({ language, status, onClose, onSaved }: { language: Langua
 
   return (
     <form onSubmit={save} noValidate className="flex flex-col gap-3 rounded-md bg-slate-50 p-3">
-      <label className={label}>
-        {t.serviceName}
-        <input className="input font-normal" value={draft.name} maxLength={80} onChange={(e) => set({ name: e.target.value })}
-          placeholder={draft.builtin ? t.statusNames[draft.builtin] : ''} />
-        {draft.builtin && <span className="font-normal text-slate-500">{t.builtinNameHint}</span>}
+      <div className="flex flex-col gap-1">
+        <LocalizedInput t={t} label={t.serviceName} value={draft.name} translations={draft.translations}
+          placeholder={draft.builtin ? t.statusNames[draft.builtin] : ''} onChange={set} />
+        {draft.builtin && <span className="text-sm text-slate-500">{t.builtinNameHint}</span>}
         {hint('name')}
-      </label>
-      <details open={error?.field === 'translations' || undefined}>
-        <summary className="cursor-pointer text-sm font-medium">{t.translations}</summary>
-        {([['en', 'English'], ['uk', 'Українська'], ['ru', 'Русский']] as const).map(([code, name]) => (
-          <label key={code} className={`${label} mt-2`}>
-            {name}
-            <input className="input font-normal" value={draft.translations?.[code] ?? ''} maxLength={80}
-              onChange={(e) => set({ translations: { ...draft.translations, [code]: e.target.value } })} />
-          </label>
-        ))}
         {hint('translations')}
-      </details>
+      </div>
       <fieldset className="flex flex-col gap-1">
         <legend className="text-sm font-medium">{t.icon}</legend>
         <div className="flex flex-wrap gap-1">

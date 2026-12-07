@@ -24,7 +24,7 @@ func TestIncidentsAndMaintenanceForVisitors(t *testing.T) {
 	e.expect(t, "GET", "/api/incidents", "", 200, `"description":"moving"`)
 
 	page := e.expect(t, "GET", "/api/public", "", 200, `"banner":"maintenance"`)
-	for _, want := range []string{`"title":"Broken disk"`, `"stage":"investigating"`, `"services":["site history"]`, `"description":"moving"`, `"maintenance":true`} {
+	for _, want := range []string{`"title":"Broken disk"`, `"stage":"investigating"`, `"services":[{"name":"site history"}]`, `"description":"moving"`, `"maintenance":true`} {
 		if !strings.Contains(page, want) {
 			t.Fatal(want, page)
 		}

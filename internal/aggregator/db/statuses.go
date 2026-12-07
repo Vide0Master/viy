@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"maps"
 	"regexp"
 	"slices"
 	"strings"
@@ -142,19 +141,9 @@ func checkStatus(s *status.Status) error {
 	if utf8.RuneCountInString(s.Name) > maxName || s.Name == "" && s.Builtin == "" {
 		return Invalid{"name"}
 	}
-	translations := maps.Clone(s.Translations)
-	for lang, text := range translations {
-		text = strings.TrimSpace(text)
-		if lang != "en" && lang != "uk" && lang != "ru" || utf8.RuneCountInString(text) > maxName {
-			return Invalid{"translations"}
-		}
-		translations[lang] = text
-		if text == "" {
-			delete(translations, lang)
-		}
-	}
-	if len(translations) == 0 {
-		translations = nil
+	translations, ok := cleanTranslations(s.Translations)
+	if !ok {
+		return Invalid{"translations"}
 	}
 	s.Translations = translations
 	if !slices.Contains(icons, s.Icon) {
@@ -224,4 +213,22 @@ func (d *DB) DeleteStatus(ctx context.Context, id int64) error {
 		}
 		return nil
 	})
+}
+
+// cleanTranslations drops the empty ones and refuses what no page can show.
+func cleanTranslations(in map[string]string) (map[string]string, bool) {
+	out := map[string]string{}
+	for lang, text := range in {
+		text = strings.TrimSpace(text)
+		if lang != "en" && lang != "uk" && lang != "ru" || utf8.RuneCountInString(text) > maxName {
+			return nil, false
+		}
+		if text != "" {
+			out[lang] = text
+		}
+	}
+	if len(out) == 0 {
+		return nil, true
+	}
+	return out, true
 }

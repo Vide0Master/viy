@@ -28,21 +28,21 @@ export type Banner = 'ok' | 'degraded' | 'partial' | 'major' | 'nodata' | 'maint
 export type PublicPage = {
   banner: Banner
   statuses: StatusLook[]
-  groups: { id: number; open: boolean; worst: number; name: string; services: { id: number; view: Service['view']; name: string; status: number; maintenance?: boolean }[] }[]
+  groups: { id: number; open: boolean; worst: number; name: string; services: { id: number; view: Service['view']; name: string; translations?: Record<string, string>; logo?: string; logoDark?: string; status: number; maintenance?: boolean }[] }[]
   incidents: PublicIncident[]
   maintenance: PublicMaintenance[]
 }
 export type Stage = 'investigating' | 'identified' | 'monitoring' | 'resolved'
 export type IncidentUpdate = { at: number; stage: Stage; text: string }
-export type PublicIncident = { id: number; title: string; services: string[]; updates: IncidentUpdate[] }
-export type PublicMaintenance = { id: number; description: string; start: number; end: number; services: string[] }
+export type PublicIncident = { id: number; title: string; services: Named[]; updates: IncidentUpdate[] }
+export type PublicMaintenance = { id: number; description: string; start: number; end: number; services: Named[] }
 export type Maintenance = { id: number; description: string; start: number; end: number; services: number[] }
 export type AdminIncidents = { incidents: { id: number; title: string; services: number[]; updates: IncidentUpdate[] }[]; maintenance: Maintenance[] }
 export type Uptime = { uptime: number | null; days: DayTotals[] }
 export type PublicHistory = { pageDays: number; services: Record<string, Uptime> }
-export type PublicService = Uptime & { name: string; status: number; statuses: StatusLook[]; points: Point[]; events: { at: number; status: number }[]; maintenance?: boolean }
-export type ServiceHistory = Uptime & { name: string; checks: { id: number; type: string; target: string; agent: string; points: Point[] }[] }
-export type PastEvents = { incidents: PublicIncident[]; statuses: StatusLook[]; events: { at: number; service: number; name: string; status: number }[] }
+export type PublicService = Uptime & Named & { logo?: string; logoDark?: string; status: number; statuses: StatusLook[]; points: Point[]; events: { at: number; status: number }[]; maintenance?: boolean }
+export type ServiceHistory = Uptime & Named & { checks: { id: number; type: string; target: string; agent: string; points: Point[] }[] }
+export type PastEvents = { incidents: PublicIncident[]; statuses: StatusLook[]; events: (Named & { at: number; service: number; status: number })[] }
 export type HistorySettings = { days: number; pageDays: number }
 export type Check = {
   id?: number
@@ -59,7 +59,7 @@ export type Check = {
   resolver: string
 }
 export type Container = { state: string; restarts: number; cpuPercent: number; memoryBytes: number }
-export type Service = { id: number; name: string; group: number; rule: 'all' | 'any'; view: 'history' | 'status'; checks: Check[] }
+export type Service = Named & { id: number; logo?: string; logoDark?: string; group: number; rule: 'all' | 'any'; view: 'history' | 'status'; checks: Check[] }
 export type Group = { id: number; name: string; display: 'expanded' | 'collapsed' | 'worse'; worseThan: number }
 export type Config = { statuses: Status[]; groups: Group[]; services: Service[] }
 export type Observation = { at: string; ok: boolean; latencyNs: number; code?: number; error?: string; certExpires?: string; container?: Container }
@@ -108,7 +108,10 @@ export async function request<T = void>(method: string, path: string, body?: unk
   return (res.status === 204 ? undefined : await res.json()) as T
 }
 
-export type ImageKind = 'logo' | 'logoDark' | 'banner'
+// A service's logo is "service-<id>" or "serviceDark-<id>".
+export type ImageKind = `service-${number}` | `serviceDark-${number}` | 'logo' | 'logoDark' | 'banner'
 export type Appearance = { title: string; accent: string; hideTitle: boolean; images?: Partial<Record<ImageKind, string>> }
 
 export const imageUrl = (kind: ImageKind, version: string) => `/api/brand/${kind}?v=${version}`
+
+export type Named = { name: string; translations?: Record<string, string> }

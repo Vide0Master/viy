@@ -4,6 +4,7 @@ Written by hand: what an owner of a running Viy would notice. Newest first.
 
 ## Unreleased
 
+- Services can have a logo (with an optional one for the dark theme) and a name in English, Ukrainian and Russian. Behind a reverse proxy raise `client_max_body_size` to 64m.
 - A dark theme, and an "Appearance" tab: page title, accent colour, logo and banner. Behind a reverse proxy raise `client_max_body_size`, see the README.
 - Icons come from Tabler.
 - Groups are blocks that can be collapsed on the public page, always or until something in them is wrong. Groups, services and statuses are ordered by dragging, which replaces the arrow buttons.

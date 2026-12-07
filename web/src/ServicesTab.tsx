@@ -9,7 +9,8 @@ import { dragAccessibility, useDragItem, useDragSensors } from './Drag'
 import { GroupPanel, type Act } from './Groups'
 import { ChevronIcon, GearIcon } from './Icons'
 import { languages, type Language } from './i18n'
-import { flat, moveService, placeOf, reordered, type Shelf } from './rules'
+import { ServiceLogo } from './ServiceLogo'
+import { flat, moveService, named, placeOf, reordered, type Shelf } from './rules'
 import { maintenanceLook, StatusBadge } from './StatusBadge'
 
 type Props = { language: Language; config: Config; live: LiveState; act: Act; reload: () => Promise<void>; onEdit: (s: Service) => void; onAdd: () => void }
@@ -180,16 +181,17 @@ function GroupBlock({ language, group, count, shut, editing, onToggle, onEdit, c
 function ServiceRow({ language, service, status, onEdit }:
   { language: Language; service: Service; status: Config['statuses'][number] | typeof maintenanceLook | undefined; onEdit: (s: Service) => void }) {
   const t = languages[language]
-  const { setNodeRef, style, lifted, handle } = useDragItem(t, `s:${service.id}`, service.name)
+  const { setNodeRef, style, lifted, handle } = useDragItem(t, `s:${service.id}`, named(service, language))
   return (
     <li ref={setNodeRef} style={style} className={`${row} ${lifted}`}>
       {handle}
+      <ServiceLogo service={service} />
       <div className="min-w-0 flex-1">
-        <Link className="font-medium break-words hover:underline" to={`/admin/services/${service.id}`}>{service.name}</Link>
+        <Link className="font-medium break-words hover:underline" to={`/admin/services/${service.id}`}>{named(service, language)}</Link>
         {service.checks.some((c) => !c.agent) && <div className="text-sm text-orange-700">{t.noAgentMark}</div>}
       </div>
       <StatusBadge status={status} language={language} />
-      <button type="button" className="button-quiet ml-auto" aria-label={`${t.settings}: ${service.name}`} onClick={() => onEdit(service)}><GearIcon /></button>
+      <button type="button" className="button-quiet ml-auto" aria-label={`${t.settings}: ${named(service, language)}`} onClick={() => onEdit(service)}><GearIcon /></button>
     </li>
   )
 }

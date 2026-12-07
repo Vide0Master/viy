@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { contrast, darkPage, outputSize, themeColors, flat, moveService, placeOf, reordered, adminPlace, pending, words, fromLocalInput, toLocalInput, bindCommand, buildOf, compareUrl, dayLevel, daysLeft, memorySize, groupByDay, differs, niceTop, segments, stepOf, newStatus, parseNotes, passwordMayTravel, readComparison, screen } from './rules.ts'
+import { named, contrast, darkPage, outputSize, themeColors, flat, moveService, placeOf, reordered, adminPlace, pending, words, fromLocalInput, toLocalInput, bindCommand, buildOf, compareUrl, dayLevel, daysLeft, memorySize, groupByDay, differs, niceTop, segments, stepOf, newStatus, parseNotes, passwordMayTravel, readComparison, screen } from './rules.ts'
 
 // "/" is what a guest sees, signed in or not; the password form and the controls exist only at "/admin".
 test('which screen an address shows', () => {
@@ -187,4 +187,11 @@ test('a cut picture is never larger than allowed and keeps its shape', () => {
   assert.deepEqual(outputSize(300, 300, 1024), { width: 300, height: 300 })
   assert.deepEqual(outputSize(900, 3000, 1024), { width: 307, height: 1024 })
   assert.deepEqual(outputSize(24, 24, 1024, true), { width: 1024, height: 1024 })
+})
+
+test('a name in the language of the page', () => {
+  const s = { name: 'Shop', translations: { ru: 'Магазин' } }
+  assert.equal(named(s, 'ru'), 'Магазин')
+  assert.equal(named(s, 'uk'), 'Shop')
+  assert.equal(named({ name: 'Shop' }, 'ru'), 'Shop')
 })

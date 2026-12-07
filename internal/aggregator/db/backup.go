@@ -98,6 +98,8 @@ type Exported struct {
 	Services []Service       `json:"services"`
 
 	Appearance *Brand `json:"appearance,omitempty"`
+	// ServiceImages holds the logos by kind, with the numbers the services have in this file.
+	ServiceImages map[string][]byte `json:"serviceImages"`
 }
 
 func (d *DB) Export(ctx context.Context) (e Exported, err error) {
@@ -111,8 +113,22 @@ func (d *DB) Export(ctx context.Context) (e Exported, err error) {
 	if e.Services, err = d.Services(ctx); err != nil {
 		return e, err
 	}
-	e.Appearance, err = d.brand(ctx)
-	return e, err
+	if e.Appearance, err = d.brand(ctx); err != nil {
+		return e, err
+	}
+	e.ServiceImages = map[string][]byte{}
+	for _, s := range e.Services {
+		for kind, version := range map[string]string{"service": s.Logo, "serviceDark": s.LogoDark} {
+			if version == "" {
+				continue
+			}
+			kind = fmt.Sprintf("%s-%d", kind, s.ID)
+			if e.ServiceImages[kind], _, err = d.Image(ctx, kind); err != nil {
+				return e, err
+			}
+		}
+	}
+	return e, nil
 }
 
 // prefixed puts the place in the file before a refused field.
@@ -215,6 +231,9 @@ func (d *DB) Restore(ctx context.Context, e Exported) (missing []string, err err
 			if _, err := tx.ExecContext(ctx, `UPDATE services SET position = ? WHERE id = ?`, i, s.ID); err != nil {
 				return err
 			}
+			if err := restoreLogos(ctx, tx, e.ServiceImages, e.Services[i].ID, s.ID); err != nil {
+				return prefixed(err, place)
+			}
 		}
 		return nil
 	})
@@ -303,4 +322,24 @@ func restoreGroups(ctx context.Context, tx *sql.Tx, file []Group, statuses map[i
 		}
 	}
 	return ids, nil
+}
+
+// restoreLogos gives a restored service the logos the file has for it. A file
+// of an earlier version knows of none and leaves them as they are.
+func restoreLogos(ctx context.Context, tx *sql.Tx, file map[string][]byte, was, is int64) error {
+	if file == nil {
+		return nil
+	}
+	for _, prefix := range []string{"service", "serviceDark"} {
+		kind := fmt.Sprintf("%s-%d", prefix, is)
+		if _, err := tx.ExecContext(ctx, `DELETE FROM images WHERE kind = ?`, kind); err != nil {
+			return err
+		}
+		if data := file[fmt.Sprintf("%s-%d", prefix, was)]; data != nil {
+			if err := saveImage(ctx, tx, kind, data); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }

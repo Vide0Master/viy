@@ -20,7 +20,9 @@ type serviceHistory struct {
 }
 
 type publicDetail struct {
-	Name     string          `json:"name"`
+	publicName
+	Logo     string          `json:"logo,omitempty"`
+	LogoDark string          `json:"logoDark,omitempty"`
 	Status   int64           `json:"status"`
 	Statuses []publicStatus  `json:"statuses"`
 	Points   []history.Point `json:"points"`
@@ -49,10 +51,10 @@ const (
 )
 
 type pastEvent struct {
-	At      int64  `json:"at"` // unix milliseconds
-	Service int64  `json:"service"`
-	Name    string `json:"name"`
-	Status  int64  `json:"status"`
+	At      int64 `json:"at"` // unix milliseconds
+	Service int64 `json:"service"`
+	publicName
+	Status int64 `json:"status"`
 }
 
 // publicEvents lists what happened on the days the page draws, newest first.
@@ -71,7 +73,7 @@ func (o Options) publicEvents(w http.ResponseWriter, r *http.Request) {
 		}
 		for _, e := range events[service.ID] {
 			if e.At >= since {
-				past = append(past, pastEvent{e.At * 1000, service.ID, service.Service.Name, e.Status})
+				past = append(past, pastEvent{e.At * 1000, service.ID, nameOf(service.Service), e.Status})
 			}
 		}
 	}
@@ -180,7 +182,7 @@ func (o Options) publicService(w http.ResponseWriter, r *http.Request) {
 		writeError(w, err)
 		return
 	}
-	out := publicDetail{Name: service.Service.Name, Status: service.Status, Maintenance: service.Maintenance,
+	out := publicDetail{publicName: nameOf(service.Service), Logo: service.Service.Logo, LogoDark: service.Service.LogoDark, Status: service.Status, Maintenance: service.Maintenance,
 		Points: history.Combine(all), Events: []publicEvent{}, serviceHistory: bars(events[service.ID], settings.PageDays, now)}
 	used := map[int64]bool{service.Status: true}
 	list := events[service.ID]
@@ -222,10 +224,10 @@ func (o Options) historyRoutes(mux *http.ServeMux) {
 			return
 		}
 		writeJSON(w, http.StatusOK, struct {
-			Name   string         `json:"name"`
+			publicName
 			Checks []checkHistory `json:"checks"`
 			serviceHistory
-		}{service.Service.Name, checks, bars(events[service.ID], settings.PageDays, now)})
+		}{nameOf(service.Service), checks, bars(events[service.ID], settings.PageDays, now)})
 	}))
 	mux.Handle("GET /api/agents/{agent}/history", o.protect(func(w http.ResponseWriter, r *http.Request) {
 		points, err := o.points(r, db.AgentSeries(r.PathValue("agent"), r.URL.Query().Get("metric")))
