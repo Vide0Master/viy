@@ -1,3 +1,4 @@
+import { NumberField } from './Controls'
 import { useEffect, useState, type FormEvent } from 'react'
 import { ApiError, errorCode, request, type ErrorCode, type Mail, type MailGuess } from './api'
 import { languages, type Language } from './i18n'
@@ -79,7 +80,7 @@ export function MailSection({ language }: { language: Language }) {
         <div className="grid grid-cols-2 items-start gap-3">
           <label className={label}>
             {m.port}
-            <input type="number" className="input font-normal" value={draft.port || ''} onChange={(e) => set({ port: Number(e.target.value) })} />
+            <NumberField className="font-normal" value={draft.port || ''} onChange={(e) => set({ port: Number(e.target.value) })} />
             {hint('port')}
           </label>
           <label className={label}>

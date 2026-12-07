@@ -241,3 +241,30 @@ export const named = (x: { name: string; translations?: Record<string, string> }
 
 /** A degraded service still answers, so it counts as up, as the server counts it. */
 export const dayUptime = (d: DayTotals) => (d.up + d.degraded + d.down ? (100 * (d.up + d.degraded)) / (d.up + d.degraded + d.down) : null)
+
+/** Hue in degrees, saturation and lightness in percent. */
+export function hexToHsl(hex: string): [number, number, number] {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+  const max = Math.max(r, g, b)
+  const span = max - Math.min(r, g, b)
+  const l = max - span / 2
+  if (!span) return [0, 0, Math.round(l * 100)]
+  const h = max === r ? ((g - b) / span + 6) % 6 : max === g ? (b - r) / span + 2 : (r - g) / span + 4
+  return [Math.round(h * 60), Math.round((span / (1 - Math.abs(2 * l - 1))) * 100), Math.round(l * 100)]
+}
+
+export function hslToHex(h: number, s: number, l: number) {
+  const channel = (n: number) => {
+    const k = (n + h / 30) % 12
+    const v = l / 100 - (s / 100) * Math.min(l / 100, 1 - l / 100) * Math.max(-1, Math.min(k - 3, 9 - k, 1))
+    return Math.round(v * 255).toString(16).padStart(2, '0')
+  }
+  return `#${channel(0)}${channel(8)}${channel(4)}`
+}
+
+// The cells of a month in weeks that start on Monday; 0 is a blank before the first.
+export function monthDays(year: number, month: number): number[] {
+  const blanks = (new Date(year, month, 1).getDay() + 6) % 7
+  const days = new Date(year, month + 1, 0).getDate()
+  return [...Array<number>(blanks).fill(0), ...Array.from({ length: days }, (_, i) => i + 1)]
+}

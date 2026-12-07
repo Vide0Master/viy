@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { dayUptime, named, contrast, darkPage, outputSize, themeColors, flat, moveService, placeOf, reordered, adminPlace, pending, words, fromLocalInput, toLocalInput, bindCommand, buildOf, compareUrl, daySpans, daysLeft, memorySize, groupByDay, differs, niceTop, segments, stepOf, newStatus, parseNotes, passwordMayTravel, readComparison, screen } from './rules.ts'
+import { dayUptime, named, contrast, darkPage, outputSize, themeColors, flat, moveService, placeOf, reordered, adminPlace, pending, words, fromLocalInput, toLocalInput, bindCommand, buildOf, compareUrl, daySpans, hexToHsl, hslToHex, monthDays, daysLeft, memorySize, groupByDay, differs, niceTop, segments, stepOf, newStatus, parseNotes, passwordMayTravel, readComparison, screen } from './rules.ts'
 
 // "/" is what a guest sees, signed in or not; the password form and the controls exist only at "/admin".
 test('which screen an address shows', () => {
@@ -200,4 +200,17 @@ test('a name in the language of the page', () => {
 test('the uptime of one day', () => {
   assert.equal(dayUptime({ date: '', up: 6, degraded: 6, down: 4 }), 75)
   assert.equal(dayUptime({ date: '', up: 0, degraded: 0, down: 0 }), null)
+})
+
+test('a colour survives the trip through hue, saturation and lightness', () => {
+  assert.deepEqual(hexToHsl('#ff0000'), [0, 100, 50])
+  assert.deepEqual(hexToHsl('#808080'), [0, 0, 50])
+  for (const hex of ['#ff0000', '#00ff00', '#0000ff', '#ffffff', '#000000']) assert.equal(hslToHex(...hexToHsl(hex)), hex)
+})
+
+test('a month of the calendar starts on Monday', () => {
+  // 1 December 2026 is a Tuesday; February 2027 starts on a Monday and has 28 days.
+  assert.deepEqual(monthDays(2026, 11).slice(0, 3), [0, 1, 2])
+  assert.equal(monthDays(2026, 11).at(-1), 31)
+  assert.deepEqual([monthDays(2027, 1)[0], monthDays(2027, 1).length], [1, 28])
 })

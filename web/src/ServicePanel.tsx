@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { ApiError, errorCode, request, type Agent, type Check, type CheckState, type Config, type ErrorCode, type Override, type Service } from './api'
+import { NumberField, Segmented } from './Controls'
 import { ConfirmButton } from './Groups'
 import { languages, type Language } from './i18n'
 import { ImageField } from './ImageField'
@@ -87,7 +88,7 @@ export function ServicePanel({ language, service, config, agents, live, onClose,
   )
 
   const number = (value: number | undefined, change: (n: number) => void) => (
-    <input type="number" className="input" value={value || ''} onChange={(e) => change(Number(e.target.value))} />
+    <NumberField value={value || ''} onChange={(e) => change(Number(e.target.value))} />
   )
 
   return (
@@ -103,9 +104,21 @@ export function ServicePanel({ language, service, config, agents, live, onClose,
           {hint('name')}
           {hint('translations')}
         </div>
-        {stored && ([['service', t.appearance.logo], ['serviceDark', t.appearance.logoDark]] as const).map(([prefix, label]) => (
+        <div className="flex flex-col gap-2">
+          <span className="text-sm font-medium">{t.art.title}</span>
+          <div className="flex flex-wrap gap-2">
+            <Segmented label={t.art.title} value={draft.art ?? 'logo'} options={[['logo', t.art.logo], ['banner', t.art.banner]]}
+              onChange={(art) => set({ art, side: art === 'logo' && draft.side === 'center' ? 'left' : draft.side })} />
+            <Segmented label={t.art.side} value={draft.side ?? 'left'}
+              options={draft.art === 'banner' ? [['left', t.art.left], ['center', t.art.center], ['right', t.art.right]] : [['left', t.art.left], ['right', t.art.right]]}
+              onChange={(side) => set({ side })} />
+          </div>
+          {hint('art')}
+          {hint('side')}
+        </div>
+        {stored && ([['service', t.art.picture], ['serviceDark', t.art.pictureDark]] as const).map(([prefix, label]) => (
           <ImageField key={prefix} language={language} kind={`${prefix}-${stored.id}`} label={label}
-            version={prefix === 'service' ? stored.logo : stored.logoDark} aspects={[1]} longest={512} onSaved={onChanged} />
+            version={prefix === 'service' ? stored.logo : stored.logoDark} aspects={draft.art === 'banner' ? [4] : [1]} longest={draft.art === 'banner' ? 1600 : 512} onSaved={onChanged} />
         ))}
         {field(t.group, 'group', (
           <select className="input" value={draft.group} onChange={(e) => set({ group: Number(e.target.value) })}>
@@ -113,19 +126,19 @@ export function ServicePanel({ language, service, config, agents, live, onClose,
             {config.groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
           </select>
         ))}
-        {draft.checks.length > 1 && field(t.rule, 'rule', (
-          <select className="input" value={draft.rule} onChange={(e) => set({ rule: e.target.value as Service['rule'] })}>
-            <option value="all">{t.ruleAll}</option>
-            <option value="any">{t.ruleAny}</option>
-          </select>
-        ))}
+        {draft.checks.length > 1 && (
+          <div className="flex flex-col gap-1">
+            <span className="text-sm font-medium">{t.rule}</span>
+            <Segmented label={t.rule} value={draft.rule} options={[['all', t.ruleAll], ['any', t.ruleAny]]} onChange={(rule) => set({ rule })} />
+            {hint('rule')}
+          </div>
+        )}
 
-        {field(t.history.view, 'view', (
-          <select className="input" value={draft.view} onChange={(e) => set({ view: e.target.value as Service['view'] })}>
-            <option value="history">{t.history.viewHistory}</option>
-            <option value="status">{t.history.viewStatus}</option>
-          </select>
-        ))}
+        <div className="flex flex-col gap-1">
+          <span className="text-sm font-medium">{t.history.view}</span>
+          <Segmented label={t.history.view} value={draft.view} options={[['history', t.history.viewHistory], ['status', t.history.viewStatus]]} onChange={(view) => set({ view })} />
+          {hint('view')}
+        </div>
 
         {draft.checks.map((c, i) => {
           const at = `checks.${i}`
@@ -191,20 +204,20 @@ export function ServicePanel({ language, service, config, agents, live, onClose,
                       <div className="grid grid-cols-2 items-end gap-3">
                         <label className="flex flex-col text-sm">
                           {t.times}
-                          <input type="number" className="input" aria-label={`${label}: ${t.times}`} value={own?.count || ''}
+                          <NumberField aria-label={`${label}: ${t.times}`} value={own?.count || ''}
                             placeholder={String(s.condition.count)} onChange={(e) => setOverride(i, s.id, { count: Number(e.target.value) })} />
                         </label>
                         {s.condition.kind === 'slower' && (
                           <label className="flex flex-col text-sm">
                             {t.slowerThan}
-                            <input type="number" className="input" aria-label={`${label}: ${t.slowerThan}`} value={own?.ms || ''}
+                            <NumberField aria-label={`${label}: ${t.slowerThan}`} value={own?.ms || ''}
                               placeholder={String(s.condition.ms)} onChange={(e) => setOverride(i, s.id, { ms: Number(e.target.value) })} />
                           </label>
                         )}
                         {s.condition.kind === 'expiring' && (
                           <label className="flex flex-col text-sm">
                             {t.days}
-                            <input type="number" className="input" aria-label={`${label}: ${t.days}`} value={own?.days || ''}
+                            <NumberField aria-label={`${label}: ${t.days}`} value={own?.days || ''}
                               placeholder={String(s.condition.days)} onChange={(e) => setOverride(i, s.id, { days: Number(e.target.value) })} />
                           </label>
                         )}

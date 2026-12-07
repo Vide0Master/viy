@@ -104,6 +104,8 @@ A service's name can have its own text for English, Ukrainian and Russian (the s
 
 They are off. To turn them on for an agent in Docker: set `VIY_DOCKER=true` and `VIY_DOCKER_GID` in `.env` (or allow Docker in the agent's settings at `/admin`), and uncomment the two lines in `docker-compose.yml` that add the group and mount the socket. Whoever can use that socket controls the whole server; the agent only reads container state.
 
+A service can have a picture behind its row: a logo (square) or a banner (4:1), on the left or right, a banner also in the centre, with an optional variant for the dark theme. Set it in the settings of the service.
+
 ## Appearance
 
 The "Appearance" tab at `/admin` sets what everyone sees: the page title, one accent colour, a logo (with an optional one for the dark theme) and a banner on the public page. A picture of any size can be chosen: you place the frame (1:1 or 3:1 for the logo, 4:1 for the banner) and the browser cuts and shrinks it before sending. Animation is lost. The accent is adjusted where needed to stay readable. Each visitor picks light, dark or the system's theme.

@@ -1,3 +1,4 @@
+import { NumberField } from './Controls'
 import { useCallback, useState, type FormEvent } from 'react'
 import { ApiError, errorCode, request, type AgentSettings, type AgentSettingsView } from './api'
 import { usePolled } from './History'
@@ -90,7 +91,7 @@ function Form({ t, path, start, dictated, onChanged }: { t: Strings; path: strin
       {text('fingerprint', a.fingerprint, a.fingerprintHint)}
       <label className="flex flex-col gap-1">
         {a.interval}
-        <input type="number" min={1} max={3600} className="input" value={values.interval || ''} onChange={(e) => change({ interval: Number(e.target.value) })} />
+        <NumberField min={1} max={3600} value={values.interval || ''} onChange={(e) => change({ interval: Number(e.target.value) })} />
       </label>
       {tick('host', a.host)}
       {tick('checks', a.checks)}

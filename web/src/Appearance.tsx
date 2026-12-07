@@ -1,3 +1,4 @@
+import { ColorField } from './Controls'
 import { useState, type FormEvent } from 'react'
 import { errorCode, imageUrl, request, type Appearance, type ErrorCode } from './api'
 import { languages, type Language } from './i18n'
@@ -46,10 +47,10 @@ export function AppearanceSection({ language, look, onSaved }: Props) {
           {a.hideTitle}
         </label>
         <div className="flex flex-wrap items-center gap-3">
-          <label className="flex items-center gap-2">
+          <div className="flex items-center gap-2">
             {a.accent}
-            <input type="color" className="h-10 w-20 cursor-pointer" value={themeColors(draft.accent, false).accent} onChange={(e) => set({ accent: e.target.value })} />
-          </label>
+            <ColorField label={a.accent} value={themeColors(draft.accent, false).accent} onChange={(accent) => set({ accent })} />
+          </div>
           {draft.accent && <button type="button" className="button-quiet" onClick={() => set({ accent: '' })}>{a.defaultAccent}</button>}
         </div>
         <div className="grid gap-3 sm:grid-cols-2">

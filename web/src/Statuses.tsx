@@ -1,3 +1,4 @@
+import { ColorField, NumberField } from './Controls'
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { ApiError, errorCode, request, type Effect, type ErrorCode, type Kind, type Status } from './api'
 import { SortableList, useDragItem } from './Drag'
@@ -120,11 +121,11 @@ function StatusEditor({ language, status, onClose, onSaved }: { language: Langua
         </div>
         {hint('icon')}
       </fieldset>
-      <label className={label}>
+      <div className={label}>
         {t.color}
-        <input type="color" className="h-10 w-20 cursor-pointer" value={draft.color} onChange={(e) => set({ color: e.target.value })} />
+        <ColorField label={t.color} value={draft.color} onChange={(color) => set({ color })} />
         {hint('color')}
-      </label>
+      </div>
       {draft.builtin !== 'nodata' && draft.builtin !== 'maintenance' && (
         <>
           <label className={label}>
@@ -143,13 +144,13 @@ function StatusEditor({ language, status, onClose, onSaved }: { language: Langua
           {draft.condition.kind === 'slower' && (
             <label className={label}>
               {t.slowerThan}
-              <input type="number" className="input font-normal" value={draft.condition.ms || ''} onChange={(e) => setCondition({ ms: Number(e.target.value) })} />
+              <NumberField className="font-normal" value={draft.condition.ms || ''} onChange={(e) => setCondition({ ms: Number(e.target.value) })} />
             </label>
           )}
           {draft.condition.kind === 'expiring' && (
             <label className={label}>
               {t.days}
-              <input type="number" className="input font-normal" value={draft.condition.days || ''} placeholder="14" onChange={(e) => setCondition({ days: Number(e.target.value) })} />
+              <NumberField className="font-normal" value={draft.condition.days || ''} placeholder="14" onChange={(e) => setCondition({ days: Number(e.target.value) })} />
             </label>
           )}
           {draft.condition.kind === 'code' && (
@@ -160,7 +161,7 @@ function StatusEditor({ language, status, onClose, onSaved }: { language: Langua
           )}
           <label className={label}>
             {t.times}
-            <input type="number" className="input font-normal" value={draft.condition.count || ''} onChange={(e) => setCondition({ count: Number(e.target.value) })} />
+            <NumberField className="font-normal" value={draft.condition.count || ''} onChange={(e) => setCondition({ count: Number(e.target.value) })} />
             {hint('condition')}
           </label>
         </>

@@ -4,6 +4,10 @@ Written by hand: what an owner of a running Viy would notice. Newest first.
 
 ## Unreleased
 
+- A service's picture lies behind its row, as a logo or a banner, on the left, right or (a banner) in the centre. Pictures uploaded earlier stay as logos on the left.
+- Choosing a file (pictures and the configuration) takes the whole screen, and the file can be dropped on it.
+- Switches instead of tick boxes, and own number fields, sliders, colour picker and calendar.
+- Fixed: a new service picture reaches the public page at once.
 - Incidents and maintenance set a status for each affected service, which stays until the incident is resolved or the work is finished. A new built-in status, "On maintenance".
 - Maintenance has no fixed end: it takes any number of deadlines, each later one with its own message, or none at all, and can be finished by hand.
 - A status can be set by hand on the "Services" tab, by default until data returns.

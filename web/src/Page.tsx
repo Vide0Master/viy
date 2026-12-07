@@ -17,7 +17,7 @@ import { newCheck, ServicePanel } from './ServicePanel'
 import { StatusBadge, StatusIcon } from './StatusBadge'
 import { Statuses } from './Statuses'
 import { VersionSection } from './Updates'
-import { ServiceLogo } from './ServiceLogo'
+import { ServiceArt } from './ServiceArt'
 import { adminPlace, adminTabs, named } from './rules'
 
 const bannerLook: Record<Banner, { icon: string; color: string }> = {
@@ -37,7 +37,7 @@ function BannerBar({ banner, language }: { banner: Banner; language: Language })
 }
 
 const list = 'appear divide-y divide-slate-200'
-const row = 'flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3'
+const row = 'arted relative flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3'
 
 /** What anybody sees. */
 export function PublicView({ language }: { language: Language }) {
@@ -98,7 +98,7 @@ export function PublicView({ language }: { language: Language }) {
                   const days = past?.services[s.id]
                   return (
                     <li key={s.id} className={row}>
-                      <ServiceLogo service={s} />
+                      <ServiceArt service={s} />
                       {s.view === 'history'
                         ? <Link className="min-w-0 flex-1 font-medium break-words hover:underline" to={`/services/${s.id}`}>{named(s, language)}</Link>
                         : <span className="min-w-0 flex-1 font-medium break-words">{named(s, language)}</span>}

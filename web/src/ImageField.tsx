@@ -3,6 +3,8 @@ import { useEffect, useRef, useState } from 'react'
 import Cropper, { type Area } from 'react-easy-crop'
 import 'react-easy-crop/react-easy-crop.css'
 import { errorCode, imageUrl, request, type ErrorCode, type ImageKind } from './api'
+import { Segmented } from './Controls'
+import { FileDialog } from './FileDialog'
 import { ConfirmButton } from './Groups'
 import { languages, type Language } from './i18n'
 import { outputSize } from './rules'
@@ -40,6 +42,7 @@ export function ImageField({ language, kind, label, version, aspects, longest, o
   const [error, setError] = useState<ErrorCode | 'picture'>()
   const [busy, setBusy] = useState(false)
   const box = useRef<HTMLDivElement>(null)
+  const [open, setOpen] = useState(false)
   // The whole picture to begin with, a small one enlarged to it.
   const [fit, setFit] = useState<'horizontal-cover' | 'vertical-cover'>('horizontal-cover')
   useEffect(() => () => { if (file) URL.revokeObjectURL(file.url) }, [file])
@@ -58,6 +61,7 @@ export function ImageField({ language, kind, label, version, aspects, longest, o
     try {
       await change()
       await onSaved()
+      setOpen(false)
       setFile(undefined)
     } catch (err) {
       setError(errorCode(err))
@@ -76,49 +80,47 @@ export function ImageField({ language, kind, label, version, aspects, longest, o
     await send(() => request('PUT', `/api/brand/${kind}`, blob, 60000))
   }
 
+  const close = () => {
+    setOpen(false)
+    choose(undefined)
+  }
+  const problem = error && <p role="alert" className="text-sm text-red-700">{error === 'picture' ? a.badPicture : t.errors[error]}</p>
+
   return (
     <fieldset className="flex min-w-0 flex-col gap-2 rounded-xl border border-slate-200 p-3">
       <legend className="px-1 font-medium">{label}</legend>
-      {!file && version && <img src={imageUrl(kind, version)} alt={label} className="max-h-24 max-w-full self-start object-contain" />}
-      {file && (
-        <>
-          <div ref={box} className="relative h-72 overflow-hidden rounded-xl bg-slate-900">
-            <Cropper image={file.url} crop={crop} zoom={zoom} aspect={aspect} minZoom={0.2} maxZoom={5} restrictPosition={false}
-              disableAutomaticStylesInjection onCropChange={setCrop} onZoomChange={setZoom} onCropComplete={(_, pixels) => setArea(pixels)}
-              objectFit={fit} onMediaLoaded={(m) => setFit(m.naturalWidth / m.naturalHeight > box.current!.clientWidth / box.current!.clientHeight ? 'horizontal-cover' : 'vertical-cover')} />
-          </div>
-          <label className="flex items-center gap-2 text-sm">
-            {a.zoom}
-            <input type="range" className="flex-1 accent-accent" min={0.2} max={5} step={0.01} value={zoom} onChange={(e) => setZoom(Number(e.target.value))} />
-          </label>
-          {aspects.length > 1 && (
-            <div className="flex flex-wrap items-center gap-2 text-sm">
-              {a.frame}
-              {aspects.map((x) => (
-                <button key={x} type="button" aria-pressed={aspect === x} className={`button-quiet ${aspect === x ? 'border-accent-ink font-semibold' : ''}`}
-                  onClick={() => setAspect(x)}>{x}:1</button>
-              ))}
-            </div>
-          )}
-        </>
-      )}
-      {error && <p role="alert" className="text-sm text-red-700">{error === 'picture' ? a.badPicture : t.errors[error]}</p>}
+      {version && <img src={imageUrl(kind, version)} alt={label} className="max-h-24 max-w-full self-start object-contain" />}
+      {!open && problem}
       <div className="flex flex-wrap items-center gap-2">
-        {file ? (
+        <button type="button" className="button-quiet" onClick={() => { setError(undefined); setAspect(aspects[0]); setOpen(true) }}>{a.choose}</button>
+        {version && <ConfirmButton t={t} label={t.remove} question={a.removeImage} onYes={() => void send(() => request('DELETE', `/api/brand/${kind}`))} />}
+      </div>
+      <FileDialog title={label} closeLabel={t.close} hint={t.files.drop} or={t.files.or} accept="image/*" open={open} onClose={close} onFile={choose}>
+        {file && (
           <>
-            <button type="button" className="button" disabled={busy || !area} onClick={save}>{t.save}</button>
-            <button type="button" className="button-quiet" disabled={busy} onClick={() => choose(undefined)}>{t.cancel}</button>
-          </>
-        ) : (
-          <>
-            <label className="button-quiet focus-within:outline-2 focus-within:outline-accent-ink">
-              {a.choose}
-              <input type="file" accept="image/*" className="sr-only" onChange={(e) => { choose(e.target.files?.[0]); e.target.value = '' }} />
+            <div ref={box} className="relative min-h-40 flex-1 overflow-hidden rounded-3xl bg-slate-900">
+              <Cropper image={file.url} crop={crop} zoom={zoom} aspect={aspect} minZoom={0.2} maxZoom={5} restrictPosition={false}
+                disableAutomaticStylesInjection onCropChange={setCrop} onZoomChange={setZoom} onCropComplete={(_, pixels) => setArea(pixels)}
+                objectFit={fit} onMediaLoaded={(m) => setFit(m.naturalWidth / m.naturalHeight > box.current!.clientWidth / box.current!.clientHeight ? 'horizontal-cover' : 'vertical-cover')} />
+            </div>
+            <label className="flex items-center gap-2 text-sm">
+              {a.zoom}
+              <input type="range" className="flex-1" min={0.2} max={5} step={0.01} value={zoom} onChange={(e) => setZoom(Number(e.target.value))} />
             </label>
-            {version && <ConfirmButton t={t} label={t.remove} question={a.removeImage} onYes={() => void send(() => request('DELETE', `/api/brand/${kind}`))} />}
+            {aspects.length > 1 && (
+              <div className="flex flex-wrap items-center gap-2 text-sm">
+                {a.frame}
+                <Segmented label={a.frame} value={String(aspect)} options={aspects.map((x) => [String(x), `${x}:1`])} onChange={(x) => setAspect(Number(x))} />
+              </div>
+            )}
+            {problem}
+            <div className="flex flex-wrap gap-2">
+              <button type="button" className="button" disabled={busy || !area} onClick={save}>{t.save}</button>
+              <button type="button" className="button-quiet" disabled={busy} onClick={() => choose(undefined)}>{t.cancel}</button>
+            </div>
           </>
         )}
-      </div>
+      </FileDialog>
     </fieldset>
   )
 }

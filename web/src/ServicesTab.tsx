@@ -9,7 +9,7 @@ import { dragAccessibility, useDragItem, useDragSensors } from './Drag'
 import { GroupPanel, type Act } from './Groups'
 import { ChevronIcon, GearIcon } from './Icons'
 import { languages, type Language } from './i18n'
-import { ServiceLogo } from './ServiceLogo'
+import { ServiceArt } from './ServiceArt'
 import { flat, moveService, named, placeOf, reordered, type Shelf } from './rules'
 import { StatusBadge, statusName } from './StatusBadge'
 
@@ -17,7 +17,7 @@ type Props = { language: Language; config: Config; live: LiveState; act: Act; re
 
 const newGroup: Group = { id: 0, name: '', display: 'expanded', worseThan: 0 }
 const rows = 'divide-y divide-slate-200'
-const row = 'flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-3'
+const row = 'arted relative flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-3'
 const block = 'card'
 const folded = 'viy.collapsed'
 
@@ -188,8 +188,8 @@ function ServiceRow({ language, service, status, state, statuses, act, onEdit }:
   const { setNodeRef, style, lifted, handle } = useDragItem(t, `s:${service.id}`, named(service, language))
   return (
     <li ref={setNodeRef} style={style} className={`${row} ${lifted}`}>
+      <ServiceArt service={service} />
       {handle}
-      <ServiceLogo service={service} />
       <div className="min-w-0 flex-1">
         <Link className="font-medium break-words hover:underline" to={`/admin/services/${service.id}`}>{named(service, language)}</Link>
         {service.checks.some((c) => !c.agent) && <div className="text-sm text-orange-700">{t.noAgentMark}</div>}

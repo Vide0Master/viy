@@ -1,12 +1,13 @@
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import { ApiError, errorCode, request } from './api'
+import { FileDialog } from './FileDialog'
 import { languages, type Language } from './i18n'
 
 /** The configuration as a file, out and back in. */
 export function BackupSection({ language, onRestored }: { language: Language; onRestored: () => void }) {
   const t = languages[language]
   const b = t.backup
-  const input = useRef<HTMLInputElement>(null)
+  const [open, setOpen] = useState(false)
   const [chosen, setChosen] = useState<File>()
   const [result, setResult] = useState<string>()
   const [error, setError] = useState<string>()
@@ -14,7 +15,7 @@ export function BackupSection({ language, onRestored }: { language: Language; on
 
   function drop() {
     setChosen(undefined)
-    input.current!.value = ''
+    setOpen(false)
   }
 
   async function restore(file: File) {
@@ -44,18 +45,21 @@ export function BackupSection({ language, onRestored }: { language: Language; on
       <h2 className="text-lg font-semibold">{b.title}</h2>
       <p className="text-sm text-slate-500">{b.intro}</p>
       <a className="button-quiet self-start" href="/api/config/export" download>{b.download}</a>
-      <label className="flex flex-col gap-1 text-sm">
-        {b.restore}
-        <input ref={input} type="file" accept=".json,application/json" disabled={busy}
-          onChange={(e) => { setResult(undefined); setError(undefined); setChosen(e.target.files?.[0]) }} />
-      </label>
-      {chosen && (
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="basis-full text-sm">{b.ask}</span>
-          <button className="button-danger" disabled={busy} onClick={() => void restore(chosen)}>{b.yes}</button>
-          <button className="button-quiet" disabled={busy} onClick={drop}>{t.cancel}</button>
-        </div>
-      )}
+      <p className="text-sm">{b.restore}</p>
+      <button type="button" className="button-quiet self-start" onClick={() => { setResult(undefined); setError(undefined); setOpen(true) }}>{b.choose}</button>
+      <FileDialog title={b.choose} closeLabel={t.close} hint={t.files.drop} or={t.files.or} accept=".json,application/json"
+        open={open} onClose={() => { if (!busy) drop() }} onFile={(f) => { if (!busy) setChosen(f) }}>
+        {chosen && (
+          <div className="card flex flex-col gap-3 p-5">
+            <strong className="break-all">{chosen.name}</strong>
+            <p className="text-sm">{b.ask}</p>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" className="button-danger" disabled={busy} onClick={() => void restore(chosen)}>{b.yes}</button>
+              <button type="button" className="button-quiet" disabled={busy} onClick={() => setChosen(undefined)}>{t.cancel}</button>
+            </div>
+          </div>
+        )}
+      </FileDialog>
       {result && <p role="status" className="text-sm text-green-700">{result}</p>}
       {error && <p role="alert" className="text-sm break-words text-red-700">{error}</p>}
     </section>

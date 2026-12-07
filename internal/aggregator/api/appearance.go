@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"io"
 	"net/http"
 
@@ -8,7 +9,7 @@ import (
 )
 
 // Looking needs no session: the sign-in page wears the same colours and name.
-func (o Options) appearanceRoutes(mux *http.ServeMux) {
+func (o Options) appearanceRoutes(mux *http.ServeMux, changes *changer) {
 	mux.HandleFunc("GET /api/appearance", func(w http.ResponseWriter, r *http.Request) {
 		a, err := o.DB.Appearance(r.Context())
 		if err != nil {
@@ -51,9 +52,10 @@ func (o Options) appearanceRoutes(mux *http.ServeMux) {
 			writeCode(w, http.StatusBadRequest, "bad_request")
 			return
 		}
-		done(w, o.DB.SaveImage(r.Context(), r.PathValue("kind"), data))
+		// A service's picture is part of what the monitor shows visitors.
+		done(w, changes.change(r.Context(), func(ctx context.Context) error { return o.DB.SaveImage(ctx, r.PathValue("kind"), data) }))
 	}))
 	mux.Handle("DELETE /api/brand/{kind}", o.protect(func(w http.ResponseWriter, r *http.Request) {
-		done(w, o.DB.DeleteImage(r.Context(), r.PathValue("kind")))
+		done(w, changes.change(r.Context(), func(ctx context.Context) error { return o.DB.DeleteImage(ctx, r.PathValue("kind")) }))
 	}))
 }

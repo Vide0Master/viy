@@ -45,6 +45,8 @@ type publicService struct {
 	publicName
 	Logo        string `json:"logo,omitempty"`
 	LogoDark    string `json:"logoDark,omitempty"`
+	Art         string `json:"art"`
+	Side        string `json:"side"`
 	Status      int64  `json:"status"`
 	Maintenance bool   `json:"maintenance,omitempty"`
 }
@@ -79,7 +81,7 @@ func publicView(s monitor.Snapshot) publicPage {
 		if state.Maintenance {
 			used[maintained] = true
 		}
-		services[state.Service.Group] = append(services[state.Service.Group], publicService{state.ID, state.Service.View, nameOf(state.Service), state.Service.Logo, state.Service.LogoDark, id, state.Maintenance})
+		services[state.Service.Group] = append(services[state.Service.Group], publicService{state.ID, state.Service.View, nameOf(state.Service), state.Service.Logo, state.Service.LogoDark, state.Service.Art, state.Service.Side, id, state.Maintenance})
 	}
 	page := publicPage{Banner: s.Banner, Statuses: []publicStatus{}, Groups: []publicGroup{}}
 	for _, d := range s.Defs {

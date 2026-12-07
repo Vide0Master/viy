@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { ApiError, errorCode, request, type AdminIncidents, type Affected, type Maintenance, type PublicIncident, type PublicMaintenance, type Service, type Stage, type Status } from './api'
+import { DateTimeField } from './Controls'
 import { ConfirmButton } from './Groups'
 import { languages, type Language, type Strings } from './i18n'
-import { fromLocalInput, toLocalInput, named } from './rules'
+import { fromLocalInput, named } from './rules'
 import { statusName } from './StatusBadge'
 
 const stages: Stage[] = ['investigating', 'identified', 'monitoring', 'resolved']
@@ -135,19 +136,20 @@ function TitleField({ t, value }: { t: Strings; value?: string }) {
 
 function MaintenanceFields({ value, ...picker }: PickerProps & { value?: Maintenance }) {
   const t = languages[picker.language]
+  const calendar = { language: picker.language, done: t.files.done, clear: t.files.clear }
   // A new window starts on the coming hour and lasts one.
   const [next] = useState(() => Math.ceil(Date.now() / 3600_000) * 3600)
   const [rows, setRows] = useState(() => (value ? value.deadlines : [{ at: next + 3600, message: '' }]).map((d, key) => ({ ...d, key })))
   return (
     <>
       <Field label={t.incidents.description}><textarea name="description" className="input" rows={3} maxLength={2000} defaultValue={value?.description} /></Field>
-      <Field label={t.incidents.start}><input type="datetime-local" name="start" className="input" defaultValue={toLocalInput(value?.start ?? next)} /></Field>
+      <DateTimeField {...calendar} name="start" label={t.incidents.start} initial={value?.start ?? next} />
       <fieldset className="flex flex-col gap-2">
         <legend className="mb-1">{t.incidents.deadlines}</legend>
         <p className="text-slate-500">{t.incidents.deadlinesHint}</p>
         {rows.map((d, i) => (
           <div key={d.key} className="flex flex-wrap items-end gap-2">
-            <Field label={t.incidents.deadlineAt}><input type="datetime-local" name="deadlineAt" className="input" defaultValue={toLocalInput(d.at)} /></Field>
+            <DateTimeField {...calendar} name="deadlineAt" label={t.incidents.deadlineAt} initial={d.at} />
             {/* The first deadline has nothing before it that could pass. */}
             <label className={`min-w-48 flex-1 flex-col gap-1 ${i ? 'flex' : 'hidden'}`}>
               {t.incidents.message}

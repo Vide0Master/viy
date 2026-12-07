@@ -1,3 +1,4 @@
+import { NumberField } from './Controls'
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router'
 import { errorCode, request, type ErrorCode, type HistorySettings, type PastEvents, type PublicService, type ServiceHistory } from './api'
@@ -5,7 +6,7 @@ import { Chart, SpanPicker, type Span } from './Chart'
 import { DayBars } from './DayBars'
 import { IncidentCard } from './Incidents'
 import { languages, type Language } from './i18n'
-import { ServiceLogo } from './ServiceLogo'
+import { ServiceArt } from './ServiceArt'
 import { groupByDay, type Point, named } from './rules'
 import { maintenanceLook, StatusBadge, statusName } from './StatusBadge'
 
@@ -57,8 +58,8 @@ export function ServicePage({ language }: { language: Language }) {
       {error !== 'not_found' && <SpanPicker t={t} value={span} onChange={setSpan} />}
       {data && (
         <>
-          <div className="flex flex-wrap items-center gap-3">
-            <ServiceLogo service={{ ...data, id: Number(id) }} />
+          <div className="card arted relative flex flex-wrap items-center gap-3 px-4 py-4">
+            <ServiceArt service={{ ...data, id: Number(id) }} />
             <h1 className="min-w-0 flex-1 text-xl font-semibold break-words">{named(data, language)}</h1>
             <StatusBadge status={look(data.status)} language={language} />
           </div>
@@ -196,7 +197,7 @@ export function HistorySection({ language }: { language: Language }) {
         <form onSubmit={save} noValidate className="flex flex-wrap items-end gap-3">
           <label className="flex flex-col gap-1 text-sm">
             {t.history.keep}
-            <input type="number" min={1} max={3650} className="input" value={settings.days || ''} onChange={(e) => change({ days: Number(e.target.value) })} />
+            <NumberField min={1} max={3650} value={settings.days || ''} onChange={(e) => change({ days: Number(e.target.value) })} />
           </label>
           <label className="flex flex-col gap-1 text-sm">
             {t.history.bars}
