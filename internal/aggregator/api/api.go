@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io/fs"
+	"log"
 	"net/http"
 	"net/netip"
 	"path"
@@ -50,6 +51,11 @@ type Options struct {
 func New(o Options) http.Handler {
 	mux := http.NewServeMux()
 	changes := &changer{Options: o}
+	o.Monitor.Release = func(service int64) {
+		if err := changes.change(context.Background(), func(ctx context.Context) error { return o.DB.SetManual(ctx, service, 0, false) }); err != nil {
+			log.Printf("manual status: %v", err)
+		}
+	}
 	o.admin(mux, changes)
 	changes.routes(mux)
 	changes.incidentRoutes(mux)

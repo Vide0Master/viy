@@ -58,11 +58,17 @@ func text(s monitor.Snapshot, service monitor.ServiceState, language string) str
 	return icon + " " + title + " — " + name
 }
 
+// silent services are not told about: nothing watches them, or announced work
+// or an incident holds their status, and the admin says what happens there.
+func silent(s monitor.ServiceState) bool {
+	return len(s.Checks) == 0 && s.Source != "manual" || s.Maintenance || s.Source == "incident"
+}
+
 // seed is what a newly bound chat is taken to know.
 func seed(s monitor.Snapshot) map[int64]int64 {
 	out := map[int64]int64{}
 	for _, service := range s.Services {
-		if len(service.Checks) == 0 || service.Status == 0 || service.Maintenance {
+		if silent(service) || service.Status == 0 {
 			continue
 		}
 		if definition(s.Defs, service.Status).Effect == status.OK && !service.Settled {
@@ -79,7 +85,7 @@ func seed(s monitor.Snapshot) map[int64]int64 {
 func next(s monitor.Snapshot, sent map[int64]int64, noData map[int64]time.Time, now time.Time) (quiet map[int64]int64, due []monitor.ServiceState) {
 	quiet = map[int64]int64{}
 	for _, service := range s.Services {
-		if len(service.Checks) == 0 || service.Maintenance {
+		if silent(service) {
 			delete(noData, service.ID)
 			continue
 		}

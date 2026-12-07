@@ -59,9 +59,13 @@ func nameOf(s db.Service) publicName { return publicName{s.Name, s.Translations}
 
 func publicView(s monitor.Snapshot) publicPage {
 	var nodata int64
+	maintained := int64(db.UnderMaintenance)
 	for _, d := range s.Defs {
-		if d.Builtin == "nodata" {
+		switch d.Builtin {
+		case "nodata":
 			nodata = d.ID
+		case "maintenance":
+			maintained = d.ID
 		}
 	}
 	used := map[int64]bool{nodata: true}
@@ -72,6 +76,9 @@ func publicView(s monitor.Snapshot) publicPage {
 			id = nodata
 		}
 		used[id] = true
+		if state.Maintenance {
+			used[maintained] = true
+		}
 		services[state.Service.Group] = append(services[state.Service.Group], publicService{state.ID, state.Service.View, nameOf(state.Service), state.Service.Logo, state.Service.LogoDark, id, state.Maintenance})
 	}
 	page := publicPage{Banner: s.Banner, Statuses: []publicStatus{}, Groups: []publicGroup{}}
@@ -101,6 +108,10 @@ func publicView(s monitor.Snapshot) publicPage {
 			// A threshold that was deleted meanwhile leaves the group open.
 			limit, known := rank[g.WorseThan]
 			open = !known || worst != db.UnderMaintenance && worst != nodata && rank[worst] < limit
+		}
+		// All of it under maintenance: the heading says so with that status.
+		if worst == db.UnderMaintenance {
+			worst = maintained
 		}
 		page.Groups = append(page.Groups, publicGroup{g.ID, g.Name, open, worst, list})
 	}

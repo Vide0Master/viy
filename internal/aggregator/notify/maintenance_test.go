@@ -10,7 +10,7 @@ import (
 func (e *env) maintain(minutes int64) {
 	e.t.Helper()
 	from := e.now.Unix()
-	e.mon.SetMaintenance([]db.Maintenance{{Start: from, End: from + 60*minutes, Services: []int64{e.service.ID}}})
+	e.mon.SetMaintenance([]db.Maintenance{{Start: from, End: from + 60*minutes, Services: []db.Affected{{ID: e.service.ID}}}})
 }
 
 func TestSilentDuringMaintenance(t *testing.T) {

@@ -18,7 +18,7 @@ func named(t *testing.T, d *DB, name string) int64 {
 func TestIncidentGathersUpdates(t *testing.T) {
 	d := temp(t)
 	a, b := named(t, d, "a"), named(t, d, "b")
-	i := Incident{Title: " Outage ", Services: []int64{a, a, b}}
+	i := Incident{Title: " Outage ", Services: []Affected{{ID: a}, {ID: a}, {ID: b}}}
 	if err := d.CreateIncident(ctx, &i, Update{At: 100, Stage: "investigating", Text: "looking"}); err != nil {
 		t.Fatal(err)
 	}
@@ -33,7 +33,7 @@ func TestIncidentGathersUpdates(t *testing.T) {
 		t.Fatal(all, err)
 	}
 	got := all[0]
-	if got.Title != "Outage" || !slices.Equal(got.Services, []int64{b}) || len(got.Updates) != 2 ||
+	if got.Title != "Outage" || !slices.Equal(got.Services, []Affected{{ID: b}}) || len(got.Updates) != 2 ||
 		got.Updates[0].Stage != "resolved" || got.Updates[1].Text != "looking" {
 		t.Fatalf("%+v", got)
 	}
@@ -64,7 +64,7 @@ func TestIncidentRefusals(t *testing.T) {
 	ok := Update{At: 1, Stage: "investigating"}
 	refused(d.CreateIncident(ctx, &Incident{Title: " "}, ok), "title")
 	refused(d.CreateIncident(ctx, &Incident{Title: "t"}, Update{At: 1, Stage: "fine"}), "stage")
-	refused(d.CreateIncident(ctx, &Incident{Title: "t", Services: []int64{99}}, ok), "services")
+	refused(d.CreateIncident(ctx, &Incident{Title: "t", Services: []Affected{{ID: 99}}}, ok), "services")
 	if all, _ := d.Incidents(ctx); len(all) != 0 {
 		t.Fatal(all)
 	}
@@ -75,11 +75,11 @@ func TestIncidentRefusals(t *testing.T) {
 		t.Fatal(err)
 	}
 	a := named(t, d, "a")
-	refused(d.SaveMaintenance(ctx, &Maintenance{Description: " ", Start: 1, End: 2, Services: []int64{a}}), "description")
-	refused(d.SaveMaintenance(ctx, &Maintenance{Description: "d", Start: 2, End: 2, Services: []int64{a}}), "end")
-	refused(d.SaveMaintenance(ctx, &Maintenance{Description: "d", End: 2, Services: []int64{a}}), "start")
-	refused(d.SaveMaintenance(ctx, &Maintenance{Description: "d", Start: 1, End: 2}), "services")
-	if err := d.SaveMaintenance(ctx, &Maintenance{ID: 99, Description: "d", Start: 1, End: 2, Services: []int64{a}}); !errors.Is(err, ErrNotFound) {
+	refused(d.SaveMaintenance(ctx, &Maintenance{Description: " ", Start: 1, Deadlines: []Deadline{{At: 2}}, Services: []Affected{{ID: a}}}), "description")
+	refused(d.SaveMaintenance(ctx, &Maintenance{Description: "d", Start: 2, Deadlines: []Deadline{{At: 2}}, Services: []Affected{{ID: a}}}), "deadlines")
+	refused(d.SaveMaintenance(ctx, &Maintenance{Description: "d", Deadlines: []Deadline{{At: 2}}, Services: []Affected{{ID: a}}}), "start")
+	refused(d.SaveMaintenance(ctx, &Maintenance{Description: "d", Start: 1}), "services")
+	if err := d.SaveMaintenance(ctx, &Maintenance{ID: 99, Description: "d", Start: 1, Deadlines: []Deadline{{At: 2}}, Services: []Affected{{ID: a}}}); !errors.Is(err, ErrNotFound) {
 		t.Fatal(err)
 	}
 }
@@ -87,16 +87,16 @@ func TestIncidentRefusals(t *testing.T) {
 func TestMaintenanceSaved(t *testing.T) {
 	d := temp(t)
 	a, b := named(t, d, "a"), named(t, d, "b")
-	m := Maintenance{Description: "disks", Start: 500, End: 900, Services: []int64{a}}
+	m := Maintenance{Description: "disks", Start: 500, Deadlines: []Deadline{{At: 900}}, Services: []Affected{{ID: a}}}
 	if err := d.SaveMaintenance(ctx, &m); err != nil {
 		t.Fatal(err)
 	}
-	m.End, m.Services = 1000, []int64{b}
+	m.Deadlines, m.Services = []Deadline{{At: 1000}}, []Affected{{ID: b}}
 	if err := d.SaveMaintenance(ctx, &m); err != nil {
 		t.Fatal(err)
 	}
 	all, err := d.Maintenances(ctx)
-	if err != nil || len(all) != 1 || all[0].End != 1000 || !slices.Equal(all[0].Services, []int64{b}) {
+	if err != nil || len(all) != 1 || all[0].End != 1000 || !slices.Equal(all[0].Services, []Affected{{ID: b}}) {
 		t.Fatal(all, err)
 	}
 	if err := d.DeleteMaintenance(ctx, m.ID); err != nil {

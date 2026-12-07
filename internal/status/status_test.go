@@ -30,7 +30,7 @@ func replay(t *testing.T, d []Status, want int64, history ...Observation) {
 
 func TestBuiltins(t *testing.T) {
 	d := defs()
-	if len(d) != 5 || d[0].Builtin != "down" || d[1].Builtin != "slow" || d[2].Builtin != "expiring" || d[3].Builtin != "up" || d[4].Builtin != "nodata" {
+	if len(d) != 6 || d[0].Builtin != "down" || d[1].Builtin != "slow" || d[2].Builtin != "expiring" || d[3].Builtin != "up" || d[4].Builtin != "maintenance" || d[5].Builtin != "nodata" {
 		t.Fatalf("%+v", d)
 	}
 	for _, s := range d[:4] {

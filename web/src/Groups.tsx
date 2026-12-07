@@ -24,7 +24,7 @@ export function GroupPanel({ language, group, statuses, act, onClose, onSaved }:
   const t = languages[language]
   const [draft, setDraft] = useState(group)
   const [error, setError] = useState<{ code: ErrorCode; field: string }>()
-  const ranked = statuses.filter((s) => s.builtin !== 'nodata')
+  const ranked = statuses.filter((s) => s.builtin !== 'nodata' && s.builtin !== 'maintenance')
   const set = (change: Partial<Group>) => {
     setError(undefined)
     setDraft((d) => ({ ...d, ...change }))

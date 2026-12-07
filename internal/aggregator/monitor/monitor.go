@@ -5,6 +5,7 @@ import (
 	"maps"
 	"reflect"
 	"slices"
+	"strconv"
 	"sync"
 	"time"
 
@@ -27,6 +28,13 @@ type ServiceState struct {
 	Checks  []CheckState `json:"checks"`
 	// Maintenance: announced work is going on, so nothing is to be told or counted.
 	Maintenance bool `json:"maintenance,omitempty"`
+	// Source says what holds Status instead of the checks: "incident",
+	// "maintenance", "manual" or "". Auto is what the checks alone say.
+	Source string `json:"source,omitempty"`
+	Auto   int64  `json:"auto"`
+	// Cause and Detail are why Status is what it is, as an event keeps them.
+	Cause  string `json:"-"`
+	Detail string `json:"-"`
 	// Settled: every watched check has as many results as any status may ask for.
 	Settled bool `json:"-"`
 	// NoDataGrace is how long "no data" may last before it is worth telling.
@@ -55,13 +63,16 @@ type Monitor struct {
 	now func() time.Time
 	// Record, if set before the first report, takes every accepted result.
 	Record func(check int64, at time.Time, ms float64, ok bool)
+	// Release, if set, is told that a status set by hand until data returns is over.
+	Release func(service int64)
 
-	mu       sync.Mutex
-	defs     []status.Status
-	groups   []db.Group
-	services []db.Service
-	runs     map[int64]*run
-	windows  []db.Maintenance
+	mu        sync.Mutex
+	defs      []status.Status
+	groups    []db.Group
+	services  []db.Service
+	runs      map[int64]*run
+	windows   []db.Maintenance
+	incidents []db.Incident
 }
 
 func New(now func() time.Time) *Monitor {
@@ -96,10 +107,112 @@ func (m *Monitor) SetMaintenance(windows []db.Maintenance) {
 	m.windows = windows
 }
 
-func (m *Monitor) maintained(service int64, now time.Time) bool {
-	return slices.ContainsFunc(m.windows, func(w db.Maintenance) bool {
-		return w.Start <= now.Unix() && now.Unix() < w.End && slices.Contains(w.Services, service)
-	})
+// SetIncidents takes the incidents; unresolved ones may hold statuses.
+func (m *Monitor) SetIncidents(incidents []db.Incident) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.incidents = incidents
+}
+
+// affected returns how services names the service, if it does.
+func affected(services []db.Affected, service int64) (db.Affected, bool) {
+	i := slices.IndexFunc(services, func(a db.Affected) bool { return a.ID == service })
+	if i < 0 {
+		return db.Affected{}, false
+	}
+	return services[i], true
+}
+
+func (m *Monitor) defined(id int64) bool {
+	return id != 0 && slices.ContainsFunc(m.defs, func(d status.Status) bool { return d.ID == id })
+}
+
+// pin puts on state what an incident, announced work or the admin's own hand
+// holds on the service, in that order.
+func (m *Monitor) pin(state *ServiceState, s db.Service, now time.Time) {
+	var held []int64
+	told := map[int64]string{}
+	for _, i := range m.incidents {
+		a, ok := affected(i.Services, s.ID)
+		if !ok || i.Resolved() || !m.defined(a.Status) {
+			continue
+		}
+		held = append(held, a.Status)
+		told[a.Status] = i.Title
+		if len(i.Updates) > 0 && i.Updates[0].Text != "" {
+			told[a.Status] += ": " + i.Updates[0].Text
+		}
+	}
+	// Of several incidents the worst is shown.
+	if worst := status.Combine("all", m.defs, held); worst != 0 {
+		state.Status, state.Source, state.Detail = worst, "incident", told[worst]
+		return
+	}
+	for _, w := range m.windows {
+		a, ok := affected(w.Services, s.ID)
+		if !ok || !w.Active(now.Unix()) {
+			continue
+		}
+		state.Status, state.Source, state.Maintenance, state.Detail = a.Status, "maintenance", true, w.Description
+		if !m.defined(state.Status) {
+			if i := slices.IndexFunc(m.defs, func(d status.Status) bool { return d.Builtin == "maintenance" }); i >= 0 {
+				state.Status = m.defs[i].ID
+			}
+		}
+		if next, ok := w.Next(now.Unix()); ok && next.Message != "" {
+			state.Detail = next.Message
+		}
+		return
+	}
+	if m.defined(s.Manual) {
+		state.Status, state.Source = s.Manual, "manual"
+	}
+}
+
+// why names what a check saw that gave it its status. It carries no address and no error text.
+func (m *Monitor) why(id int64, last *status.Observation) (cause, detail string) {
+	i := slices.IndexFunc(m.defs, func(d status.Status) bool { return d.ID == id })
+	if i < 0 || last == nil {
+		return "", ""
+	}
+	switch m.defs[i].Condition.Kind {
+	case status.Failure, status.Code:
+		if last.Code != 0 {
+			return "code", strconv.Itoa(last.Code)
+		}
+		return "noanswer", ""
+	case status.Slower:
+		return "slow", ""
+	case status.Expiring:
+		return "cert", ""
+	}
+	return "", ""
+}
+
+// release takes a status set by hand off the services whose checks answer well again.
+func (m *Monitor) release(now time.Time) (released []int64) {
+	for i, s := range m.services {
+		if s.Manual == 0 || !s.ManualUntilData {
+			continue
+		}
+		var states []int64
+		for _, c := range s.Checks {
+			var state int64
+			if r := m.runs[c.ID]; len(r.history) > 0 && now.Sub(r.history[len(r.history)-1].At) <= r.stale() {
+				state = r.state
+			}
+			states = append(states, state)
+		}
+		combined := status.Combine(s.Rule, m.defs, states)
+		if !slices.ContainsFunc(m.defs, func(d status.Status) bool { return d.ID == combined && d.Effect == status.OK }) {
+			continue
+		}
+		// The slice is the caller's of Load; change a copy.
+		m.services = slices.Clone(m.services)
+		m.services[i].Manual, m.services[i].ManualUntilData = 0, false
+		released = append(released, s.ID)
+	}
+	return released
 }
 
 // Specs lists the checks an agent has to run, in page order.
@@ -123,8 +236,18 @@ func (m *Monitor) Specs(agent string) []*viyv1.CheckSpec {
 // Report takes results from an agent; offset moves its clock onto ours.
 func (m *Monitor) Report(agent string, results []*viyv1.CheckResult, offset time.Duration) {
 	now := m.now()
+	var released []int64
+	defer func() {
+		if m.Release != nil {
+			for _, id := range released {
+				m.Release(id)
+			}
+		}
+	}()
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	// Deferred after the unlock above, so it runs while the lock is still held.
+	defer func() { released = m.release(now) }()
 	for _, res := range results {
 		r := m.runs[res.Id]
 		// An agent speaks only for its own checks, and only for their current form.
@@ -182,6 +305,7 @@ func (m *Monitor) Snapshot(capable map[string]bool) Snapshot {
 	for _, s := range m.services {
 		state := ServiceState{ID: s.ID, Service: s, Checks: []CheckState{}, Settled: true}
 		var ids []int64
+		last := map[int64]*status.Observation{} // by the status a check shows
 		for _, c := range s.Checks {
 			r := m.runs[c.ID]
 			cs := CheckState{ID: c.ID}
@@ -212,13 +336,21 @@ func (m *Monitor) Snapshot(capable map[string]bool) Snapshot {
 				}
 			}
 			state.Checks = append(state.Checks, cs)
+			last[cs.Status] = cs.Last
 			ids = append(ids, cs.Status)
 		}
 		state.Status = status.Combine(s.Rule, m.defs, ids)
 		if state.NoDataGrace == 0 {
 			state.NoDataGrace = time.Minute
 		}
-		state.Maintenance = m.maintained(s.ID, now)
+		state.Auto = state.Status
+		m.pin(&state, s, now)
+		if state.Source == "" {
+			state.Cause, state.Detail = m.why(state.Status, last[state.Status])
+		} else {
+			// What is set by hand needs no more results to be sure of.
+			state.Cause, state.Settled = state.Source, true
+		}
 		out.Services = append(out.Services, state)
 		if !state.Maintenance {
 			all = append(all, state.Status)

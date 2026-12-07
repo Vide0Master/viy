@@ -91,7 +91,7 @@ func TestEventsKeepTheStateBeforeTheWindow(t *testing.T) {
 	if err := d.SaveService(ctx, &s); err != nil {
 		t.Fatal(err)
 	}
-	for _, e := range []Event{{s.ID, 1, "ok", 10}, {s.ID, 2, "outage", 20}, {s.ID, 1, "ok", 30}} {
+	for _, e := range []Event{{Service: s.ID, Status: 1, Effect: "ok", At: 10}, {Service: s.ID, Status: 2, Effect: "outage", At: 20}, {Service: s.ID, Status: 1, Effect: "ok", At: 30}} {
 		if err := d.AddEvent(ctx, e); err != nil {
 			t.Fatal(err)
 		}
@@ -104,7 +104,7 @@ func TestEventsKeepTheStateBeforeTheWindow(t *testing.T) {
 	if err != nil || last[s.ID].At != 30 {
 		t.Fatalf("%+v %v", last, err)
 	}
-	if err := d.AddEvent(ctx, Event{999, 1, "ok", 40}); err != nil {
+	if err := d.AddEvent(ctx, Event{Service: 999, Status: 1, Effect: "ok", At: 40}); err != nil {
 		t.Fatal("a service deleted meanwhile is simply not recorded", err)
 	}
 	if err := d.DeleteService(ctx, s.ID); err != nil {
@@ -194,7 +194,7 @@ func TestExpiringStatusIsAddedOnce(t *testing.T) {
 		}
 		return out
 	}
-	if got := strings.Join(names(), " "); got != "down slow expiring up nodata" {
+	if got := strings.Join(names(), " "); got != "down slow expiring up maintenance nodata" {
 		t.Fatal(got)
 	}
 	all, _ := d.Statuses(ctx)
@@ -203,7 +203,7 @@ func TestExpiringStatusIsAddedOnce(t *testing.T) {
 	}
 	d.Close()
 	d = open(t, path)
-	if got := strings.Join(names(), " "); got != "down slow up nodata" {
+	if got := strings.Join(names(), " "); got != "down slow up maintenance nodata" {
 		t.Fatal(got)
 	}
 }
@@ -218,7 +218,7 @@ func TestPruneForgetsOldRecords(t *testing.T) {
 	}
 	incident := func(title string, at int64, stage string) {
 		t.Helper()
-		if err := d.CreateIncident(ctx, &Incident{Title: title, Services: []int64{busy}}, Update{At: at, Stage: stage}); err != nil {
+		if err := d.CreateIncident(ctx, &Incident{Title: title, Services: []Affected{{ID: busy}}}, Update{At: at, Stage: stage}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -226,7 +226,7 @@ func TestPruneForgetsOldRecords(t *testing.T) {
 	incident("still open", 100, "monitoring")
 	incident("just over", 5000, "resolved")
 	for _, end := range []int64{200, 9000} {
-		if err := d.SaveMaintenance(ctx, &Maintenance{Description: "work", Start: 100, End: end, Services: []int64{silent}}); err != nil {
+		if err := d.SaveMaintenance(ctx, &Maintenance{Description: "work", Start: 100, Deadlines: []Deadline{{At: end}}, Services: []Affected{{ID: silent}}}); err != nil {
 			t.Fatal(err)
 		}
 	}

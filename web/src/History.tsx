@@ -1,7 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router'
 import { errorCode, request, type ErrorCode, type HistorySettings, type PastEvents, type PublicService, type ServiceHistory } from './api'
-import { Chart, DayBars, SpanPicker, type Span } from './Chart'
+import { Chart, SpanPicker, type Span } from './Chart'
+import { DayBars } from './DayBars'
 import { IncidentCard } from './Incidents'
 import { languages, type Language } from './i18n'
 import { ServiceLogo } from './ServiceLogo'
@@ -59,10 +60,10 @@ export function ServicePage({ language }: { language: Language }) {
           <div className="flex flex-wrap items-center gap-3">
             <ServiceLogo service={{ ...data, id: Number(id) }} />
             <h1 className="min-w-0 flex-1 text-xl font-semibold break-words">{named(data, language)}</h1>
-            <StatusBadge status={data.maintenance ? maintenanceLook : look(data.status)} language={language} />
+            <StatusBadge status={look(data.status)} language={language} />
           </div>
           <Chart t={t} locale={language} points={data.points} span={span} unit={t.ms} label={t.history.responseTime} />
-          <DayBars t={t} days={data.days} uptime={data.uptime} />
+          <DayBars language={language} statuses={data.statuses} days={data.days} uptime={data.uptime} />
           <h2 className="text-lg font-semibold">{t.history.changes}</h2>
           {data.events.length === 0 && <p className="text-slate-500">{t.history.noChanges}</p>}
           <ul className="flex flex-col gap-1 text-sm">
@@ -132,7 +133,7 @@ export function ServiceHistoryPage({ id, language, onSessionLost }: { id: string
       {data && (
         <>
           <h1 className="text-xl font-semibold break-words">{named(data, language)}</h1>
-          <DayBars t={t} days={data.days} uptime={data.uptime} />
+          <DayBars language={language} statuses={data.statuses} days={data.days} uptime={data.uptime} />
           {data.checks.map((c) => (
             <Chart key={c.id} t={t} locale={language} points={c.points} span={span} unit={t.ms} label={`${c.type.toUpperCase()} ${c.target} · ${c.agent || t.noAgent}`} />
           ))}

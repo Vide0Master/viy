@@ -61,6 +61,9 @@ type Service struct {
 	Name string `json:"name"`
 	// Translations of the name; languages without one show Name.
 	Translations map[string]string `json:"translations,omitempty"`
+	// Manual is a status set by hand, 0 for none; SetManual alone changes it.
+	Manual          int64 `json:"manual,omitempty"`
+	ManualUntilData bool  `json:"manualUntilData,omitempty"`
 	// Logo and LogoDark are the versions of its pictures, kept apart from the service.
 	Logo     string `json:"logo,omitempty"`
 	LogoDark string `json:"logoDark,omitempty"`
@@ -173,7 +176,7 @@ func (d *DB) Services(ctx context.Context) ([]Service, error) {
 	err := each(ctx, d.SQL, func(r *sql.Rows) error {
 		s := Service{Checks: []Check{}}
 		var translations string
-		if err := r.Scan(&s.ID, &s.Name, &translations, &s.Group, &s.Rule, &s.View, &s.Logo, &s.LogoDark); err != nil {
+		if err := r.Scan(&s.ID, &s.Name, &translations, &s.Group, &s.Rule, &s.View, &s.Logo, &s.LogoDark, &s.Manual, &s.ManualUntilData); err != nil {
 			return err
 		}
 		at[s.ID] = len(out)
@@ -181,7 +184,7 @@ func (d *DB) Services(ctx context.Context) ([]Service, error) {
 		return fromJSON(translations, &out[len(out)-1].Translations)
 	}, `SELECT id, name, translations, coalesce(group_id, 0), rule, view,
 		coalesce((SELECT version FROM images WHERE kind = 'service-' || services.id), ''),
-		coalesce((SELECT version FROM images WHERE kind = 'serviceDark-' || services.id), '')
+		coalesce((SELECT version FROM images WHERE kind = 'serviceDark-' || services.id), ''), manual, manual_until_data
 		FROM services ORDER BY position, id`)
 	if err != nil {
 		return nil, err
@@ -377,4 +380,14 @@ func checkOverrides(ctx context.Context, tx *sql.Tx, c *Check, bad func(string) 
 		c.Overrides = kept
 	}
 	return nil
+}
+
+// SetManual puts a status on a service by hand; 0 takes it off.
+func (d *DB) SetManual(ctx context.Context, service, status int64, untilData bool) error {
+	return d.tx(ctx, func(tx *sql.Tx) error {
+		if err := settable(ctx, tx, status, false); err != nil {
+			return err
+		}
+		return affected(tx.ExecContext(ctx, `UPDATE services SET manual = ?, manual_until_data = ? WHERE id = ?`, status, untilData && status != 0, service))
+	})
 }

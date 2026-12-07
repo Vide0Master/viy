@@ -25,18 +25,22 @@ type publicUpdate struct {
 }
 
 type publicMaintenance struct {
-	ID          int64        `json:"id"`
-	Description string       `json:"description"`
-	Start       int64        `json:"start"` // unix milliseconds
-	End         int64        `json:"end"`
-	Services    []publicName `json:"services"`
+	ID          int64  `json:"id"`
+	Description string `json:"description"`
+	Start       int64  `json:"start"` // unix milliseconds
+	// End is the deadline now awaited, 0 for none; Message is what goes with it,
+	// and Extended says an earlier one was missed.
+	End      int64        `json:"end"`
+	Message  string       `json:"message,omitempty"`
+	Extended bool         `json:"extended,omitempty"`
+	Services []publicName `json:"services"`
 }
 
-// names turns service ids into what the page calls them.
-func names(s monitor.Snapshot, ids []int64) []publicName {
+// names turns affected services into what the page calls them.
+func names(s monitor.Snapshot, affected []db.Affected) []publicName {
 	out := []publicName{}
 	for _, service := range s.Services {
-		if slices.Contains(ids, service.ID) {
+		if slices.ContainsFunc(affected, func(a db.Affected) bool { return a.ID == service.ID }) {
 			out = append(out, nameOf(service.Service))
 		}
 	}
@@ -63,7 +67,7 @@ func (o Options) incidents(ctx context.Context, s monitor.Snapshot, want func(db
 	return out, nil
 }
 
-func resolved(i db.Incident) bool { return i.Updates[0].Stage == "resolved" }
+func resolved(i db.Incident) bool { return i.Resolved() }
 
 // announced lists the maintenance that is going on or still to come.
 func (o Options) announced(ctx context.Context, s monitor.Snapshot, now time.Time) ([]publicMaintenance, error) {
@@ -73,15 +77,19 @@ func (o Options) announced(ctx context.Context, s monitor.Snapshot, now time.Tim
 	}
 	out := []publicMaintenance{}
 	for _, m := range all {
-		if m.End > now.Unix() {
-			out = append(out, publicMaintenance{m.ID, m.Description, m.Start * 1000, m.End * 1000, names(s, m.Services)})
+		if m.End != 0 && m.End <= now.Unix() {
+			continue
 		}
+		p := publicMaintenance{ID: m.ID, Description: m.Description, Start: m.Start * 1000, Services: names(s, m.Services)}
+		if next, ok := m.Next(now.Unix()); ok {
+			p.End, p.Message, p.Extended = next.At*1000, next.Message, next != m.Deadlines[0]
+		}
+		out = append(out, p)
 	}
 	return out, nil
 }
 
 func (c *changer) incidentRoutes(mux *http.ServeMux) {
-	// Windows change what the monitor shows; incidents are only text.
 	resource(c, mux, "maintenance", func(id int64, v *db.Maintenance) { v.ID = id }, c.DB.SaveMaintenance, c.DB.DeleteMaintenance)
 	mux.Handle("GET /api/incidents", c.protect(func(w http.ResponseWriter, r *http.Request) {
 		incidents, err := c.DB.Incidents(r.Context())
@@ -105,7 +113,9 @@ func (c *changer) incidentRoutes(mux *http.ServeMux) {
 		if !decode(w, r, maxConfigBody, &body) {
 			return
 		}
-		if err := c.DB.CreateIncident(r.Context(), &body.Incident, db.Update{At: time.Now().Unix(), Stage: body.Stage, Text: body.Text}); err != nil {
+		if err := c.change(r.Context(), func(ctx context.Context) error {
+			return c.DB.CreateIncident(ctx, &body.Incident, db.Update{At: time.Now().Unix(), Stage: body.Stage, Text: body.Text})
+		}); err != nil {
 			writeError(w, err)
 			return
 		}
@@ -125,17 +135,20 @@ func (c *changer) incidentRoutes(mux *http.ServeMux) {
 		var body db.Incident
 		if decode(w, r, maxConfigBody, &body) {
 			body.ID = id
-			c.finish(w, c.DB.SaveIncident(r.Context(), &body))
+			c.finish(w, c.change(r.Context(), func(ctx context.Context) error { return c.DB.SaveIncident(ctx, &body) }))
 		}
 	}))
 	mux.Handle("POST /api/incidents/{id}/updates", withID(func(r *http.Request, w http.ResponseWriter, id int64) {
 		var body db.Update
 		if decode(w, r, maxConfigBody, &body) {
 			body.At = time.Now().Unix()
-			c.finish(w, c.DB.AddUpdate(r.Context(), id, body))
+			c.finish(w, c.change(r.Context(), func(ctx context.Context) error { return c.DB.AddUpdate(ctx, id, body) }))
 		}
 	}))
 	mux.Handle("DELETE /api/incidents/{id}", withID(func(r *http.Request, w http.ResponseWriter, id int64) {
-		c.finish(w, c.DB.DeleteIncident(r.Context(), id))
+		c.finish(w, c.change(r.Context(), func(ctx context.Context) error { return c.DB.DeleteIncident(ctx, id) }))
+	}))
+	mux.Handle("POST /api/maintenance/{id}/finish", withID(func(r *http.Request, w http.ResponseWriter, id int64) {
+		c.finish(w, c.change(r.Context(), func(ctx context.Context) error { return c.DB.FinishMaintenance(ctx, id, time.Now().Unix()) }))
 	}))
 }

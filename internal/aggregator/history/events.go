@@ -60,13 +60,22 @@ func (t *Tracker) Step(ctx context.Context, s monitor.Snapshot) error {
 	for _, service := range s.Services {
 		id := service.ID
 		last, known := t.last[id]
+		effect := ""
+		if i := slices.IndexFunc(s.Defs, func(d status.Status) bool { return d.ID == service.Status }); i >= 0 {
+			effect = string(s.Defs[i].Effect)
+		}
+		event := db.Event{Service: id, Status: service.Status, Effect: effect, At: now.Unix(), Cause: service.Cause, Detail: service.Detail}
 		if service.Maintenance {
+			// "maintenance" is no effect Days counts, so the window spares the uptime.
+			event.Effect = "maintenance"
+		}
+		if service.Source != "" {
 			delete(t.noData, id)
-			if known && last.Status == db.UnderMaintenance {
+			// What is said about it matters as much as the status itself.
+			if known && last.Status == event.Status && last.Effect == event.Effect && last.Cause == event.Cause && last.Detail == event.Detail {
 				continue
 			}
-			// "maintenance" is no effect Days counts, so the window spares the uptime.
-			if err := t.record(ctx, db.Event{Service: id, Status: db.UnderMaintenance, Effect: "maintenance", At: now.Unix()}); err != nil {
+			if err := t.record(ctx, event); err != nil {
 				return err
 			}
 			continue
@@ -90,14 +99,11 @@ func (t *Tracker) Step(ctx context.Context, s monitor.Snapshot) error {
 			continue
 		}
 		delete(t.noData, id)
-		effect := ""
-		if i := slices.IndexFunc(s.Defs, func(d status.Status) bool { return d.ID == service.Status }); i >= 0 {
-			effect = string(s.Defs[i].Effect)
-		}
-		if known && last.Status == service.Status && last.Effect == effect {
+		held := last.Cause == "incident" || last.Cause == "maintenance" || last.Cause == "manual"
+		if known && !held && last.Status == service.Status && last.Effect == effect {
 			continue
 		}
-		if err := t.record(ctx, db.Event{Service: id, Status: service.Status, Effect: effect, At: now.Unix()}); err != nil {
+		if err := t.record(ctx, event); err != nil {
 			return err
 		}
 	}
@@ -126,6 +132,39 @@ type Day struct {
 	Up       int64  `json:"up"`
 	Degraded int64  `json:"degraded"`
 	Down     int64  `json:"down"`
+	Parts    []Part `json:"parts,omitempty"` // in order; none before the first event
+}
+
+// Part is a stretch of one day, in seconds from its start.
+type Part struct {
+	From   int64  `json:"from"`
+	To     int64  `json:"to"`
+	Status int64  `json:"status"` // 0 is no data
+	Cause  string `json:"cause,omitempty"`
+	Detail string `json:"detail,omitempty"`
+}
+
+// maxParts bounds what a flapping service sends and a bar can show.
+const maxParts = 48
+
+func addPart(parts []Part, p Part) []Part {
+	if n := len(parts); n > 0 && parts[n-1].To == p.From && parts[n-1].Status == p.Status && parts[n-1].Cause == p.Cause && parts[n-1].Detail == p.Detail {
+		parts[n-1].To = p.To
+		return parts
+	}
+	parts = append(parts, p)
+	if len(parts) <= maxParts {
+		return parts
+	}
+	// shortcut: the shortest stretch is swallowed by its neighbour; its seconds stay in the totals.
+	short := 1
+	for i := 2; i < len(parts)-1; i++ {
+		if parts[i].To-parts[i].From < parts[short].To-parts[short].From {
+			short = i
+		}
+	}
+	parts[short-1].To = parts[short].To
+	return slices.Delete(parts, short, short+1)
 }
 
 // Days splits the events of one service, oldest first, into the last days
@@ -145,7 +184,9 @@ func Days(events []db.Event, days int, now time.Time) ([]Day, *float64) {
 		}
 		for from < to {
 			day := (from - first.Unix()) / 86400
-			end := min(to, first.Unix()+(day+1)*86400)
+			start := first.Unix() + day*86400
+			end := min(to, start+86400)
+			out[day].Parts = addPart(out[day].Parts, Part{from - start, end - start, e.Status, e.Cause, e.Detail})
 			switch e.Effect {
 			case "ok":
 				out[day].Up += end - from

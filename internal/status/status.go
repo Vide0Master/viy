@@ -91,6 +91,8 @@ func Builtins() []Status {
 		{Builtin: "slow", Icon: "warning", Color: "#d99a00", Effect: Degraded, Condition: Condition{Kind: Slower, Count: 3, Millis: 800}},
 		{Builtin: "expiring", Icon: "lock", Color: "#d99a00", Effect: Degraded, Condition: Condition{Kind: Expiring, Count: 1, Days: 14}},
 		{Builtin: "up", Icon: "check", Color: "#2fbf71", Effect: OK, Condition: Condition{Kind: Success, Count: 1}},
+		// Announced work: set by the admin, never by a check.
+		{Builtin: "maintenance", Icon: "wrench", Color: "#2a78d6"},
 		{Builtin: noData, Icon: "question", Color: "#8993a4"},
 	}
 }

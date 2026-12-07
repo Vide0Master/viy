@@ -4,6 +4,11 @@ Written by hand: what an owner of a running Viy would notice. Newest first.
 
 ## Unreleased
 
+- Incidents and maintenance set a status for each affected service, which stays until the incident is resolved or the work is finished. A new built-in status, "On maintenance".
+- Maintenance has no fixed end: it takes any number of deadlines, each later one with its own message, or none at all, and can be finished by hand.
+- A status can be set by hand on the "Services" tab, by default until data returns.
+- A day in the uptime bars shows its statuses by colour and time; a click grows the card to say what happened.
+- Popups fade in and out.
 - Drop-down lists look like the rest of the page (in browsers that allow it), and a day in the uptime bars opens a card with its numbers.
 - A new look: soft cards, a frosted header, tabs and settings panel, the theme and language behind round buttons.
 - Services can have a logo (with an optional one for the dark theme) and a name in English, Ukrainian and Russian. Behind a reverse proxy raise `client_max_body_size` to 64m.

@@ -32,7 +32,7 @@ export function Statuses({ language, statuses, act, onSaved }: Props) {
       {open === s.id && (
         <>
           {editor(s)}
-          {s.builtin !== 'down' && s.builtin !== 'up' && s.builtin !== 'nodata' && (
+          {s.builtin !== 'down' && s.builtin !== 'up' && s.builtin !== 'nodata' && s.builtin !== 'maintenance' && (
             <div className="flex flex-wrap">
               <ConfirmButton t={t} label={t.remove} question={t.removeStatus}
                 onYes={() => { setOpen(undefined); void act(() => request('DELETE', `/api/statuses/${s.id}`)) }} />
@@ -125,7 +125,7 @@ function StatusEditor({ language, status, onClose, onSaved }: { language: Langua
         <input type="color" className="h-10 w-20 cursor-pointer" value={draft.color} onChange={(e) => set({ color: e.target.value })} />
         {hint('color')}
       </label>
-      {draft.builtin !== 'nodata' && (
+      {draft.builtin !== 'nodata' && draft.builtin !== 'maintenance' && (
         <>
           <label className={label}>
             {t.effect}

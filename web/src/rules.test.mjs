@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { dayUptime, named, contrast, darkPage, outputSize, themeColors, flat, moveService, placeOf, reordered, adminPlace, pending, words, fromLocalInput, toLocalInput, bindCommand, buildOf, compareUrl, dayLevel, daysLeft, memorySize, groupByDay, differs, niceTop, segments, stepOf, newStatus, parseNotes, passwordMayTravel, readComparison, screen } from './rules.ts'
+import { dayUptime, named, contrast, darkPage, outputSize, themeColors, flat, moveService, placeOf, reordered, adminPlace, pending, words, fromLocalInput, toLocalInput, bindCommand, buildOf, compareUrl, daySpans, daysLeft, memorySize, groupByDay, differs, niceTop, segments, stepOf, newStatus, parseNotes, passwordMayTravel, readComparison, screen } from './rules.ts'
 
 // "/" is what a guest sees, signed in or not; the password form and the controls exist only at "/admin".
 test('which screen an address shows', () => {
@@ -74,9 +74,10 @@ test('the branch an agent was built on does not make it differ', () => {
   assert.equal(differs('0.0.1-dev.68+abc1234.dev', '0.0.1-dev.68+fff9999.dev'), true)
 })
 
-test('the colour of a day is its worst known state', () => {
-  const day = (up, degraded, down) => dayLevel({ date: 'd', up, degraded, down })
-  assert.deepEqual([day(0, 0, 0), day(100, 0, 0), day(100, 5, 0), day(100, 5, 1)], ['none', 'up', 'degraded', 'down'])
+test('the unknown stretches of a day are filled in', () => {
+  const p = (from, to, status = 3) => ({ from, to, status })
+  assert.deepEqual(daySpans(), [])
+  assert.deepEqual(daySpans([p(600, 700), p(900, 1000)]), [p(0, 600, 0), p(600, 700), p(700, 900, 0), p(900, 1000)])
 })
 
 // A gap is a stretch nobody measured; a line across it would invent values.

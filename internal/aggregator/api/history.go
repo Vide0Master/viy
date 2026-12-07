@@ -94,6 +94,15 @@ func (o Options) publicEvents(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"statuses": usedStatuses(s, used), "events": past, "incidents": incidents})
 }
 
+// inDays marks the statuses the days name.
+func inDays(used map[int64]bool, h serviceHistory) {
+	for _, d := range h.Days {
+		for _, p := range d.Parts {
+			used[p.Status] = true
+		}
+	}
+}
+
 // usedStatuses describes the statuses named in events; 0 stands for "no data".
 func usedStatuses(s monitor.Snapshot, used map[int64]bool) []publicStatus {
 	out := []publicStatus{}
@@ -129,13 +138,17 @@ func (o Options) publicHistory(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	services := map[string]serviceHistory{}
-	for _, s := range o.snapshot().Services {
+	snapshot := o.snapshot()
+	used := map[int64]bool{}
+	for _, s := range snapshot.Services {
 		if s.Service.View == "history" {
-			services[strconv.FormatInt(s.ID, 10)] = bars(events[s.ID], settings.PageDays, now)
+			b := bars(events[s.ID], settings.PageDays, now)
+			inDays(used, b)
+			services[strconv.FormatInt(s.ID, 10)] = b
 		}
 	}
 	w.Header().Set("Cache-Control", "no-store")
-	writeJSON(w, http.StatusOK, map[string]any{"pageDays": settings.PageDays, "services": services})
+	writeJSON(w, http.StatusOK, map[string]any{"pageDays": settings.PageDays, "services": services, "statuses": usedStatuses(snapshot, used)})
 }
 
 // find returns the service the address names.
@@ -194,6 +207,7 @@ func (o Options) publicService(w http.ResponseWriter, r *http.Request) {
 		out.Status = s.Defs[i].ID
 		used[out.Status] = true
 	}
+	inDays(used, out.serviceHistory)
 	out.Statuses = usedStatuses(s, used)
 	w.Header().Set("Cache-Control", "no-store")
 	writeJSON(w, http.StatusOK, out)
@@ -204,7 +218,7 @@ func (o Options) historyRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/public/services/{id}", o.publicService)
 	mux.HandleFunc("GET /api/public/events", o.publicEvents)
 	mux.Handle("GET /api/services/{id}/history", o.protect(func(w http.ResponseWriter, r *http.Request) {
-		_, service := o.find(r)
+		snapshot, service := o.find(r)
 		if service == nil {
 			writeError(w, db.ErrNotFound)
 			return
@@ -223,11 +237,15 @@ func (o Options) historyRoutes(mux *http.ServeMux) {
 			writeError(w, err)
 			return
 		}
+		behind := bars(events[service.ID], settings.PageDays, now)
+		used := map[int64]bool{}
+		inDays(used, behind)
 		writeJSON(w, http.StatusOK, struct {
 			publicName
 			Checks []checkHistory `json:"checks"`
 			serviceHistory
-		}{nameOf(service.Service), checks, bars(events[service.ID], settings.PageDays, now)})
+			Statuses []publicStatus `json:"statuses"`
+		}{nameOf(service.Service), checks, behind, usedStatuses(snapshot, used)})
 	}))
 	mux.Handle("GET /api/agents/{agent}/history", o.protect(func(w http.ResponseWriter, r *http.Request) {
 		points, err := o.points(r, db.AgentSeries(r.PathValue("agent"), r.URL.Query().Get("metric")))

@@ -250,7 +250,7 @@ func TestReorder(t *testing.T) {
 	if err := d.Reorder(ctx, "statuses", ids); err != nil {
 		t.Fatal(err)
 	}
-	if got := statuses(t, d); got[0].Builtin != "up" || got[4].Builtin != "nodata" {
+	if got := statuses(t, d); got[0].Builtin != "up" || got[4].Builtin != "maintenance" || got[5].Builtin != "nodata" {
 		t.Fatalf("%+v", got)
 	}
 }
@@ -270,7 +270,7 @@ func TestOldDatabaseOpens(t *testing.T) {
 	}
 	_ = old.Close()
 	d := open(t, path)
-	if names, err := d.Agents(ctx); err != nil || len(names) != 1 || len(statuses(t, d)) != 5 || len(services(t, d)) != 0 {
+	if names, err := d.Agents(ctx); err != nil || len(names) != 1 || len(statuses(t, d)) != 6 || len(services(t, d)) != 0 {
 		t.Fatal(names, err)
 	}
 }

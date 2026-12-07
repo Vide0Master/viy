@@ -2,6 +2,7 @@ package history
 
 import (
 	"math"
+	"reflect"
 	"testing"
 	"time"
 
@@ -142,7 +143,7 @@ func TestDays(t *testing.T) {
 		{Date: "2026-12-06", Up: 6 * 3600},
 	}
 	for i := range want {
-		if days[i] != want[i] {
+		if !reflect.DeepEqual(totals(days[i]), want[i]) {
 			t.Fatalf("%+v", days)
 		}
 	}
@@ -158,3 +159,6 @@ func TestDays(t *testing.T) {
 		t.Fatal(*uptime)
 	}
 }
+
+// totals is a day without its parts.
+func totals(d Day) Day { d.Parts = nil; return d }

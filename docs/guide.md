@@ -88,7 +88,9 @@ Whoever controls the aggregator controls the agent: it can make the agent connec
 
 Each check has its own agent, interval (5–3600 s, default 30) and timeout (1–60 s, default 5).
 
-Statuses are checked from top to bottom, and a check takes the first one whose condition holds: it passes, fails, is slower than a limit, or returns a listed HTTP code, a number of times in a row. The built-in ones are Down (3 failures), Slow (over 800 ms, 3 times), Certificate expires soon (fewer than 14 days, for TLS and HTTPS checks) and Operational. You can change their names, icons, colours and conditions, add your own, and override thresholds for a single check. "No data" is shown whenever there are no fresh results.
+Statuses are checked from top to bottom, and a check takes the first one whose condition holds: it passes, fails, is slower than a limit, or returns a listed HTTP code, a number of times in a row. The built-in ones are Down (3 failures), Slow (over 800 ms, 3 times), Certificate expires soon (fewer than 14 days, for TLS and HTTPS checks) and Operational, plus "On maintenance", which checks never set. You can change their names, icons, colours and conditions, add your own, and override thresholds for a single check. "No data" is shown whenever there are no fresh results.
+
+A status can also be set by hand: click the status of a service on the "Services" tab. This works when there are no results at all. By default it is removed as soon as the checks pass again. An incident or maintenance that names the service takes precedence.
 
 Groups, services and statuses are ordered by dragging the handle beside them: with a mouse, a finger, or the keyboard (space picks up, arrows move, space drops). A service can be dragged into another group. The order of the statuses is their priority.
 
@@ -110,13 +112,18 @@ Behind a reverse proxy, allow request bodies of 64 MB (`client_max_body_size` in
 
 ## History
 
-Visitors see uptime bars for 30, 60 or 90 days (chosen under "History" at `/admin`) and, per service, a graph of the response time for 5 minutes to 90 days. A service can be set to show its status only. Every result is kept for 5 minutes, one point a minute for an hour, and one point an hour for as many days as set there. Once an hour everything older than that is deleted: the hours, the status changes (the last one of each service before that edge stays), resolved incidents with their updates, ended maintenance and the copies made before a restore. Open incidents stay until resolved. The finer points live in memory and are saved to `data/history.gob` on a normal stop. After a restart services show "No data" until new results arrive. Uptime is the share of known time a service was not down; days are counted in UTC.
+Visitors see uptime bars for 30, 60 or 90 days (chosen under "History" at `/admin`) and, per service, a graph of the response time for 5 minutes to 90 days. A service can be set to show its status only. Every result is kept for 5 minutes, one point a minute for an hour, and one point an hour for as many days as set there. Once an hour everything older than that is deleted: the hours, the status changes (the last one of each service before that edge stays), resolved incidents with their updates, ended maintenance and the copies made before a restore. Open incidents stay until resolved. The finer points live in memory and are saved to `data/history.gob` on a normal stop. After a restart services show "No data" until new results arrive. Uptime is the share of known time a service was not down; days are counted in UTC. Each bar is coloured by the statuses of its day; point at it for the times, click it (or press Enter) for what happened.
 
 `/events` lists past status changes and resolved incidents.
 
 ## Incidents and maintenance
 
-An incident has a title, affected services and a series of updates; its latest update gives the stage. Unresolved incidents are shown under the banner. A maintenance window has a description, a start, an end and services: meanwhile they are shown "Under maintenance", Telegram says nothing about them and their downtime does not count against uptime. What is still broken when the window ends is reported then. Titles and texts are shown to visitors as typed, in one language.
+An incident has a title, affected services and a series of updates; its latest update gives the stage. Unresolved incidents are shown under the banner. For each service choose the status it shows until the incident is resolved, or leave it "By checks".
+
+Maintenance has a description, a start, services with a status each ("On maintenance" unless you choose another) and deadlines. The page shows the first deadline; once it passes, the next one with its message; after the last one the maintenance ends. Without deadlines it lasts until you press "Finish now". Maintenance does not count against uptime; a status set by an incident or by hand does.
+
+While an incident or maintenance holds a status, Telegram says nothing about the service; what is still broken afterwards is reported then. If several apply, an incident wins over maintenance (the worst of several incidents), and both win over a status set by hand. Titles and texts are shown to visitors as typed, in one language. The text of an incident update and of a deadline message also appears in the history of the day.
+
 
 ## Mail and password reset
 

@@ -4,6 +4,7 @@ import { ConfirmButton } from './Groups'
 import { languages, type Language } from './i18n'
 import { ImageField } from './ImageField'
 import { LocalizedInput } from './LocalizedInput'
+import { leave } from './leave'
 import { daysLeft, memorySize } from './rules'
 import { StatusBadge, statusName } from './StatusBadge'
 
@@ -27,6 +28,7 @@ type Props = {
 export function ServicePanel({ language, service, config, agents, live, onClose, onSaved, onChanged }: Props) {
   const t = languages[language]
   const dialog = useRef<HTMLDialogElement>(null)
+  const close = () => void leave(dialog.current).then(onClose)
   const [draft, setDraft] = useState(service)
   const [error, setError] = useState<{ code: ErrorCode; field: string }>()
   const [busy, setBusy] = useState(false)
@@ -55,6 +57,7 @@ export function ServicePanel({ language, service, config, agents, live, onClose,
     setError(undefined)
     try {
       await action()
+      await leave(dialog.current)
       onSaved()
     } catch (err) {
       setError({ code: errorCode(err), field: err instanceof ApiError ? err.field : '' })
@@ -88,12 +91,12 @@ export function ServicePanel({ language, service, config, agents, live, onClose,
   )
 
   return (
-    <dialog ref={dialog} onClose={onClose} aria-label={t.settings}
+    <dialog ref={dialog} onClose={onClose} onCancel={(e) => { e.preventDefault(); close() }} aria-label={t.settings}
       className="glass fixed inset-y-2 right-2 left-auto m-0 h-auto max-h-none w-[calc(100%-1rem)] max-w-md overflow-y-auto rounded-3xl bg-card/85 p-5 text-slate-800 backdrop:bg-slate-900/30">
       <form onSubmit={save} noValidate className="flex flex-col gap-4">
         <div className="flex items-center gap-2">
           <h2 className="min-w-0 flex-1 text-lg font-semibold break-words">{service.id ? service.name : t.newService}</h2>
-          <button type="button" className="button-quiet" aria-label={t.close} onClick={onClose}>✕</button>
+          <button type="button" className="button-quiet" aria-label={t.close} onClick={close}>✕</button>
         </div>
         <div className="flex flex-col gap-1">
           <LocalizedInput t={t} label={t.serviceName} value={draft.name} translations={draft.translations} onChange={set} />
@@ -179,7 +182,7 @@ export function ServicePanel({ language, service, config, agents, live, onClose,
               <details open={error?.field === `${at}.overrides` || undefined}>
                 <summary className="cursor-pointer text-sm font-medium">{t.thresholds}</summary>
                 {hint(`${at}.overrides`)}
-                {config.statuses.filter((s) => s.builtin !== 'nodata').map((s) => {
+                {config.statuses.filter((s) => s.builtin !== 'nodata' && s.builtin !== 'maintenance').map((s) => {
                   const own = c.overrides?.[s.id]
                   const label = statusName(s, language)
                   return (

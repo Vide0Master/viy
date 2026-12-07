@@ -48,6 +48,14 @@ CREATE TABLE IF NOT EXISTS cards (message INTEGER NOT NULL, position INTEGER NOT
 
 // added lists the columns that tables of earlier versions lack.
 var added = []struct{ table, column, definition string }{
+	{"incident_services", "status_id", "INTEGER NOT NULL DEFAULT 0"},
+	{"maintenance_services", "status_id", "INTEGER NOT NULL DEFAULT 0"},
+	{"maintenance", "deadlines", "TEXT NOT NULL DEFAULT '[]'"},
+	{"maintenance", "finished", "INTEGER NOT NULL DEFAULT 0"},
+	{"services", "manual", "INTEGER NOT NULL DEFAULT 0"},
+	{"services", "manual_until_data", "INTEGER NOT NULL DEFAULT 0"},
+	{"events", "cause", "TEXT NOT NULL DEFAULT ''"},
+	{"events", "detail", "TEXT NOT NULL DEFAULT ''"},
 	{"services", "translations", "TEXT NOT NULL DEFAULT '{}'"},
 	{"services", "view", "TEXT NOT NULL DEFAULT 'history'"},
 	{"service_groups", "display", "TEXT NOT NULL DEFAULT 'expanded'"},

@@ -4,7 +4,7 @@ import { Agents } from './Agents'
 import { BackupSection } from './Backup'
 import { errorCode, request, type Agent, type Banner, type Config, type ErrorCode, type LiveState, type PublicHistory, type PublicPage, type Service, type Appearance } from './api'
 import { AppearanceSection } from './Appearance'
-import { DayBars } from './Chart'
+import { DayBars } from './DayBars'
 import { ChevronIcon } from './Icons'
 import { ServicesTab } from './ServicesTab'
 import type { Act } from './Groups'
@@ -14,7 +14,7 @@ import { MailSection } from './Mail'
 import { languages, type Language } from './i18n'
 import { Notifications } from './Notifications'
 import { newCheck, ServicePanel } from './ServicePanel'
-import { maintenanceLook, StatusBadge, StatusIcon } from './StatusBadge'
+import { StatusBadge, StatusIcon } from './StatusBadge'
 import { Statuses } from './Statuses'
 import { VersionSection } from './Updates'
 import { ServiceLogo } from './ServiceLogo'
@@ -79,7 +79,7 @@ export function PublicView({ language }: { language: Language }) {
       {page.groups.length === 0 && <p className="text-slate-500">{t.noServices}</p>}
       {page.groups.map((g) => {
         const shown = !g.name || (chosen[g.id] ?? g.open)
-        const worst = g.worst === -1 ? maintenanceLook : page.statuses.find((x) => x.id === g.worst)
+        const worst = page.statuses.find((x) => x.id === g.worst)
         return (
           <section key={g.id} className="card">
             {g.name && (
@@ -102,8 +102,8 @@ export function PublicView({ language }: { language: Language }) {
                       {s.view === 'history'
                         ? <Link className="min-w-0 flex-1 font-medium break-words hover:underline" to={`/services/${s.id}`}>{named(s, language)}</Link>
                         : <span className="min-w-0 flex-1 font-medium break-words">{named(s, language)}</span>}
-                      <StatusBadge status={s.maintenance ? maintenanceLook : page.statuses.find((x) => x.id === s.status)} language={language} />
-                      {s.view === 'history' && days && <div className="basis-full"><DayBars t={t} days={days.days} uptime={days.uptime} /></div>}
+                      <StatusBadge status={page.statuses.find((x) => x.id === s.status)} language={language} />
+                      {s.view === 'history' && days && <div className="basis-full"><DayBars language={language} statuses={past.statuses} days={days.days} uptime={days.uptime} /></div>}
                     </li>
                   )
                 })}
@@ -200,7 +200,7 @@ export function AdminView({ language, version, onSessionLost, look, onLookSaved 
           ? <ServiceHistoryPage key={place.item} id={place.item} language={language} onSessionLost={onSessionLost} />
           : <ServicesTab language={language} config={config} live={live} act={act} reload={reload} onEdit={setEditing}
               onAdd={() => setEditing({ id: 0, name: '', group: 0, rule: 'all', view: 'history', checks: [newCheck(agents[0]?.Name)] })} />)}
-        {place.tab === 'incidents' && <IncidentsSection language={language} services={config.services} />}
+        {place.tab === 'incidents' && <IncidentsSection language={language} services={config.services} statuses={config.statuses} />}
         {place.tab === 'statuses' && <Statuses language={language} statuses={config.statuses} act={act} onSaved={() => void reload()} />}
         {place.tab === 'agents' && (place.item
           ? <AgentPage key={place.item} name={place.item} language={language} onSessionLost={onSessionLost} />

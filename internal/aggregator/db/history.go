@@ -85,7 +85,7 @@ func (d *DB) Prune(ctx context.Context, before int64) error {
 			// An open incident stays however old it is: it is still being told.
 			`DELETE FROM incidents WHERE id IN (SELECT incident_id FROM incident_updates
 				WHERE id IN (SELECT max(id) FROM incident_updates GROUP BY incident_id) AND stage = 'resolved' AND at < ?1)`,
-			`DELETE FROM maintenance WHERE ends_at < ?1`,
+			`DELETE FROM maintenance WHERE ends_at > 0 AND ends_at < ?1`,
 		} {
 			if _, err := tx.ExecContext(ctx, query, before); err != nil {
 				return err
@@ -104,12 +104,16 @@ type Event struct {
 	Status  int64  // 0 is no data, UnderMaintenance is announced work
 	Effect  string // kept with the event, so a deleted status still counts; "" is no data
 	At      int64  // unix seconds
+	// Cause says why: "incident", "maintenance", "manual", or of a check "code",
+	// "noanswer", "slow", "cert"; Detail is what visitors may read about it.
+	Cause  string
+	Detail string
 }
 
 // AddEvent records e; an event of a service deleted meanwhile is dropped.
 func (d *DB) AddEvent(ctx context.Context, e Event) error {
-	_, err := d.SQL.ExecContext(ctx, `INSERT INTO events (service_id, status, effect, at) SELECT id, ?, ?, ? FROM services WHERE id = ?`,
-		e.Status, e.Effect, e.At, e.Service)
+	_, err := d.SQL.ExecContext(ctx, `INSERT INTO events (service_id, status, effect, at, cause, detail) SELECT id, ?, ?, ?, ?, ? FROM services WHERE id = ?`,
+		e.Status, e.Effect, e.At, e.Cause, e.Detail, e.Service)
 	return err
 }
 
@@ -117,10 +121,10 @@ func (d *DB) events(ctx context.Context, where string, args ...any) (map[int64][
 	out := map[int64][]Event{}
 	err := each(ctx, d.SQL, func(r *sql.Rows) error {
 		var e Event
-		err := r.Scan(&e.Service, &e.Status, &e.Effect, &e.At)
+		err := r.Scan(&e.Service, &e.Status, &e.Effect, &e.At, &e.Cause, &e.Detail)
 		out[e.Service] = append(out[e.Service], e)
 		return err
-	}, `SELECT service_id, status, effect, at FROM events WHERE `+where+` ORDER BY at, id`, args...)
+	}, `SELECT service_id, status, effect, at, cause, detail FROM events WHERE `+where+` ORDER BY at, id`, args...)
 	return out, err
 }
 

@@ -12,12 +12,12 @@ func TestIncidentsAndMaintenanceForVisitors(t *testing.T) {
 	e := setup(t)
 	e.register(t)
 	open, _ := e.watched(t, "history")
-	incident := fmt.Sprintf(`{"title":"Broken disk","services":[%d],"stage":"investigating","text":"looking"}`, open)
+	incident := fmt.Sprintf(`{"title":"Broken disk","services":[{"id":%d}],"stage":"investigating","text":"looking"}`, open)
 	e.expect(t, "POST", "/api/incidents", incident, 201, `"id":1`)
 	e.expect(t, "POST", "/api/incidents", `{"title":"t","stage":"nope"}`, 400, `"stage"`)
 	now := time.Now().Unix()
 	window := func(from, to int64) string {
-		return fmt.Sprintf(`{"description":"moving","start":%d,"end":%d,"services":[%d]}`, from, to, open)
+		return fmt.Sprintf(`{"description":"moving","start":%d,"deadlines":[{"at":%d}],"services":[{"id":%d}]}`, from, to, open)
 	}
 	e.expect(t, "POST", "/api/maintenance", window(now-60, now+3600), 201, `"id":1`)
 	e.expect(t, "POST", "/api/maintenance", window(now-7200, now-3600), 201, `"id":2`)

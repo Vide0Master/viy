@@ -4,14 +4,14 @@ import {
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { useState } from 'react'
 import { Link } from 'react-router'
-import { request, type Config, type Group, type LiveState, type Service } from './api'
+import { request, type Config, type Group, type LiveState, type Service, type Status } from './api'
 import { dragAccessibility, useDragItem, useDragSensors } from './Drag'
 import { GroupPanel, type Act } from './Groups'
 import { ChevronIcon, GearIcon } from './Icons'
 import { languages, type Language } from './i18n'
 import { ServiceLogo } from './ServiceLogo'
 import { flat, moveService, named, placeOf, reordered, type Shelf } from './rules'
-import { maintenanceLook, StatusBadge } from './StatusBadge'
+import { StatusBadge, statusName } from './StatusBadge'
 
 type Props = { language: Language; config: Config; live: LiveState; act: Act; reload: () => Promise<void>; onEdit: (s: Service) => void; onAdd: () => void }
 
@@ -98,8 +98,8 @@ export function ServicesTab({ language, config, live, act, reload, onEdit, onAdd
           const service = config.services.find((s) => s.id === id)
           if (!service) return null
           const state = live.services.find((x) => x.id === id)
-          const status = state?.maintenance ? maintenanceLook : config.statuses.find((x) => x.id === state?.status) ?? noData
-          return <ServiceRow key={id} language={language} service={service} status={status} onEdit={onEdit} />
+          const status = config.statuses.find((x) => x.id === state?.status) ?? noData
+          return <ServiceRow key={id} language={language} service={service} status={status} state={state} statuses={config.statuses} act={act} onEdit={onEdit} />
         })}
         {ids.length === 0 && <li className="px-3 py-3 text-sm text-slate-500">{t.dropHere}</li>}
       </ul>
@@ -178,9 +178,13 @@ function GroupBlock({ language, group, count, shut, editing, onToggle, onEdit, c
   )
 }
 
-function ServiceRow({ language, service, status, onEdit }:
-  { language: Language; service: Service; status: Config['statuses'][number] | typeof maintenanceLook | undefined; onEdit: (s: Service) => void }) {
+function ServiceRow({ language, service, status, state, statuses, act, onEdit }:
+  { language: Language; service: Service; status?: Status; state?: LiveState['services'][number]; statuses: Status[]; act: Act; onEdit: (s: Service) => void }) {
   const t = languages[language]
+  const [open, setOpen] = useState(false)
+  // With checks already passing there is no "data returned" moment to wait for.
+  const passing = statuses.find((s) => s.id === state?.auto)?.effect === 'ok'
+  const set = (manual: number, untilData: boolean) => void act(() => request('PUT', `/api/services/${service.id}/manual`, { status: manual, untilData }))
   const { setNodeRef, style, lifted, handle } = useDragItem(t, `s:${service.id}`, named(service, language))
   return (
     <li ref={setNodeRef} style={style} className={`${row} ${lifted}`}>
@@ -189,9 +193,29 @@ function ServiceRow({ language, service, status, onEdit }:
       <div className="min-w-0 flex-1">
         <Link className="font-medium break-words hover:underline" to={`/admin/services/${service.id}`}>{named(service, language)}</Link>
         {service.checks.some((c) => !c.agent) && <div className="text-sm text-orange-700">{t.noAgentMark}</div>}
+        {state?.source && <div className="text-sm text-slate-500">{t.manual.sources[state.source]}</div>}
       </div>
-      <StatusBadge status={status} language={language} />
+      <button type="button" className="button-quiet" aria-expanded={open} title={t.manual.title} onClick={() => setOpen(!open)}>
+        <StatusBadge status={status} language={language} />
+      </button>
       <button type="button" className="button-quiet ml-auto" aria-label={`${t.settings}: ${named(service, language)}`} onClick={() => onEdit(service)}><GearIcon /></button>
+      {open && (
+        <div className="appear flex basis-full flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+          <label className="flex items-center gap-2">
+            {t.manual.title}
+            <select className="input w-auto" value={service.manual ?? 0} onChange={(e) => set(Number(e.target.value), service.manual ? !!service.manualUntilData : true)}>
+              <option value={0}>{t.manual.auto}</option>
+              {statuses.filter((s) => s.builtin !== 'nodata').map((s) => <option key={s.id} value={s.id}>{statusName(s, language)}</option>)}
+            </select>
+          </label>
+          {!!service.manual && !passing && (
+            <label className="flex items-center gap-1.5">
+              <input type="checkbox" checked={!!service.manualUntilData} onChange={(e) => set(service.manual!, e.target.checked)} />
+              {t.manual.untilData}
+            </label>
+          )}
+        </div>
+      )}
     </li>
   )
 }

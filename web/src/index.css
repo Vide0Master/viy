@@ -95,6 +95,24 @@ html.dark .glass { --tw-ring-color: rgb(255 255 255 / 0.08); }
     @starting-style { translate: 2rem 0; }
   }
 }
+
+/* The card of a day: small under the pointer, large once clicked. */
+.day-pop { opacity: 0; visibility: hidden; transform: translateY(-4px); pointer-events: none; }
+.day-pop[data-open] { opacity: 1; visibility: visible; transform: none; }
+.day-pop.big { width: 300px; pointer-events: auto; }
+/* A flapping day has dozens of stretches; the small card names only the first. */
+.day-pop:not(.big) li:nth-child(n+7) { display: none; }
+.day-seg { width: 8px; height: 8px; border-radius: 4px; justify-self: center; align-self: center; }
+.big .day-items { min-height: 190px; max-height: 320px; overflow-y: auto; }
+.big .day-seg { width: 10px; height: auto; align-self: stretch; border-radius: 0; }
+.big li:first-child .day-seg { border-radius: 5px 5px 0 0; }
+.big li:last-child .day-seg { border-radius: 0 0 5px 5px; }
+.big li:only-child .day-seg { border-radius: 5px; }
+.big .day-text { padding: 3px 0 7px; white-space: normal; }
+.big li + li .day-text { border-top: 1px solid var(--color-slate-200); }
+@media (prefers-reduced-motion: no-preference) {
+  .day-pop { transition: opacity 0.16s ease, transform 0.16s ease, visibility 0.16s; }
+}
 @media (prefers-reduced-transparency: reduce) {
   .glass { background-color: var(--color-card); backdrop-filter: none; }
 }
@@ -124,4 +142,16 @@ html.dark .glass { --tw-ring-color: rgb(255 255 255 / 0.08); }
   select option:focus-visible { background: color-mix(in srgb, var(--color-slate-500) 16%, transparent); outline: none; }
   select option:checked { color: var(--color-accent-ink); font-weight: 600; }
   select option::checkmark { order: 1; margin-inline-start: auto; }
+  @media (prefers-reduced-motion: no-preference) {
+    ::picker(select) {
+      opacity: 0;
+      translate: 0 -0.35rem;
+      transition: opacity 0.18s ease, translate 0.18s ease, display 0.18s allow-discrete, overlay 0.18s allow-discrete;
+    }
+    select:open::picker(select) {
+      opacity: 1;
+      translate: 0 0;
+      @starting-style { opacity: 0; translate: 0 -0.35rem; }
+    }
+  }
 }

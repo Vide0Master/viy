@@ -284,7 +284,8 @@ func restoreStatuses(ctx context.Context, tx *sql.Tx, current, file []status.Sta
 		ids[number], kept[s.ID] = s.ID, true
 	}
 	for _, old := range current {
-		if !kept[old.ID] {
+		// A file of an earlier version knows no maintenance status; it stays.
+		if !kept[old.ID] && old.Builtin != "maintenance" {
 			if _, err := tx.ExecContext(ctx, `DELETE FROM statuses WHERE id = ?`, old.ID); err != nil {
 				return nil, err
 			}

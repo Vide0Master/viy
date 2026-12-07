@@ -65,10 +65,22 @@ export function passwordMayTravel({ protocol, hostname }: { protocol: string; ho
   return protocol === 'https:' || hostname === 'localhost' || hostname === '[::1]' || /^127(\.\d{1,3}){3}$/.test(hostname)
 }
 
-export type DayTotals = { date: string; up: number; degraded: number; down: number }
-export type Point = { t: number; min: number; avg: number; max: number; n: number; fails: number }
+// from and to are seconds within the day; status 0 is no data.
+export type Part = { from: number; to: number; status: number; cause?: string; detail?: string }
+export type DayTotals = { date: string; up: number; degraded: number; down: number; parts?: Part[] }
 
-export const dayLevel = (d: DayTotals) => (d.down ? 'down' : d.degraded ? 'degraded' : d.up ? 'up' : 'none')
+// The parts of a day with the unknown stretches before and between them filled in.
+export function daySpans(parts: Part[] = []): Part[] {
+  const out: Part[] = []
+  let end = 0
+  for (const p of parts) {
+    if (p.from > end) out.push({ from: end, to: p.from, status: 0 })
+    out.push(p)
+    end = p.to
+  }
+  return out
+}
+export type Point = { t: number; min: number; avg: number; max: number; n: number; fails: number }
 
 // Events, newest first, split by the day they happened where the reader is.
 export function groupByDay<E extends { at: number }>(events: E[]): E[][] {

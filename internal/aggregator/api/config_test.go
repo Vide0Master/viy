@@ -214,7 +214,7 @@ func TestConfigRoutesNeedSession(t *testing.T) {
 	defs, _ := e.db.Statuses(ctx)
 	groups, _ := e.db.Groups(ctx)
 	services, _ := e.db.Services(ctx)
-	if len(defs) != 5 || len(groups) != 0 || len(services) != 0 {
+	if len(defs) != 6 || len(groups) != 0 || len(services) != 0 {
 		t.Fatal(defs, groups, services)
 	}
 }

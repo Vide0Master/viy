@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react'
-import { ApiError, errorCode, request, type AdminIncidents, type Maintenance, type PublicIncident, type PublicMaintenance, type Service, type Stage } from './api'
+import { ApiError, errorCode, request, type AdminIncidents, type Affected, type Maintenance, type PublicIncident, type PublicMaintenance, type Service, type Stage, type Status } from './api'
 import { ConfirmButton } from './Groups'
 import { languages, type Language, type Strings } from './i18n'
 import { fromLocalInput, toLocalInput, named } from './rules'
+import { statusName } from './StatusBadge'
 
 const stages: Stage[] = ['investigating', 'identified', 'monitoring', 'resolved']
 const when = (ms: number, language: Language) => new Date(ms).toLocaleString(language, { dateStyle: 'medium', timeStyle: 'short' })
@@ -36,9 +37,13 @@ export function Notices({ language, incidents, maintenance }: { language: Langua
       {maintenance.map((m) => (
         <article key={m.id} className="flex flex-col gap-1 rounded-xl border border-blue-300 bg-blue-50 px-4 py-3">
           <h3 className="font-semibold">{m.start <= Date.now() ? t.incidents.ongoing : t.incidents.planned}</h3>
-          <p className="text-sm text-slate-600">{when(m.start, language)} – {when(m.end, language)}</p>
+          <p className="text-sm text-slate-600">
+            {when(m.start, language)} – {m.end ? when(m.end, language) : t.incidents.untilFinished}
+            {m.extended && <span className="font-medium text-orange-700"> · {t.incidents.extended}</span>}
+          </p>
           {m.services.length > 0 && <p className="text-sm break-words text-slate-600">{m.services.map((s) => named(s, language)).join(', ')}</p>}
           <p className="text-sm break-words whitespace-pre-line">{m.description}</p>
+          {m.message && <p className="text-sm font-medium break-words whitespace-pre-line">{m.message}</p>}
         </article>
       ))}
     </>
@@ -80,21 +85,36 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
   return <label className="flex flex-col gap-1">{label}{children}</label>
 }
 
-function ServicePicker({ t, services, chosen = [] }: { t: Strings; services: Service[]; chosen?: number[] }) {
+type PickerProps = { language: Language; services: Service[]; statuses: Status[]; chosen?: Affected[]; maintenance?: boolean }
+
+/** Which services are affected and what each of them shows meanwhile. */
+function ServicePicker({ language, services, statuses, chosen = [], maintenance }: PickerProps) {
+  const t = languages[language]
+  const usual = maintenance ? (statuses.find((s) => s.builtin === 'maintenance')?.id ?? 0) : 0
+  const offered = statuses.filter((s) => s.builtin !== 'nodata' && (maintenance || s.builtin !== 'maintenance'))
   return (
-    <fieldset className="flex flex-wrap gap-x-4 gap-y-1">
+    <fieldset className="flex flex-col gap-1">
       <legend className="mb-1">{t.incidents.services}</legend>
-      {services.map((s) => (
-        <label key={s.id} className="flex items-center gap-1.5 break-all">
-          <input type="checkbox" name="services" value={s.id} defaultChecked={chosen.includes(s.id)} />
-          {s.name}
-        </label>
-      ))}
+      {services.map((s) => {
+        const own = chosen.find((c) => c.id === s.id)
+        return (
+          <div key={s.id} className="flex min-h-10 flex-wrap items-center gap-x-3 gap-y-1 [&:not(:has(input:checked))_select]:invisible">
+            <label className="flex min-w-40 items-center gap-1.5 break-all">
+              <input type="checkbox" name="services" value={s.id} defaultChecked={!!own} />
+              {named(s, language)}
+            </label>
+            <select name={`status-${s.id}`} className="input w-auto" aria-label={`${named(s, language)}: ${t.incidents.status}`} defaultValue={own?.status || usual}>
+              {!maintenance && <option value={0}>{t.incidents.byChecks}</option>}
+              {offered.map((x) => <option key={x.id} value={x.id}>{statusName(x, language)}</option>)}
+            </select>
+          </div>
+        )
+      })}
     </fieldset>
   )
 }
 
-const picked = (data: FormData) => data.getAll('services').map(Number)
+const picked = (data: FormData): Affected[] => data.getAll('services').map((id) => ({ id: Number(id), status: Number(data.get(`status-${id}`)) }))
 
 function UpdateFields({ t, stage }: { t: Strings; stage: Stage }) {
   return (
@@ -113,26 +133,48 @@ function TitleField({ t, value }: { t: Strings; value?: string }) {
   return <Field label={t.incidents.name}><input name="title" className="input" maxLength={80} defaultValue={value} /></Field>
 }
 
-function MaintenanceFields({ t, services, value }: { t: Strings; services: Service[]; value?: Maintenance }) {
+function MaintenanceFields({ value, ...picker }: PickerProps & { value?: Maintenance }) {
+  const t = languages[picker.language]
   // A new window starts on the coming hour and lasts one.
   const [next] = useState(() => Math.ceil(Date.now() / 3600_000) * 3600)
+  const [rows, setRows] = useState(() => (value ? value.deadlines : [{ at: next + 3600, message: '' }]).map((d, key) => ({ ...d, key })))
   return (
     <>
       <Field label={t.incidents.description}><textarea name="description" className="input" rows={3} maxLength={2000} defaultValue={value?.description} /></Field>
       <Field label={t.incidents.start}><input type="datetime-local" name="start" className="input" defaultValue={toLocalInput(value?.start ?? next)} /></Field>
-      <Field label={t.incidents.end}><input type="datetime-local" name="end" className="input" defaultValue={toLocalInput(value?.end ?? next + 3600)} /></Field>
-      <ServicePicker t={t} services={services} chosen={value?.services} />
+      <fieldset className="flex flex-col gap-2">
+        <legend className="mb-1">{t.incidents.deadlines}</legend>
+        <p className="text-slate-500">{t.incidents.deadlinesHint}</p>
+        {rows.map((d, i) => (
+          <div key={d.key} className="flex flex-wrap items-end gap-2">
+            <Field label={t.incidents.deadlineAt}><input type="datetime-local" name="deadlineAt" className="input" defaultValue={toLocalInput(d.at)} /></Field>
+            {/* The first deadline has nothing before it that could pass. */}
+            <label className={`min-w-48 flex-1 flex-col gap-1 ${i ? 'flex' : 'hidden'}`}>
+              {t.incidents.message}
+              <input name="deadlineMessage" className="input" maxLength={2000} defaultValue={d.message} />
+            </label>
+            <button type="button" className="button-quiet" aria-label={t.incidents.removeDeadline} onClick={() => setRows(rows.filter((x) => x.key !== d.key))}>✕</button>
+          </div>
+        ))}
+        {rows.length < 10 && (
+          <button type="button" className="button-quiet self-start" onClick={() => setRows([...rows, { at: 0, message: '', key: Math.max(-1, ...rows.map((x) => x.key)) + 1 }])}>
+            {t.incidents.addDeadline}
+          </button>
+        )}
+      </fieldset>
+      <ServicePicker {...picker} chosen={value?.services} maintenance />
     </>
   )
 }
 
 const windowOf = (data: FormData) => ({
-  description: data.get('description'), services: picked(data),
-  start: fromLocalInput(String(data.get('start'))), end: fromLocalInput(String(data.get('end'))),
+  description: data.get('description'), services: picked(data), start: fromLocalInput(String(data.get('start'))),
+  deadlines: data.getAll('deadlineAt').map((at, i) => ({ at: fromLocalInput(String(at)), message: String(data.getAll('deadlineMessage')[i]) })),
 })
 
-export function IncidentsSection({ language, services }: { language: Language; services: Service[] }) {
+export function IncidentsSection({ language, services, statuses }: { language: Language; services: Service[]; statuses: Status[] }) {
   const t = languages[language]
+  const picker = { language, services, statuses }
   const [data, setData] = useState<AdminIncidents>()
   const [error, setError] = useState<string>()
   const load = useCallback(async () => {
@@ -150,8 +192,8 @@ export function IncidentsSection({ language, services }: { language: Language; s
     await load()
   }
   const remove = (path: string) => void send('DELETE', path).catch((err) => setError(t.errors[errorCode(err)]))
-  const chosen = (ids: number[]) => services.filter((s) => ids.includes(s.id))
-  const names = (ids: number[]) => chosen(ids).map((s) => named(s, language)).join(', ')
+  const chosen = (affected: Affected[]) => services.filter((s) => affected.some((a) => a.id === s.id))
+  const names = (affected: Affected[]) => chosen(affected).map((s) => named(s, language)).join(', ')
 
   const incident = (i: AdminIncidents['incidents'][number]) => (
     <div key={i.id} className="flex flex-col gap-2">
@@ -163,7 +205,7 @@ export function IncidentsSection({ language, services }: { language: Language; s
         <FoldedForm key={JSON.stringify([i.title, i.services])} t={t} title={t.incidents.edit}
           send={(f) => send('PUT', `/api/incidents/${i.id}`, { title: f.get('title'), services: picked(f) })}>
           <TitleField t={t} value={i.title} />
-          <ServicePicker t={t} services={services} chosen={i.services} />
+          <ServicePicker {...picker} chosen={i.services} />
         </FoldedForm>
         <ConfirmButton t={t} label={t.remove} question={t.incidents.removeIncident} onYes={() => remove(`/api/incidents/${i.id}`)} />
       </div>
@@ -180,7 +222,7 @@ export function IncidentsSection({ language, services }: { language: Language; s
       <FoldedForm t={t} title={t.incidents.add}
         send={(f) => send('POST', '/api/incidents', { title: f.get('title'), services: picked(f), stage: f.get('stage'), text: f.get('text') })}>
         <TitleField t={t} />
-        <ServicePicker t={t} services={services} />
+        <ServicePicker {...picker} />
         <UpdateFields t={t} stage="investigating" />
       </FoldedForm>
       {done.length > 0 && (
@@ -193,18 +235,23 @@ export function IncidentsSection({ language, services }: { language: Language; s
       <h2 className="mt-3 text-lg font-semibold">{t.incidents.maintenance}</h2>
       {data?.maintenance.map((m) => (
         <div key={m.id} className="card flex flex-col gap-2 px-4 py-3">
-          <p className="text-sm text-slate-600">{when(m.start * 1000, language)} – {when(m.end * 1000, language)} · {names(m.services)}</p>
+          <p className="text-sm text-slate-600">{when(m.start * 1000, language)} – {m.end ? when(m.end * 1000, language) : t.incidents.untilFinished} · {names(m.services)}</p>
           <p className="text-sm break-words whitespace-pre-line">{m.description}</p>
           <div className="flex flex-wrap items-start gap-2">
             <FoldedForm key={JSON.stringify(m)} t={t} title={t.incidents.edit} send={(f) => send('PUT', `/api/maintenance/${m.id}`, windowOf(f))}>
-              <MaintenanceFields t={t} services={services} value={m} />
+              <MaintenanceFields {...picker} value={m} />
             </FoldedForm>
+            {m.start * 1000 <= Date.now() && (!m.end || m.end * 1000 > Date.now()) && (
+              <ConfirmButton t={t} label={t.incidents.finish} question={t.incidents.finishQuestion}
+                onYes={() => void send('POST', `/api/maintenance/${m.id}/finish`).catch((err) => setError(t.errors[errorCode(err)]))} />
+            )}
             <ConfirmButton t={t} label={t.remove} question={t.incidents.removeMaintenance} onYes={() => remove(`/api/maintenance/${m.id}`)} />
           </div>
         </div>
       ))}
-      <FoldedForm t={t} title={t.incidents.addMaintenance} send={(f) => send('POST', '/api/maintenance', windowOf(f))}>
-        <MaintenanceFields t={t} services={services} />
+      {/* A new key empties the list of deadlines too, which a form reset cannot. */}
+      <FoldedForm key={data?.maintenance.length} t={t} title={t.incidents.addMaintenance} send={(f) => send('POST', '/api/maintenance', windowOf(f))}>
+        <MaintenanceFields {...picker} />
       </FoldedForm>
     </section>
   )
