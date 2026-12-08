@@ -95,15 +95,11 @@ export function ServicePanel({ language, service, config, agents, live, onClose,
   )
 
   const hidden = config.statuses.filter((s) => s.internal)
-  // What a row shows of its check: its status, or already the failure that has not yet repeated enough to be one.
-  const seen = (c: Check) => {
+  // A row says only whether its check works; warnings such as slowness are not failures.
+  const failing = (c: Check) => {
     const state = live.find((s) => s.id === c.id)
     if (!state?.last) return undefined
-    const status = config.statuses.find((s) => s.id === state.status)
-    if (status && status.effect !== 'ok') return { status, trouble: true }
-    if (state.last.ok) return { status: status ?? config.statuses.find((s) => s.builtin === 'nodata'), trouble: false }
-    const down = config.statuses.find((s) => s.builtin === 'down')
-    return { status: down && { ...down, name: t.failed, translations: undefined }, trouble: true }
+    return !state.last.ok || config.statuses.find((s) => s.id === state.status)?.effect === 'outage'
   }
 
   return (
@@ -153,8 +149,9 @@ export function ServicePanel({ language, service, config, agents, live, onClose,
                 </div>
               )}
               {draft.checks.map((c, i) => {
-                const now = seen(c)
-                const color = now?.trouble ? now.status?.color : undefined
+                const fail = failing(c)
+                const look = config.statuses.find((s) => s.builtin === (fail ? 'down' : 'up'))
+                const color = fail ? look?.color : undefined
                 return (
                 <section key={c.id ?? `new-${i}`} className="min-w-0 flex-none rounded-xl border border-slate-200"
                   style={color ? { borderColor: `${color}99`, backgroundImage: `linear-gradient(100deg, ${color}2e, ${color}0a)` } : undefined}>
@@ -164,7 +161,11 @@ export function ServicePanel({ language, service, config, agents, live, onClose,
                     <span className="font-semibold uppercase">{c.type}</span>
                     <span className="min-w-0 flex-1 truncate font-mono text-sm">{c.target}</span>
                     {c.internal && <span className="rounded-full bg-slate-500/15 px-2 py-0.5 text-xs">{t.visibility.internal}</span>}
-                    {now ? <span className="flex-none text-sm"><StatusBadge status={now.status} language={language} /></span> : <span className="text-sm text-slate-500">{t.noResult}</span>}
+                    {fail === undefined ? <span className="text-sm text-slate-500">{t.noResult}</span> : (
+                      <span className="flex-none text-sm">
+                        <StatusBadge status={look && { ...look, name: fail ? 'Fail' : 'OK', translations: undefined }} language={language} />
+                      </span>
+                    )}
                   </button>
                   {shown === i && (
                     <div className="flex min-w-0 flex-col gap-3 border-t border-slate-200 p-3">
