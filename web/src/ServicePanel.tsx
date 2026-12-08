@@ -238,7 +238,7 @@ export function ServicePanel({ language, service, config, agents, live, onClose,
 
         <div className="flex flex-col gap-2 border-t border-slate-200 p-4 sm:px-5">
           {error && <p role="alert" className="text-red-700">{t.errors[error.code]}</p>}
-          <div className="flex flex-wrap justify-end gap-2">
+          <div className="flex flex-wrap items-center justify-end gap-2 [&_button]:px-5 [&_button]:py-2 [&_button]:text-base [&_button]:font-medium">
             {draft.id !== 0 && (
               <span className="mr-auto">
                 <ConfirmButton t={t} label={t.remove} question={t.removeService} onYes={() => void send(() => request('DELETE', `/api/services/${draft.id}`))} />
