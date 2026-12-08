@@ -4,6 +4,7 @@ Written by hand: what an owner of a running Viy would notice. Newest first.
 
 ## 0.1.3 — 2026-12-08
 
+- The header no longer floats in a frame of its own: it lies on the page and turns to glass only while scrolling.
 - Updating rebuilds only what changed: a new version alone now takes seconds to build.
 
 ## 0.1.2 — 2026-12-08

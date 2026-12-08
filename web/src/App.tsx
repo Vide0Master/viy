@@ -42,6 +42,15 @@ export function App() {
   const logoDark = look?.images?.logoDark
   const banner = look?.images?.banner
 
+  // At the top the header lies on the page itself; it turns to glass once something passes under it.
+  const [scrolled, setScrolled] = useState(false)
+  useEffect(() => {
+    const check = () => setScrolled(window.scrollY > 8)
+    check()
+    addEventListener('scroll', check, { passive: true })
+    return () => removeEventListener('scroll', check)
+  }, [])
+
   // Without an answer the page keeps Viy's own look.
   const loadLook = useCallback(() => request<Appearance>('GET', '/api/appearance').then(setLook).catch(() => {}), [])
   useEffect(() => { void loadLook() }, [loadLook])
@@ -95,7 +104,7 @@ export function App() {
 
   return (
     <div className={`mx-auto px-4 py-6 ${atAdmin && session?.loggedIn ? 'max-w-6xl' : 'max-w-4xl'}`}>
-      <header className="glass sticky top-3 z-20 mb-6 flex min-h-15 items-center gap-3 rounded-full py-2 pr-2 pl-5">
+      <header className={`sticky top-3 z-20 mb-6 flex min-h-15 items-center gap-3 rounded-2xl py-2 pr-2 pl-3 transition ${scrolled ? 'glass' : ''}`}>
         {logo && <img src={imageUrl('logo', logo)} alt={look!.hideTitle ? title : ''} className={`h-10 max-w-48 min-w-0 object-contain ${logoDark ? 'only-light' : ''}`} />}
         {logo && logoDark && <img src={imageUrl('logoDark', logoDark)} alt={look!.hideTitle ? title : ''} className="only-dark h-10 max-w-48 min-w-0 object-contain" />}
         {!(look?.hideTitle && logo) && <span className="min-w-0 text-lg leading-tight font-bold break-words sm:text-xl">{title}</span>}
