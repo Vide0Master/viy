@@ -1,4 +1,4 @@
-import { IconHistory } from '@tabler/icons-react'
+import { IconArrowDown, IconHistory } from '@tabler/icons-react'
 import { useCallback, useEffect, useState, useLayoutEffect, useRef } from 'react'
 import { Link, Navigate, NavLink, useParams, useLocation } from 'react-router'
 import { Agents, ConnectionSection } from './Agents'
@@ -33,7 +33,7 @@ function BannerBar({ banner, language, events = 0 }: { banner: Banner; language:
     <div className="card flex flex-wrap items-center gap-4 px-5 py-4 text-xl font-semibold" style={{ backgroundImage: `linear-gradient(100deg, ${color}2e, ${color}0a)` }}>
       <span className="grid size-11 flex-none place-items-center rounded-full" style={{ background: `${color}26` }}><StatusIcon icon={icon} color={color} /></span>
       <span className="min-w-0 flex-1 break-words">{languages[language].banners[banner]}</span>
-      {events > 0 && <a href="#events" className="button-quiet font-medium whitespace-nowrap">{languages[language].incidents.events}: {events} ↓</a>}
+      {events > 0 && <a href="#events" className="button-quiet inline-flex items-center gap-1.5 font-medium whitespace-nowrap">{languages[language].incidents.events}: {events}<IconArrowDown aria-hidden="true" className="size-4" /></a>}
     </div>
   )
 }
