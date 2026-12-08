@@ -183,6 +183,9 @@ func (o Options) publicService(w http.ResponseWriter, r *http.Request) {
 	}
 	var all [][]history.Point
 	for _, c := range service.Service.Checks {
+		if c.Internal {
+			continue
+		}
 		points, err := o.points(r, db.CheckSeries(c.ID))
 		if err != nil {
 			writeHistoryError(w, err)

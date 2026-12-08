@@ -23,7 +23,7 @@ export type StatusLook = {
   icon: string
   color: string
 }
-export type Status = StatusLook & { effect: Effect | ''; condition: { kind: Kind | ''; count: number; ms?: number; codes?: string; days?: number } }
+export type Status = StatusLook & { effect: Effect | ''; condition: { kind: Kind | ''; count: number; ms?: number; codes?: string; days?: number }; internal?: boolean }
 export type Banner = 'ok' | 'degraded' | 'partial' | 'major' | 'nodata' | 'maintenance'
 export type PublicPage = {
   banner: Banner
@@ -31,6 +31,7 @@ export type PublicPage = {
   groups: { id: number; open: boolean; worst: number; name: string; services: { id: number; view: Service['view']; name: string; translations?: Record<string, string>; logo?: string; logoDark?: string; status: number; maintenance?: boolean }[] }[]
   incidents: PublicIncident[]
   maintenance: PublicMaintenance[]
+  subscriptions: boolean
 }
 export type Stage = 'investigating' | 'identified' | 'monitoring' | 'resolved'
 export type IncidentUpdate = { at: number; stage: Stage; text: string }
@@ -38,11 +39,11 @@ export type IncidentUpdate = { at: number; stage: Stage; text: string }
 export type Affecting = Named & { id: number; logo?: string; logoDark?: string }
 export type PublicIncident = { id: number; title: string; services: Affecting[]; updates: IncidentUpdate[] }
 // end is the deadline being waited for; 0 means the work lasts until finished by hand.
-export type PublicMaintenance = { id: number; description: string; start: number; end: number; message?: string; extended?: boolean; services: Affecting[] }
+export type PublicMaintenance = { id: number; title?: string; description: string; start: number; end: number; message?: string; extended?: boolean; services: Affecting[] }
 export type Affected = { id: number; status: number }
 export type Deadline = { at: number; message: string }
-export type Maintenance = { id: number; description: string; start: number; end: number; notice: number; deadlines: Deadline[]; finished: boolean; services: Affected[] }
-export type AdminIncidents = { incidents: { id: number; title: string; services: Affected[]; updates: IncidentUpdate[] }[]; maintenance: Maintenance[] }
+export type Maintenance = { id: number; title: string; description: string; start: number; end: number; notice: number; deadlines: Deadline[]; finished: boolean; services: Affected[] }
+export type AdminIncidents = { incidents: { id: number; title: string; services: Affected[]; updates: IncidentUpdate[] }[]; maintenance: Maintenance[]; followers?: Record<string, number> }
 export type Uptime = { uptime: number | null; days: DayTotals[] }
 export type PublicHistory = { pageDays: number; services: Record<string, Uptime>; statuses: StatusLook[] }
 export type PublicService = Uptime & Named & { logo?: string; logoDark?: string; status: number; statuses: StatusLook[]; points: Point[]; events: { at: number; status: number }[]; maintenance?: boolean }
@@ -62,6 +63,7 @@ export type Check = {
   expect: string
   record: string
   resolver: string
+  internal?: boolean
 }
 export type Container = { state: string; restarts: number; cpuPercent: number; memoryBytes: number }
 export type Service = Named & { id: number; logo?: string; logoDark?: string; group: number; rule: 'all' | 'any'; view: 'history' | 'status'; checks: Check[]; manual?: number; manualUntilData?: boolean }
@@ -69,7 +71,7 @@ export type Group = { id: number; name: string; display: 'expanded' | 'collapsed
 export type Config = { statuses: Status[]; groups: Group[]; services: Service[] }
 export type Observation = { at: string; ok: boolean; latencyNs: number; code?: number; error?: string; certExpires?: string; container?: Container }
 export type CheckState = { id: number; status: number; last?: Observation }
-export type LiveState = { banner: Banner; services: { id: number; status: number; checks: CheckState[]; maintenance?: boolean; source?: 'incident' | 'maintenance' | 'manual'; auto: number }[] }
+export type LiveState = { banner: Banner; services: { id: number; status: number; full: number; checks: CheckState[]; maintenance?: boolean; source?: 'incident' | 'maintenance' | 'manual'; auto: number }[] }
 
 export type Telegram = {
   hasToken: boolean
@@ -81,7 +83,7 @@ export type Telegram = {
   lastError?: string
 }
 
-export type Mail = { server: string; port: number; security: 'starttls' | 'tls' | 'none'; login: string; password?: string; hasPassword: boolean; from: string; pageUrl: string }
+export type Mail = { server: string; port: number; security: 'starttls' | 'tls' | 'none'; login: string; password?: string; hasPassword: boolean; from: string; pageUrl: string; name: string; subscriptions: boolean }
 export type MailGuess = { found: boolean; server: string; port: number; security: Mail['security']; login: string }
 
 export type AgentSettings = { server: string; fingerprint: string; interval: number; host: boolean; checks: boolean; docker: boolean; dockerExclude: string[] }

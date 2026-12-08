@@ -60,7 +60,7 @@ export function MailSection({ language }: { language: Language }) {
   const hint = (field: keyof typeof m.fields) =>
     error?.field === field && <span role="alert" className="text-sm text-red-700">{m.fields[field]}</span>
   const label = 'flex min-w-0 flex-col gap-1 text-sm font-medium'
-  const text = (field: 'server' | 'login' | 'from' | 'pageUrl', name: string, placeholder = '') => (
+  const text = (field: 'server' | 'login' | 'from' | 'pageUrl' | 'name', name: string, placeholder = '') => (
     <label className={label}>
       {name}
       <input className="input font-normal" value={draft[field]} placeholder={placeholder} onChange={(e) => set({ [field]: e.target.value })} />
@@ -75,6 +75,7 @@ export function MailSection({ language }: { language: Language }) {
       <form onSubmit={save} noValidate className="flex flex-col gap-3">
         {text('from', m.from, 'viy@example.com')}
         {hint('email')}
+        {text('name', m.name, 'Viy')}
         <button type="button" className="button-quiet self-start" disabled={busy} onClick={detect}>{m.detect}</button>
         {text('server', m.server, 'smtp.example.com')}
         <div className="grid grid-cols-2 items-start gap-3">
@@ -101,6 +102,11 @@ export function MailSection({ language }: { language: Language }) {
         </label>
         {text('pageUrl', m.pageUrl)}
         <span className="text-sm text-slate-500">{m.pageUrlHint}</span>
+        <label className="flex items-center gap-2 text-sm font-medium">
+          <input type="checkbox" checked={!!draft.subscriptions} onChange={(e) => set({ subscriptions: e.target.checked })} />
+          {m.subscriptions}
+        </label>
+        <span className="text-sm text-slate-500">{m.subscriptionsHint}</span>
         {error && <p role="alert" className="text-red-700 break-words">{t.errors[error.code]}{error.detail && `: ${error.detail}`}</p>}
         <p role="status" className="text-sm text-slate-600">{note}</p>
         <div className="flex flex-wrap gap-2">

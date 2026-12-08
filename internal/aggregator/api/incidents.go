@@ -26,6 +26,7 @@ type publicUpdate struct {
 
 type publicMaintenance struct {
 	ID          int64  `json:"id"`
+	Title       string `json:"title,omitempty"`
 	Description string `json:"description"`
 	Start       int64  `json:"start"` // unix milliseconds
 	// End is the deadline now awaited, 0 for none; Message is what goes with it,
@@ -88,7 +89,7 @@ func (o Options) announced(ctx context.Context, s monitor.Snapshot, now time.Tim
 		if m.End != 0 && m.End <= now.Unix() || m.Notice > 0 && now.Unix() < m.Start-m.Notice {
 			continue
 		}
-		p := publicMaintenance{ID: m.ID, Description: m.Description, Start: m.Start * 1000, Services: affectedServices(s, m.Services)}
+		p := publicMaintenance{ID: m.ID, Title: m.Title, Description: m.Description, Start: m.Start * 1000, Services: affectedServices(s, m.Services)}
 		if next, ok := m.Next(now.Unix()); ok {
 			p.End, p.Message, p.Extended = next.At*1000, next.Message, next != m.Deadlines[0]
 		}
@@ -110,8 +111,13 @@ func (c *changer) incidentRoutes(mux *http.ServeMux) {
 			writeError(w, err)
 			return
 		}
+		followers, err := c.DB.Followers(r.Context())
+		if err != nil {
+			writeError(w, err)
+			return
+		}
 		w.Header().Set("Cache-Control", "no-store")
-		writeJSON(w, http.StatusOK, map[string]any{"incidents": incidents, "maintenance": maintenance})
+		writeJSON(w, http.StatusOK, map[string]any{"incidents": incidents, "maintenance": maintenance, "followers": followers})
 	}))
 	mux.Handle("POST /api/incidents", c.protect(func(w http.ResponseWriter, r *http.Request) {
 		var body struct {

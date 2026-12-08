@@ -60,6 +60,8 @@ type Status struct {
 	Color        string            `json:"color"`
 	Effect       Effect            `json:"effect"`
 	Condition    Condition         `json:"condition"`
+	// Internal: only the admin is told; visitors see what the check shows without it.
+	Internal bool `json:"internal,omitempty"`
 }
 
 // Observation is the outcome of one run of a check.
@@ -194,6 +196,11 @@ func MaxThreshold(defs []Status, overrides map[int64]Override) int {
 		}
 	}
 	return most
+}
+
+// Public are the statuses visitors may be shown, in the same order.
+func Public(defs []Status) []Status {
+	return slices.DeleteFunc(slices.Clone(defs), func(s Status) bool { return s.Internal })
 }
 
 // Evaluate returns the first status in defs whose condition holds at the end of

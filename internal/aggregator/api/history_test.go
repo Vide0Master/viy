@@ -118,3 +118,21 @@ func TestPastEvents(t *testing.T) {
 		t.Fatal(closed, body)
 	}
 }
+
+func TestVisitorsGetNothingOfAnInternalCheck(t *testing.T) {
+	e := setup(t)
+	e.register(t)
+	e.createAgentOnce(t, "alpha")
+	body := e.expect(t, "POST", "/api/services", `{"name":"s","rule":"all","checks":[
+		{"type":"tcp","target":"a:1","agent":"alpha","interval":10,"timeout":2},
+		{"type":"tcp","target":"b:1","agent":"alpha","interval":10,"timeout":2,"internal":true}]}`, 201, `"internal":true`)
+	var s db.Service
+	if err := json.Unmarshal([]byte(body), &s); err != nil {
+		t.Fatal(err)
+	}
+	e.options.History.Add(db.CheckSeries(s.Checks[1].ID), time.Now().Add(-2*time.Second), 777, true)
+	path := "/api/public/services/" + strconv.FormatInt(s.ID, 10) + "?range=1h"
+	if got := e.expect(t, "GET", path, "", 200, `"points"`); strings.Contains(got, "777") {
+		t.Fatal(got)
+	}
+}

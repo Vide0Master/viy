@@ -18,6 +18,8 @@ type publicPage struct {
 	// Incidents are the unresolved ones; Maintenance is going on or to come.
 	Incidents   []publicIncident    `json:"incidents"`
 	Maintenance []publicMaintenance `json:"maintenance"`
+	// Subscriptions says they may be followed by mail.
+	Subscriptions bool `json:"subscriptions"`
 }
 
 type publicStatus struct {
@@ -140,6 +142,12 @@ func (o Options) public(w http.ResponseWriter, r *http.Request) {
 		writeError(w, err)
 		return
 	}
+	mail, err := o.DB.Mail(r.Context())
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	page.Subscriptions = mail.Server != "" && mail.Subscriptions
 	w.Header().Set("Cache-Control", "no-store")
 	writeJSON(w, http.StatusOK, page)
 }

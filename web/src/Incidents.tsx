@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { ApiError, errorCode, request, type AdminIncidents, type Affected, type Maintenance, type PublicIncident, type PublicMaintenance, type Service, type Stage, type Status } from './api'
 import { DateTimeField } from './Controls'
+import { Follow } from './Follow'
 import { ConfirmButton } from './Groups'
 import { languages, type Language, type Strings } from './i18n'
 import { duration, fromLocalInput, named } from './rules'
@@ -37,7 +38,7 @@ function NoticeHead({ title, label, time }: { title: string; label?: string; tim
   )
 }
 
-export function IncidentCard({ incident, language }: { incident: PublicIncident; language: Language }) {
+export function IncidentCard({ incident, language, follow }: { incident: PublicIncident; language: Language; follow?: boolean }) {
   const t = languages[language]
   const now = useNow()
   const open = incident.updates[0].stage !== 'resolved'
@@ -60,19 +61,21 @@ export function IncidentCard({ incident, language }: { incident: PublicIncident;
           </li>
         ))}
       </ol>
+      {follow && open && <Follow kind="incident" id={incident.id} language={language} />}
     </article>
   )
 }
 
-function MaintenanceNotice({ maintenance: m, language }: { maintenance: PublicMaintenance; language: Language }) {
+function MaintenanceNotice({ maintenance: m, language, follow }: { maintenance: PublicMaintenance; language: Language; follow?: boolean }) {
   const t = languages[language]
   const now = useNow()
   const ongoing = m.start <= now
   const until = ongoing ? m.end : m.start
   return (
     <article className="flex flex-col gap-3 rounded-xl border border-blue-300 bg-blue-50 px-4 py-3">
-      <NoticeHead title={ongoing ? t.incidents.ongoing : t.incidents.planned}
+      <NoticeHead title={m.title || (ongoing ? t.incidents.ongoing : t.incidents.planned)}
         label={until ? (ongoing ? t.incidents.left : t.incidents.startsIn) : undefined} time={duration(until - now, t.incidents.units)} />
+      {m.title && <p className="-mt-2 text-xs text-slate-500">{ongoing ? t.incidents.ongoing : t.incidents.planned}</p>}
       <div className="rounded-lg bg-card px-3 py-2 shadow-sm">
         <p className="break-words whitespace-pre-line">{m.description}</p>
         {m.message && <p className="mt-1 font-medium break-words whitespace-pre-line">{m.message}</p>}
@@ -85,16 +88,17 @@ function MaintenanceNotice({ maintenance: m, language }: { maintenance: PublicMa
         )}
       </div>
       <ServiceChips services={m.services} language={language} />
+      {follow && <Follow kind="maintenance" id={m.id} language={language} />}
     </article>
   )
 }
 
 /** What is wrong or announced right now. */
-export function Notices({ language, incidents, maintenance }: { language: Language; incidents: PublicIncident[]; maintenance: PublicMaintenance[] }) {
+export function Notices({ language, incidents, maintenance, follow }: { language: Language; incidents: PublicIncident[]; maintenance: PublicMaintenance[]; follow?: boolean }) {
   return (
     <>
-      {incidents.map((i) => <IncidentCard key={i.id} incident={i} language={language} />)}
-      {maintenance.map((m) => <MaintenanceNotice key={m.id} maintenance={m} language={language} />)}
+      {incidents.map((i) => <IncidentCard key={i.id} incident={i} language={language} follow={follow} />)}
+      {maintenance.map((m) => <MaintenanceNotice key={m.id} maintenance={m} language={language} follow={follow} />)}
     </>
   )
 }
@@ -190,6 +194,7 @@ function MaintenanceFields({ value, ...picker }: PickerProps & { value?: Mainten
   const [rows, setRows] = useState(() => (value ? value.deadlines : [{ at: next + 3600, message: '' }]).map((d, key) => ({ ...d, key })))
   return (
     <>
+      <TitleField t={t} value={value?.title} />
       <Field label={t.incidents.description}><textarea name="description" className="input" rows={3} maxLength={2000} defaultValue={value?.description} /></Field>
       <DateTimeField {...calendar} name="start" label={t.incidents.start} initial={value?.start ?? next} />
       <fieldset className="flex flex-col gap-2">
@@ -224,7 +229,7 @@ function MaintenanceFields({ value, ...picker }: PickerProps & { value?: Mainten
 }
 
 const windowOf = (data: FormData) => ({
-  description: data.get('description'), notice: Number(data.get('notice')), services: picked(data), start: fromLocalInput(String(data.get('start'))),
+  title: data.get('title'), description: data.get('description'), notice: Number(data.get('notice')), services: picked(data), start: fromLocalInput(String(data.get('start'))),
   deadlines: data.getAll('deadlineAt').map((at, i) => ({ at: fromLocalInput(String(at)), message: String(data.getAll('deadlineMessage')[i]) })),
 })
 
@@ -249,11 +254,13 @@ export function IncidentsSection({ language, services, statuses }: { language: L
   }
   const remove = (path: string) => void send('DELETE', path).catch((err) => setError(t.errors[errorCode(err)]))
   const chosen = (affected: Affected[]) => services.filter((s) => affected.some((a) => a.id === s.id))
+  const followers = (key: string) => data?.followers?.[key] ? <p className="text-sm text-slate-500">{t.follow.followers}: {data.followers[key]}</p> : null
   const names = (affected: Affected[]) => chosen(affected).map((s) => named(s, language)).join(', ')
 
   const incident = (i: AdminIncidents['incidents'][number]) => (
     <div key={i.id} className="flex flex-col gap-2">
       <IncidentCard language={language} incident={{ ...i, services: chosen(i.services), updates: i.updates.map((u) => ({ ...u, at: u.at * 1000 })) }} />
+      {followers(`incident-${i.id}`)}
       <div className="flex flex-wrap items-start gap-2">
         <FoldedForm t={t} title={t.incidents.update} send={(f) => send('POST', `/api/incidents/${i.id}/updates`, { stage: f.get('stage'), text: f.get('text') })}>
           <UpdateFields t={t} stage={i.updates[0].stage} />
@@ -292,7 +299,9 @@ export function IncidentsSection({ language, services, statuses }: { language: L
       {data?.maintenance.map((m) => (
         <div key={m.id} className="card flex flex-col gap-2 px-4 py-3">
           <p className="text-sm text-slate-600">{when(m.start * 1000, language)} – {m.end ? when(m.end * 1000, language) : t.incidents.untilFinished} · {names(m.services)}</p>
+          {m.title && <h3 className="font-semibold break-words">{m.title}</h3>}
           <p className="text-sm break-words whitespace-pre-line">{m.description}</p>
+          {followers(`maintenance-${m.id}`)}
           <div className="flex flex-wrap items-start gap-2">
             <FoldedForm key={JSON.stringify(m)} t={t} title={t.incidents.edit} send={(f) => send('PUT', `/api/maintenance/${m.id}`, windowOf(f))}>
               <MaintenanceFields {...picker} value={m} />

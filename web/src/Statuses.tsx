@@ -130,11 +130,18 @@ function StatusEditor({ language, status, onClose, onSaved }: { language: Langua
         <>
           <label className={label}>
             {t.effect}
-            <select className="input font-normal" value={draft.effect} onChange={(e) => set({ effect: e.target.value as Effect })}>
+            <select className="input font-normal" value={draft.effect} onChange={(e) => set({ effect: e.target.value as Effect, internal: draft.internal && e.target.value === 'degraded' })}>
               {(['ok', 'degraded', 'outage'] as const).map((v) => <option key={v} value={v}>{t.effects[v]}</option>)}
             </select>
             {hint('effect')}
           </label>
+          {draft.effect === 'degraded' && (
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" checked={!!draft.internal} onChange={(e) => set({ internal: e.target.checked })} />
+              {t.visibility.hide}
+              {hint('internal')}
+            </label>
+          )}
           <label className={label}>
             {t.condition}
             <select className="input font-normal" value={draft.condition.kind} onChange={(e) => setCondition({ kind: e.target.value as Kind })}>

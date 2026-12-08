@@ -32,6 +32,7 @@ type Affected struct {
 func (i Incident) Resolved() bool { return len(i.Updates) > 0 && i.Updates[0].Stage == "resolved" }
 
 type Update struct {
+	ID    int64  `json:"-"`
 	At    int64  `json:"at"` // unix seconds
 	Stage string `json:"stage"`
 	Text  string `json:"text"`
@@ -40,6 +41,7 @@ type Update struct {
 // Maintenance is announced work: its services may fail without it counting.
 type Maintenance struct {
 	ID          int64  `json:"id"`
+	Title       string `json:"title"` // "" only for work planned by an earlier version
 	Description string `json:"description"`
 	Start       int64  `json:"start"` // unix seconds
 	// End is the first second after it: the last deadline, or when it was
@@ -187,10 +189,10 @@ func (d *DB) Incidents(ctx context.Context) ([]Incident, error) {
 	err = each(ctx, d.SQL, func(r *sql.Rows) error {
 		var id int64
 		var u Update
-		err := r.Scan(&id, &u.At, &u.Stage, &u.Text)
+		err := r.Scan(&id, &u.ID, &u.At, &u.Stage, &u.Text)
 		updates[id] = append(updates[id], u)
 		return err
-	}, `SELECT incident_id, at, stage, body FROM incident_updates ORDER BY id DESC`)
+	}, `SELECT incident_id, id, at, stage, body FROM incident_updates ORDER BY id DESC`)
 	if err != nil {
 		return nil, err
 	}
@@ -207,7 +209,10 @@ func (d *DB) Incidents(ctx context.Context) ([]Incident, error) {
 
 func (d *DB) SaveMaintenance(ctx context.Context, m *Maintenance) error {
 	description, ok := cleanText(m.Description)
+	title, named := cleanName(m.Title)
 	switch {
+	case !named:
+		return Invalid{"title"}
 	case !ok || description == "":
 		return Invalid{"description"}
 	case m.Start <= 0:
@@ -219,7 +224,7 @@ func (d *DB) SaveMaintenance(ctx context.Context, m *Maintenance) error {
 	case len(m.Services) == 0:
 		return Invalid{"services"}
 	}
-	m.Description, m.End = description, 0
+	m.Title, m.Description, m.End = title, description, 0
 	deadlines := []Deadline{}
 	for _, x := range m.Deadlines {
 		message, ok := cleanText(x.Message)
@@ -236,12 +241,12 @@ func (d *DB) SaveMaintenance(ctx context.Context, m *Maintenance) error {
 	return d.tx(ctx, func(tx *sql.Tx) error {
 		if m.ID != 0 {
 			// One finished by hand stays finished when edited.
-			if err := affected(tx.ExecContext(ctx, `UPDATE maintenance SET description = ?, starts_at = ?, notice = ?, deadlines = ?,
-				ends_at = CASE WHEN finished THEN ends_at ELSE ? END WHERE id = ?`, description, m.Start, m.Notice, text, m.End, m.ID)); err != nil {
+			if err := affected(tx.ExecContext(ctx, `UPDATE maintenance SET title = ?, description = ?, starts_at = ?, notice = ?, deadlines = ?,
+				ends_at = CASE WHEN finished THEN ends_at ELSE ? END WHERE id = ?`, title, description, m.Start, m.Notice, text, m.End, m.ID)); err != nil {
 				return err
 			}
 		} else {
-			res, err := tx.ExecContext(ctx, `INSERT INTO maintenance (description, starts_at, notice, deadlines, ends_at) VALUES (?, ?, ?, ?, ?)`, description, m.Start, m.Notice, text, m.End)
+			res, err := tx.ExecContext(ctx, `INSERT INTO maintenance (title, description, starts_at, notice, deadlines, ends_at) VALUES (?, ?, ?, ?, ?, ?)`, title, description, m.Start, m.Notice, text, m.End)
 			if err != nil {
 				return err
 			}
@@ -272,7 +277,7 @@ func (d *DB) Maintenances(ctx context.Context) ([]Maintenance, error) {
 	err = each(ctx, d.SQL, func(r *sql.Rows) error {
 		var m Maintenance
 		var deadlines string
-		if err := r.Scan(&m.ID, &m.Description, &m.Start, &m.End, &deadlines, &m.Finished, &m.Notice); err != nil {
+		if err := r.Scan(&m.ID, &m.Title, &m.Description, &m.Start, &m.End, &deadlines, &m.Finished, &m.Notice); err != nil {
 			return err
 		}
 		m.Services = append([]Affected{}, services[m.ID]...)
@@ -285,6 +290,6 @@ func (d *DB) Maintenances(ctx context.Context) ([]Maintenance, error) {
 		}
 		out = append(out, m)
 		return nil
-	}, `SELECT id, description, starts_at, ends_at, deadlines, finished, notice FROM maintenance ORDER BY starts_at, id`)
+	}, `SELECT id, title, description, starts_at, ends_at, deadlines, finished, notice FROM maintenance ORDER BY starts_at, id`)
 	return out, err
 }

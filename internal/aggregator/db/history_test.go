@@ -226,7 +226,7 @@ func TestPruneForgetsOldRecords(t *testing.T) {
 	incident("still open", 100, "monitoring")
 	incident("just over", 5000, "resolved")
 	for _, end := range []int64{200, 9000} {
-		if err := d.SaveMaintenance(ctx, &Maintenance{Description: "work", Start: 100, Deadlines: []Deadline{{At: end}}, Services: []Affected{{ID: silent}}}); err != nil {
+		if err := d.SaveMaintenance(ctx, &Maintenance{Title: "t", Description: "work", Start: 100, Deadlines: []Deadline{{At: end}}, Services: []Affected{{ID: silent}}}); err != nil {
 			t.Fatal(err)
 		}
 	}

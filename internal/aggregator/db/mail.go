@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 )
 
 // Mail is how letters leave. The password has to be kept as it is: signing in needs it.
@@ -19,6 +20,10 @@ type Mail struct {
 	Login    string `json:"login"`
 	Password string `json:"password"`
 	From     string `json:"from"`
+	// Name signs the letters; "" is "Viy".
+	Name string `json:"name"`
+	// Subscriptions lets visitors follow incidents and maintenance by mail.
+	Subscriptions bool `json:"subscriptions"`
 	// PageURL starts the links in letters. It is typed by the admin, so no
 	// request can choose where a password reset link leads.
 	PageURL string `json:"pageUrl"`
@@ -50,8 +55,19 @@ func (d *DB) SaveMail(ctx context.Context, m Mail) error {
 	case len(m.Password) > 512:
 		return Invalid{"password"}
 	}
-	if _, err := mail.ParseAddress(m.From); err != nil || strings.ContainsFunc(m.From, unicode.IsControl) {
+	from, err := mail.ParseAddress(m.From)
+	if err != nil || strings.ContainsFunc(m.From, unicode.IsControl) {
 		return Invalid{"from"}
+	}
+	// A name typed into the address, as before there was a field for it, moves there.
+	if m.Name = strings.TrimSpace(m.Name); m.Name == "" {
+		m.Name = from.Name
+	}
+	if from.Name != "" {
+		m.From = from.Address
+	}
+	if utf8.RuneCountInString(m.Name) > maxName || strings.ContainsFunc(m.Name, unicode.IsControl) {
+		return Invalid{"name"}
 	}
 	if !pageURL(m.PageURL) {
 		return Invalid{"pageUrl"}
@@ -68,6 +84,11 @@ func (d *DB) SaveMail(ctx context.Context, m Mail) error {
 		}
 		m.Password = old.Password
 	}
+	if !m.Subscriptions {
+		if err := d.DropSubscribers(ctx); err != nil {
+			return err
+		}
+	}
 	return d.saveSetting(ctx, "mail", m)
 }
 
@@ -82,6 +103,9 @@ func pageURL(s string) bool {
 }
 
 func (d *DB) DeleteMail(ctx context.Context) error {
+	if err := d.DropSubscribers(ctx); err != nil {
+		return err
+	}
 	_, err := d.SQL.ExecContext(ctx, `DELETE FROM settings WHERE key = 'mail'`)
 	return err
 }

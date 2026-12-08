@@ -54,6 +54,8 @@ type Check struct {
 	Expect   string `json:"expect"`
 	Record   string `json:"record"`   // DNS record type
 	Resolver string `json:"resolver"` // DNS server, "" is the agent's own
+	// Internal: visitors are told nothing of it.
+	Internal bool `json:"internal,omitempty"`
 }
 
 type Service struct {
@@ -154,7 +156,7 @@ func loadChecks(ctx context.Context, q rowQuerier, add func(service int64, c Che
 		var service int64
 		var overrides string
 		if err := r.Scan(&service, &c.ID, &c.Revision, &c.Type, &c.Target, &c.Agent, &c.Interval, &c.Timeout,
-			&c.ExpectCode, &c.SkipVerify, &overrides, &c.Expect, &c.Record, &c.Resolver); err != nil {
+			&c.ExpectCode, &c.SkipVerify, &overrides, &c.Expect, &c.Record, &c.Resolver, &c.Internal); err != nil {
 			return err
 		}
 		if err := fromJSON(overrides, &c.Overrides); err != nil {
@@ -165,7 +167,7 @@ func loadChecks(ctx context.Context, q rowQuerier, add func(service int64, c Che
 		}
 		add(service, c)
 		return nil
-	}, `SELECT service_id, id, revision, type, target, agent, interval_s, timeout_s, expect_code, skip_verify, overrides, expect, record, resolver
+	}, `SELECT service_id, id, revision, type, target, agent, interval_s, timeout_s, expect_code, skip_verify, overrides, expect, record, resolver, internal
 		FROM checks `+where+` ORDER BY position, id`, args...)
 }
 
@@ -223,6 +225,9 @@ func saveService(ctx context.Context, tx *sql.Tx, s *Service) error {
 	}
 	if len(s.Checks) > maxChecks {
 		return Invalid{"checks"}
+	}
+	if len(s.Checks) > 0 && !slices.ContainsFunc(s.Checks, func(c Check) bool { return !c.Internal }) {
+		return Invalid{"internal"}
 	}
 	translated, ok := cleanTranslations(s.Translations)
 	if !ok {
@@ -312,14 +317,14 @@ func writeCheck(ctx context.Context, tx *sql.Tx, service int64, c *Check, positi
 		return err
 	}
 	args := []any{service, c.Revision, c.Type, c.Target, c.Agent, c.Interval, c.Timeout, c.ExpectCode, c.SkipVerify, overrides, position,
-		c.Expect, c.Record, c.Resolver}
+		c.Expect, c.Record, c.Resolver, c.Internal}
 	if c.ID != 0 {
 		_, err = tx.ExecContext(ctx, `UPDATE checks SET service_id = ?, revision = ?, type = ?, target = ?, agent = ?, interval_s = ?,
-			timeout_s = ?, expect_code = ?, skip_verify = ?, overrides = ?, position = ?, expect = ?, record = ?, resolver = ? WHERE id = ?`, append(args, c.ID)...)
+			timeout_s = ?, expect_code = ?, skip_verify = ?, overrides = ?, position = ?, expect = ?, record = ?, resolver = ?, internal = ? WHERE id = ?`, append(args, c.ID)...)
 		return err
 	}
 	res, err := tx.ExecContext(ctx, `INSERT INTO checks (service_id, revision, type, target, agent, interval_s, timeout_s,
-		expect_code, skip_verify, overrides, position, expect, record, resolver) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, args...)
+		expect_code, skip_verify, overrides, position, expect, record, resolver, internal) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, args...)
 	if err != nil {
 		return err
 	}

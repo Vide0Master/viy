@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { envOf, captionColor, spanUptime, dayWorst, duration, lift, dayUptime, named, contrast, darkPage, outputSize, themeColors, flat, moveService, placeOf, reordered, adminPlace, pending, words, fromLocalInput, toLocalInput, bindCommand, buildOf, compareUrl, daySpans, hexToHsl, hslToHex, monthDays, daysLeft, memorySize, groupByDay, differs, niceTop, segments, stepOf, newStatus, parseNotes, passwordMayTravel, readComparison, screen } from './rules.ts'
+import { same, tabOf, envOf, captionColor, spanUptime, dayWorst, duration, lift, dayUptime, named, contrast, darkPage, outputSize, themeColors, flat, moveService, placeOf, reordered, adminPlace, pending, words, fromLocalInput, toLocalInput, bindCommand, buildOf, compareUrl, daySpans, hexToHsl, hslToHex, monthDays, daysLeft, memorySize, groupByDay, differs, niceTop, segments, stepOf, newStatus, parseNotes, passwordMayTravel, readComparison, screen } from './rules.ts'
 
 // "/" is what a guest sees, signed in or not; the password form and the controls exist only at "/admin".
 test('which screen an address shows', () => {
@@ -266,4 +266,19 @@ test('a caption leaves its grey only where the light of a logo drowns it', () =>
 test('the block of a new agent reads as lines of .env too', () => {
   assert.equal(envOf('server: viy.example.com:9443\ntoken: viy_a-b_c\nfingerprint: sha256:0f\n'),
     'VIY_SERVER=viy.example.com:9443\nVIY_TOKEN=viy_a-b_c\nVIY_FINGERPRINT=sha256:0f\n')
+})
+
+test('a refused value opens the tab it is on', () => {
+  assert.equal(tabOf('checks.1.target'), 'checks')
+  assert.equal(tabOf('rule'), 'checks')
+  for (const field of ['name', 'translations', 'group']) assert.equal(tabOf(field), 'look')
+  for (const field of ['view', 'internal']) assert.equal(tabOf(field), 'visitors')
+})
+
+test('a form that says the same as before has nothing to save', () => {
+  const saved = { name: 'a', checks: [{ id: 1, target: 'x', expectCode: 0 }] }
+  assert.equal(same(saved, { name: 'a', translations: { en: '' }, checks: [{ id: 1, target: 'x', expectCode: 0, internal: false, overrides: {} }] }), true)
+  assert.equal(same(saved, { name: 'b', checks: saved.checks }), false)
+  assert.equal(same(saved, { name: 'a', checks: [] }), false)
+  assert.equal(same(saved, { name: 'a', checks: [{ id: 1, target: 'x', expectCode: 204 }] }), false)
 })

@@ -98,8 +98,8 @@ func insertStatus(ctx context.Context, tx *sql.Tx, s *status.Status, position in
 	if err != nil {
 		return err
 	}
-	res, err := tx.ExecContext(ctx, `INSERT INTO statuses (builtin, name, translations, icon, color, effect, condition, position)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, s.Builtin, s.Name, translations, s.Icon, s.Color, s.Effect, condition, position)
+	res, err := tx.ExecContext(ctx, `INSERT INTO statuses (builtin, name, translations, icon, color, effect, condition, position, internal)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`, s.Builtin, s.Name, translations, s.Icon, s.Color, s.Effect, condition, position, s.Internal)
 	if err != nil {
 		return err
 	}
@@ -121,13 +121,13 @@ func (d *DB) Statuses(ctx context.Context) ([]status.Status, error) {
 	err := each(ctx, d.SQL, func(r *sql.Rows) error {
 		var s status.Status
 		var translations, condition string
-		if err := r.Scan(&s.ID, &s.Builtin, &s.Name, &translations, &s.Icon, &s.Color, &s.Effect, &condition); err != nil {
+		if err := r.Scan(&s.ID, &s.Builtin, &s.Name, &translations, &s.Icon, &s.Color, &s.Effect, &condition, &s.Internal); err != nil {
 			return err
 		}
 		out = append(out, s)
 		last := &out[len(out)-1]
 		return errors.Join(fromJSON(translations, &last.Translations), fromJSON(condition, &last.Condition))
-	}, `SELECT id, builtin, name, translations, icon, color, effect, condition FROM statuses ORDER BY builtin = 'nodata', builtin = 'maintenance', position, id`)
+	}, `SELECT id, builtin, name, translations, icon, color, effect, condition, internal FROM statuses ORDER BY builtin = 'nodata', builtin = 'maintenance', position, id`)
 	return out, err
 }
 
@@ -159,8 +159,8 @@ func (d *DB) SaveStatus(ctx context.Context, s *status.Status) error {
 		if err != nil {
 			return err
 		}
-		_, err = tx.ExecContext(ctx, `UPDATE statuses SET name = ?, translations = ?, icon = ?, color = ?, effect = ?, condition = ? WHERE id = ?`,
-			s.Name, translations, s.Icon, s.Color, s.Effect, condition, s.ID)
+		_, err = tx.ExecContext(ctx, `UPDATE statuses SET name = ?, translations = ?, icon = ?, color = ?, effect = ?, condition = ?, internal = ? WHERE id = ?`,
+			s.Name, translations, s.Icon, s.Color, s.Effect, condition, s.Internal, s.ID)
 		return err
 	})
 }
@@ -181,6 +181,10 @@ func checkStatus(s *status.Status) error {
 	}
 	if !colorRe.MatchString(s.Color) {
 		return Invalid{"color"}
+	}
+	// Hiding an outage would tell visitors that all is well while it is not.
+	if s.Internal && (s.Effect != status.Degraded || s.Builtin == "nodata" || s.Builtin == "maintenance") {
+		return Invalid{"internal"}
 	}
 	if s.Builtin == "nodata" || s.Builtin == "maintenance" {
 		s.Effect, s.Condition = "", status.Condition{}
