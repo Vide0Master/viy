@@ -76,3 +76,15 @@ func TestHandSetStatusIsBoth(t *testing.T) {
 	e.expiringRun()
 	e.both(t, down, down)
 }
+
+// Telegram waits for an internal check to collect before calling it silent.
+func TestCollectingInternalCheckGetsItsTime(t *testing.T) {
+	hidden := check(2, "alpha")
+	hidden.Internal, hidden.Interval = true, 60
+	e := setup(check(1, "alpha"), hidden)
+	e.run(5, true)
+	s := e.m.Snapshot(map[string]bool{"alpha": true}).Services[0]
+	if s.Status != up || s.Full != 0 || s.FullGrace < 4*time.Minute {
+		t.Fatalf("status %d full %d grace %s", s.Status, s.Full, s.FullGrace)
+	}
+}

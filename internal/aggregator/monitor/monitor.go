@@ -41,6 +41,7 @@ type ServiceState struct {
 	Settled bool `json:"-"`
 	// NoDataGrace is how long "no data" may last before it is worth telling.
 	NoDataGrace time.Duration `json:"-"`
+	FullGrace   time.Duration `json:"-"` // the same for Full
 }
 
 type CheckState struct {
@@ -303,6 +304,18 @@ func observation(at time.Time, res *viyv1.CheckResult) status.Observation {
 	return o
 }
 
+// graced adds the grace of one more silent check. A lost check settles "all" at
+// once; with "any" a collecting one may still answer.
+func graced(so, grace time.Duration, rule string) time.Duration {
+	switch {
+	case so == 0:
+		return grace
+	case rule == "any":
+		return max(so, grace)
+	}
+	return min(so, grace)
+}
+
 // Snapshot is the page as of now. capable names the agents that are online and run checks.
 func (m *Monitor) Snapshot(capable map[string]bool) Snapshot {
 	now := m.now()
@@ -328,20 +341,15 @@ func (m *Monitor) Snapshot(capable map[string]bool) Snapshot {
 			need := status.MaxThreshold(m.defs, c.Overrides)
 			if cs.Status != 0 {
 				state.Settled = state.Settled && len(r.history) >= need
-			} else if !c.Internal {
+			} else {
 				// A silent agent is told soon; a connected one gets time to collect.
 				grace := time.Minute
 				if capable[c.Agent] {
 					grace += time.Duration(need*c.Interval+c.Timeout) * time.Second
 				}
-				// A lost check settles "all" at once; with "any" a collecting one may still answer.
-				switch {
-				case state.NoDataGrace == 0:
-					state.NoDataGrace = grace
-				case s.Rule == "any":
-					state.NoDataGrace = max(state.NoDataGrace, grace)
-				default:
-					state.NoDataGrace = min(state.NoDataGrace, grace)
+				state.FullGrace = graced(state.FullGrace, grace, s.Rule)
+				if !c.Internal {
+					state.NoDataGrace = graced(state.NoDataGrace, grace, s.Rule)
 				}
 			}
 			state.Checks = append(state.Checks, cs)
@@ -358,6 +366,9 @@ func (m *Monitor) Snapshot(capable map[string]bool) Snapshot {
 		}
 		if state.NoDataGrace == 0 {
 			state.NoDataGrace = time.Minute
+		}
+		if state.FullGrace == 0 {
+			state.FullGrace = time.Minute
 		}
 		state.Auto = state.Status
 		m.pin(&state, s, now)

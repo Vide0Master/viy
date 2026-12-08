@@ -121,7 +121,7 @@ func next(s monitor.Snapshot, sent map[int64]int64, noData map[int64]time.Time, 
 			if !counting {
 				since, noData[service.ID] = now, now
 			}
-			report = now.Sub(since) > service.NoDataGrace
+			report = now.Sub(since) > service.FullGrace
 		}
 		if report {
 			due = append(due, service)
