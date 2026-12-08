@@ -2,6 +2,10 @@
 
 Written by hand: what an owner of a running Viy would notice. Newest first.
 
+## 0.2.2 — 2026-12-09
+
+- Groups on the main page open and fold smoothly.
+
 ## 0.2.1 — 2026-12-09
 
 - Incidents and maintenance can also be followed through browser notifications, which need HTTPS. Off until turned on in the Notifications tab.

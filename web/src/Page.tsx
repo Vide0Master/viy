@@ -96,7 +96,9 @@ export function PublicView({ language }: { language: Language }) {
                 </button>
               </h2>
             )}
-            {shown && (
+            {/* Kept in place while folded, so that it can open and close smoothly. */}
+            <div className="fold" data-open={shown || undefined} inert={!shown}>
+              <div className="min-h-0">
               <ul className={list}>
                 {g.services.map((s) => {
                   const days = past?.services[s.id]
@@ -112,7 +114,8 @@ export function PublicView({ language }: { language: Language }) {
                   )
                 })}
               </ul>
-            )}
+              </div>
+            </div>
           </section>
         )
       })}
