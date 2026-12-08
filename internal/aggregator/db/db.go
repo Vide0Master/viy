@@ -42,6 +42,11 @@ CREATE TABLE IF NOT EXISTS incident_services (incident_id INTEGER NOT NULL REFER
 CREATE TABLE IF NOT EXISTS maintenance (id INTEGER PRIMARY KEY AUTOINCREMENT, description TEXT NOT NULL, starts_at INTEGER NOT NULL, ends_at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS maintenance_services (maintenance_id INTEGER NOT NULL REFERENCES maintenance(id) ON DELETE CASCADE,
 	service_id INTEGER NOT NULL REFERENCES services(id) ON DELETE CASCADE, PRIMARY KEY (maintenance_id, service_id)) WITHOUT ROWID;
+-- Who follows an incident or a maintenance, and what they have been told so far.
+CREATE TABLE IF NOT EXISTS subscribers (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, event INTEGER NOT NULL,
+	email TEXT NOT NULL, language TEXT NOT NULL, token TEXT NOT NULL UNIQUE, confirmed INTEGER NOT NULL DEFAULT 0,
+	created_at INTEGER NOT NULL, asked_at INTEGER NOT NULL, told TEXT NOT NULL, tries INTEGER NOT NULL DEFAULT 0,
+	retry_at INTEGER NOT NULL DEFAULT 0, UNIQUE (kind, event, email));
 CREATE TABLE IF NOT EXISTS cards (message INTEGER NOT NULL, position INTEGER NOT NULL, service_id INTEGER NOT NULL, line TEXT NOT NULL,
 	mark TEXT NOT NULL, open INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (message, position)) WITHOUT ROWID;
 `
@@ -53,6 +58,7 @@ var added = []struct{ table, column, definition string }{
 	{"maintenance", "deadlines", "TEXT NOT NULL DEFAULT '[]'"},
 	{"maintenance", "finished", "INTEGER NOT NULL DEFAULT 0"},
 	{"maintenance", "notice", "INTEGER NOT NULL DEFAULT 0"},
+	{"maintenance", "title", "TEXT NOT NULL DEFAULT ''"},
 	{"services", "manual", "INTEGER NOT NULL DEFAULT 0"},
 	{"services", "manual_until_data", "INTEGER NOT NULL DEFAULT 0"},
 	{"events", "cause", "TEXT NOT NULL DEFAULT ''"},

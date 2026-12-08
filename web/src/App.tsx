@@ -2,6 +2,7 @@ import { IconSunMoon, IconWorld, type Icon } from '@tabler/icons-react'
 import { useCallback, useEffect, useState } from 'react'
 import { Link, Navigate, Route, Routes, useLocation } from 'react-router'
 import { imageUrl, request, type Appearance } from './api'
+import { Subscription } from './Follow'
 import { EventsPage, ServicePage } from './History'
 import { languages, type Language } from './i18n'
 import { Login } from './Login'
@@ -118,6 +119,7 @@ export function App() {
         <Routes>
           <Route path="/" element={view('/')} />
           <Route path="/services/:id" element={<ServicePage language={language} />} />
+          <Route path="/subscription" element={<Subscription language={language} />} />
           <Route path="/events" element={<EventsPage language={language} />} />
           <Route path="/admin/reset" element={session ? <NewPassword t={t} canLogin={session.canLogin && passwordMayTravel(location)} onDone={refresh} /> : <p>{t.loading}</p>} />
           <Route path="/admin/:tab?/:item?" element={view('/admin')} />

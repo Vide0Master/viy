@@ -31,6 +31,7 @@ import (
 	"github.com/Vide0Master/viy/internal/aggregator/metrics"
 	"github.com/Vide0Master/viy/internal/aggregator/monitor"
 	"github.com/Vide0Master/viy/internal/aggregator/notify"
+	"github.com/Vide0Master/viy/internal/aggregator/subscribe"
 	"github.com/Vide0Master/viy/internal/aggregator/updates"
 	"github.com/Vide0Master/viy/internal/pki"
 	"github.com/Vide0Master/viy/internal/version"
@@ -222,6 +223,7 @@ func run(ctx context.Context, o options) error {
 	if err != nil {
 		return err
 	}
+	letters := subscribe.New(subscribe.Options{DB: database})
 	agentServer := grpc.NewServer(
 		grpc.Creds(credentials.NewServerTLSFromCert(&cert)),
 		grpc.KeepaliveEnforcementPolicy(keepalive.EnforcementPolicy{MinTime: wire.KeepaliveTime / 2}),
@@ -234,7 +236,7 @@ func run(ctx context.Context, o options) error {
 		log.Print("the admin panel is not built into this binary: run npm --prefix web run build, then build again")
 		panel = nil
 	}
-	webServer := newWebServer(api.New(api.Options{Backups: backups, History: recorder, Changelog: updates.Changelog(), Notify: notifier, DB: database, Auth: admin, Hub: h, Store: store, Monitor: mon,
+	webServer := newWebServer(api.New(api.Options{Subscribe: letters, Backups: backups, History: recorder, Changelog: updates.Changelog(), Notify: notifier, DB: database, Auth: admin, Hub: h, Store: store, Monitor: mon,
 		Server: server, Fingerprint: fingerprint, Static: panel, TrustedProxies: proxies}))
 
 	fmt.Println("certificate fingerprint:", fingerprint)
@@ -255,6 +257,7 @@ func run(ctx context.Context, o options) error {
 	var jobs sync.WaitGroup
 	jobs.Go(func() { notifier.Run(working) })
 	jobs.Go(func() { recorder.Run(working) })
+	jobs.Go(func() { letters.Run(working) })
 	jobs.Go(func() { housekeep(working, database, admin, backups) })
 	jobs.Go(func() { tracker.Run(working, func() monitor.Snapshot { return mon.Snapshot(h.Capable()) }) })
 	defer func() {

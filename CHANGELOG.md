@@ -2,8 +2,12 @@
 
 Written by hand: what an owner of a running Viy would notice. Newest first.
 
-## 0.1.3 — 2026-12-08
+## 0.2.0 — 2026-12-08
 
+- Visitors can follow an incident or a maintenance by mail: they confirm from the letter, get every update, and their address is deleted when it ends. Off until turned on under "Mail".
+- Letters about events are designed after the page, light by default and dark where the mail program allows.
+- "Mail" has a sender name, "Viy" unless changed.
+- Maintenance has a title. Work planned earlier asks for one when next saved.
 - A service is edited in a dialog in the middle of the page, with tabs for its checks, its look and what visitors see.
 - A check, or a warning status such as an expiring certificate, can be hidden from visitors: the admin and Telegram still tell of it.
 - `sh viy.sh` can give the agent the Docker socket for Docker checks, and take it back, warning what that means.

@@ -21,6 +21,7 @@ import (
 	"github.com/Vide0Master/viy/internal/aggregator/metrics"
 	"github.com/Vide0Master/viy/internal/aggregator/monitor"
 	"github.com/Vide0Master/viy/internal/aggregator/notify"
+	"github.com/Vide0Master/viy/internal/aggregator/subscribe"
 )
 
 type Options struct {
@@ -38,6 +39,8 @@ type Options struct {
 	Changelog string
 	// Notify tells Telegram about status changes.
 	Notify *notify.Notifier
+	// Subscribe writes to those following an event; nil makes one that is not run.
+	Subscribe *subscribe.Service
 	// Server and Fingerprint go into the config shown for a new agent.
 	Server, Fingerprint string
 	Static              fs.FS // the built panel; nil serves nothing
@@ -64,6 +67,10 @@ func New(o Options) http.Handler {
 	o.historyRoutes(mux)
 	o.mailRoutes(mux)
 	o.agentSettingsRoutes(mux)
+	if o.Subscribe == nil {
+		o.Subscribe = subscribe.New(subscribe.Options{DB: o.DB})
+	}
+	o.subscribeRoutes(mux)
 	o.appearanceRoutes(mux, changes)
 	mux.Handle("GET /api/changelog", o.protect(func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]string{"text": o.Changelog})

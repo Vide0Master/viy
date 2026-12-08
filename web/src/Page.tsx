@@ -116,7 +116,7 @@ export function PublicView({ language }: { language: Language }) {
       })}
       {page.incidents.length + page.maintenance.length > 0 && (
         <div id="events" className="flex scroll-mt-24 flex-col gap-6">
-          <Notices language={language} incidents={page.incidents} maintenance={page.maintenance} />
+          <Notices language={language} incidents={page.incidents} maintenance={page.maintenance} follow={page.subscriptions} />
         </div>
       )}
       {page.groups.length > 0 && <Link className="self-start text-sm underline" to="/events">{t.history.past}</Link>}

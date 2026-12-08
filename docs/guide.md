@@ -16,7 +16,7 @@ The aggregator also saves a copy of the database every day into `data/backups` a
 
 "Download configuration" under "Backups" at `/admin` gives groups, services, checks, statuses and the appearance as a file, without agent keys, passwords or tokens (an address you typed with a password in it stays as typed). Restoring replaces them with the file's (a file made before appearance existed leaves the present look), after copying the database to `data/backups/before-restore-*.db`. A service or status with the same number and name as an existing one keeps its history; checks of agents that do not exist are left without one.
 
-Forgot the password? With mail set up (see [Mail](#mail-and-password-reset)), use "Forgot password?" on the sign-in page. Without mail, remove the administrator, then register again with the secret from the log. Agents, their keys and your services stay.
+Forgot the password? With mail set up (see [Mail](#mail-password-reset-and-subscriptions)), use "Forgot password?" on the sign-in page. Without mail, remove the administrator, then register again with the secret from the log. Agents, their keys and your services stay.
 
     docker compose stop aggregator
     docker compose run --rm aggregator --reset-admin    # press Ctrl+C once it prints the secret
@@ -128,9 +128,11 @@ Maintenance has a description, a start, services with a status each ("On mainten
 While an incident or maintenance holds a status, Telegram says nothing about the service; what is still broken afterwards is reported then. If several apply, an incident wins over maintenance (the worst of several incidents), and both win over a status set by hand. Titles and texts are shown to visitors as typed, in one language. The text of an incident update and of a deadline message also appears in the history of the day.
 
 
-## Mail and password reset
+## Mail, password reset and subscriptions
 
-Under "Mail" at `/admin` enter the SMTP server, or let Viy look for it from the sender address: it asks the domain, Mozilla's database of mail providers (which receives the domain name), DNS and the usual ports. Only the "PLAIN" way of signing in to the server is supported. "Address of this page" starts the links in letters, so it must be your public HTTPS address. "Forgot password?" sends a link that works once, for 30 minutes.
+Under "Mail" at `/admin` enter the SMTP server, or let Viy look for it from the sender address: it asks the domain, Mozilla's database of mail providers (which receives the domain name), DNS and the usual ports. Only the "PLAIN" way of signing in to the server is supported. "Address of this page" starts the links in letters, so it must be your public HTTPS address. "Forgot password?" sends a link that works once, for 30 minutes. "Sender name" signs the letters, "Viy" if empty.
+
+With "Let visitors follow incidents and maintenance by mail" on, an open incident or announced maintenance has a "Follow by mail" button. The visitor confirms from the first letter, then gets each incident update; for maintenance, its start, new messages, changed times and its end or cancellation. The address is deleted when the event ends, an unconfirmed one after a day; turning the option off or removing the mail settings deletes all of them. Times in letters are UTC. Addresses are not part of the exported configuration, but are in the daily database copies. Mind your provider's daily sending limit: one event takes at most 200 followers.
 
 ## Telegram notifications
 
