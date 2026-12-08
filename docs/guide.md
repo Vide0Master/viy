@@ -2,6 +2,19 @@
 
 Details beyond the [README](../README.md).
 
+## Pages
+
+| Address | Who | What |
+|---------|-----|------|
+| `/` | everybody | groups, services, open incidents and announced maintenance |
+| `/services/<number>` | everybody | one service: days, its incidents and maintenance, response time, status changes |
+| `/events` | everybody | past status changes and resolved incidents |
+| `/privacy` | everybody | what this browser keeps, and how to take it back |
+| `/subscription` | from a letter | confirms or cancels a mail subscription |
+| `/admin` | the administrator | everything is managed here, one tab per address |
+
+A signed-in administrator has a button in the header that goes to the panel and back.
+
 ## Backup and forgotten password
 
 The commands below run in the root of the clone.
@@ -16,7 +29,7 @@ The aggregator also saves a copy of the database every day into `data/backups` a
 
 "Download configuration" under "Backups" at `/admin` gives groups, services, checks, statuses and the appearance as a file, without agent keys, passwords or tokens (an address you typed with a password in it stays as typed). Restoring replaces them with the file's (a file made before appearance existed leaves the present look), after copying the database to `data/backups/before-restore-*.db`. A service or status with the same number and name as an existing one keeps its history; checks of agents that do not exist are left without one.
 
-Forgot the password? With mail set up (see [Mail](#mail-password-reset-and-subscriptions)), use "Forgot password?" on the sign-in page. Without mail, remove the administrator, then register again with the secret from the log. Agents, their keys and your services stay.
+Forgot the password? With mail set up (see [Mail](#mail-password-reset-and-subscriptions-by-mail)), use "Forgot password?" on the sign-in page. Without mail, remove the administrator, then register again with the secret from the log. Agents, their keys and your services stay.
 
     docker compose stop aggregator
     docker compose run --rm aggregator --reset-admin    # press Ctrl+C once it prints the secret
@@ -77,12 +90,17 @@ The cogwheel next to an agent at `/admin` shows what it reports. Once you save t
 
 Whoever controls the aggregator controls the agent: it can make the agent connect to any address its machine can reach, and turn checks and Docker checks on, whatever the file says. Docker stays out of reach while the socket is not mounted.
 
+### What a key is allowed
+
+Of metrics the aggregator keeps only the three an agent measures. Each key may send 15000 messages at once, more than an agent saves up while cut off, and in the long run ten times what its checks call for; past that it is refused for ten minutes. The agent's address is shown under its settings, where the key can be tied to it. Behind NAT or Docker it is the address the aggregator sees.
+
 ## Services and statuses
 
 "Add service" creates a service with one or more checks:
 
 - **HTTP:** a GET request. It passes on any 2xx or 3xx code, or only on the code you name. Certificate verification can be turned off per check.
 - **TCP:** passes when a connection to `host:port` opens in time.
+- **Ping:** sends one ICMP echo to a name or an IP address (IPv4 if the name has one) and passes when the answer comes back in time. On Linux the agent needs leave to do that: `sysctl net.ipv4.ping_group_range` has to cover its group (`1 0` allows nobody; `0 2147483647` in a file under `/etc/sysctl.d` allows all). The Compose files use the host's network, so the host's setting counts. On Windows the agent must run as administrator.
 - **TLS:** a TLS connection to `host:port` with a verified certificate (verification can be turned off), optionally expecting a piece of the first line the server sends.
 - **DNS:** asks for an A, AAAA, CNAME, MX, TXT or NS record, optionally expecting a value, through the agent's resolver or one you name.
 - **Docker:** passes while the named container runs and is not "unhealthy"; shows its state, restarts, CPU and memory. Container events start a check at once.
@@ -95,17 +113,15 @@ A status can also be set by hand: click the status of a service on the "Services
 
 Groups, services and statuses are ordered by dragging the handle beside them: with a mouse, a finger, or the keyboard (space picks up, arrows move, space drops). A service can be dragged into another group. The order of the statuses is their priority.
 
-The cogwheel of a group sets how the public page first shows it: expanded, collapsed, or expanded only while one of its services has a status above the chosen one in the list ("No data" and maintenance never open it). A visitor can still open and close groups, and a closed group shows its worst status.
+The cogwheel of a group sets how the public page first shows it: expanded, collapsed, or expanded only while one of its services has a status above the chosen one in the list ("No data" and maintenance never open it). A visitor can still open and close groups, and a closed group says how it is doing as a whole: all working, some problems (something is slow or degraded), partly down (half or less is down), down (more than half), maintenance (all of it), or no data. These are the rules of the banner at the top of the page.
 
-Visitors see only group names, service names and statuses. Addresses, agents and error messages are shown to the administrator alone.
+Visitors see only group names, service names, statuses and response times. Addresses, agents and error messages are shown to the administrator alone. A single check, or a warning status such as an expiring certificate, can also be hidden from visitors: the panel and Telegram still tell of it.
 
-A service's name can have its own text for English, Ukrainian and Russian (the switches above the field); a language without one shows the main name. Once a service is saved, its settings also take a square logo, shown left of the name, and optionally another for the dark theme.
+A service's name can have its own text for English, Ukrainian and Russian (the switches above the field); a language without one shows the main name. Once a service is saved, its settings also take a square logo, shown left of the name, and optionally another for the dark theme; its colours light the row from the left.
 
 ### Docker checks
 
 They are off. For an agent in Docker, `sh viy.sh` turns them on and off: it asks at the first run and has a menu item later. By hand: set `VIY_DOCKER=true` and `VIY_DOCKER_GID` in `.env` (or allow Docker in the agent's settings at `/admin`), and uncomment the two lines in `docker-compose.yml` that add the group and mount the socket. Whoever can use that socket controls the whole server; the agent only reads container state.
-
-A service can have a logo (square) before its name, with an optional variant for the dark theme; its colours light the row from the left. Set it in the settings of the service.
 
 ## Appearance
 
@@ -121,18 +137,47 @@ Visitors see uptime bars for 30, 60 or 90 days (chosen under "History" at `/admi
 
 ## Incidents and maintenance
 
-An incident has a title, affected services and a series of updates; its latest update gives the stage. Unresolved incidents are counted in the banner and shown below the services. For each service choose the status it shows until the incident is resolved, or leave it "By checks".
+An incident has a title, affected services and a series of updates; its latest update gives the stage. The text of an update can be corrected afterwards; its time and stage cannot, followers are not written to again, and the history of past days keeps the words it had. Unresolved incidents are counted in the banner and shown below the services. For each service choose the status it shows until the incident is resolved, or leave it "By checks".
 
-Maintenance has a description, a start, services with a status each ("On maintenance" unless you choose another) and deadlines. The page shows the first deadline; once it passes, the next one with its message; after the last one the maintenance ends. Without deadlines it lasts until you press "Finish now". "Show on the main page" holds the announcement back until a chosen time before the start. The main page counts what is going on in its status banner and shows the cards below the services. Maintenance does not count against uptime; a status set by an incident or by hand does.
+Maintenance has a title, a description, a start, services with a status each ("On maintenance" unless you choose another) and deadlines. The page shows the first deadline; once it passes, the next one with its message; after the last one the maintenance ends. Without deadlines it lasts until you press "Finish now". "Show on the main page" holds the announcement back until a chosen time before the start. The main page counts what is going on in its status banner and shows the cards below the services. Maintenance does not count against uptime; a status set by an incident or by hand does.
 
 While an incident or maintenance holds a status, Telegram says nothing about the service; what is still broken afterwards is reported then. If several apply, an incident wins over maintenance (the worst of several incidents), and both win over a status set by hand. Titles and texts are shown to visitors as typed, in one language. The text of an incident update and of a deadline message also appears in the history of the day.
 
 
-## Mail, password reset and subscriptions
+## Mail, password reset and subscriptions by mail
 
 Under "Mail" at `/admin` enter the SMTP server, or let Viy look for it from the sender address: it asks the domain, Mozilla's database of mail providers (which receives the domain name), DNS and the usual ports. Only the "PLAIN" way of signing in to the server is supported. "Address of this page" starts the links in letters, so it must be your public HTTPS address. "Forgot password?" sends a link that works once, for 30 minutes. "Sender name" signs the letters, "Viy" if empty.
 
-With "Let visitors follow incidents and maintenance by mail" on, an open incident or announced maintenance has a "Follow by mail" button. The visitor confirms from the first letter, then gets each incident update; for maintenance, its start, new messages, changed times and its end or cancellation. The address is deleted when the event ends, an unconfirmed one after a day; turning the option off or removing the mail settings deletes all of them. Times in letters are UTC. Addresses are not part of the exported configuration, but are in the daily database copies. Mind your provider's daily sending limit: one event takes at most 200 followers.
+With "Let visitors follow incidents and maintenance by mail" on, an open incident or announced maintenance has a "By mail" button. It opens a small window for the address; with "Remember this address on this device" the next subscription is sent at once. The visitor confirms from the first letter, then gets each incident update; for maintenance, its start, new messages, changed times and its end or cancellation. The address is deleted when the event ends, an unconfirmed one after a day; turning the option off or removing the mail settings deletes all of them. Times in letters are UTC. Addresses are not part of the exported configuration, but are in the daily database copies. Mind your provider's daily sending limit: one event takes at most 200 followers.
+
+## Browser notifications
+
+Turn on "Visitors may follow incidents and maintenance in their browser" on the "Notifications" tab. It is off at first and needs no mail server. The same events then have an "In browser" button: the visitor allows notifications and gets the news a mail follower would, without an address or a confirmation. Pressing the button again stops it.
+
+- The page must be served over HTTPS (`localhost` works for trying it out).
+- On iPhone and iPad it works only for a page added to the Home Screen.
+- The aggregator sends through the browser maker's push service (Google, Mozilla, Apple, Microsoft), so it needs outgoing HTTPS. Addresses of other services are refused, so a browser using one cannot subscribe. The text is encrypted for the browser.
+- A browser permits or refuses notifications for the whole site. The page cannot take a permission back; `/privacy` forgets the subscriptions.
+- Turning the option off forgets every browser. The keys that sign messages are made once and kept in the database; without them (a lost `data` folder) visitors have to subscribe again.
+
+## What connects where
+
+| From | To | For |
+|------|----|-----|
+| agents | aggregator, port 9443 | everything an agent says and is told |
+| agents | the things you check | the checks |
+| visitors | the reverse proxy, HTTPS | the page |
+| aggregator | your SMTP server | letters |
+| aggregator | `api.telegram.org` | Telegram |
+| aggregator | push services | browser notifications |
+| aggregator | the mail domain, Mozilla's provider database, DNS | only while looking for mail settings |
+| your browser | `api.github.com` | only when you press "Check for updates" |
+
+## Issues
+
+The "Issues" tab lists what is wrong now: an agent offline, put aside, coming from a wrong address or unable to apply its settings; the system disk of an agent's server fuller (its other disks are not watched), memory used more for five minutes running, or the processor busier for fifteen, than the limits set there (90%, 0 turns one off); an agent running a different version than the aggregator; mail, browser notifications or the Telegram bot failing; the daily copy of the database not made. Nothing is stored: a restart looks again. A failure of mail or push is forgotten after a day without another one.
+
+To hear of them, press "Bind my chat" under "Telegram notifications" and send the code to the bot **in a private chat**; elsewhere it is not taken. A trouble is sent once it has lasted two minutes (a refused or flooding key at once), and again when it is over. After a restart what is still wrong is sent again. If the aggregator itself dies, nobody is told.
 
 ## Telegram notifications
 
@@ -140,7 +185,7 @@ With "Let visitors follow incidents and maintenance by mail" on, an open inciden
 2. Press "Bind a chat" and send the shown `/bind@yourbot CODE` to a private chat with the bot, a group, a topic, or a channel where the bot is an administrator. The code works once, for ten minutes.
 3. "Send a test" checks that messages arrive.
 
-Changes of status are told with group, name and new status, in English, Ukrainian or Russian; changes that fall due together share one message, and the message about an outage is marked once the service has recovered. Addresses, agents and error messages are never sent. Outages and slowdowns are told as soon as the status says so; "No data" after more than a minute without an agent (longer while a connected agent is still collecting results). Restarts do not repeat what the chat already knows. While Telegram is unreachable Viy retries, and afterwards sends only what still differs. Nobody is told if the aggregator's own server dies.
+Changes of status are told with group, name and new status, in English, Ukrainian or Russian; changes that fall due together share one message, and the message about an outage is marked once the service has recovered. Addresses, agents and error messages are never sent to this chat. Outages and slowdowns are told as soon as the status says so; "No data" after more than a minute without an agent (longer while a connected agent is still collecting results). Restarts do not repeat what the chat already knows. While Telegram is unreachable Viy retries, and afterwards sends only what still differs. Nobody is told if the aggregator's own server dies.
 
 Viy reads messages sent to the bot only while a binding code is waiting. Use a bot that no other program reads. The token is stored in the aggregator's database; treat its backups accordingly.
 
@@ -221,6 +266,8 @@ Checks:
     sh scripts/version_test.sh
     sh scripts/update_test.sh
     sh scripts/deploy_test.sh
+    sh scripts/viy_test.sh
+    sh scripts/release_test.sh
     go tool buf generate        # after editing proto/
     npm --prefix web run dev    # page with hot reload, proxies /api to 127.0.0.1:8080
 

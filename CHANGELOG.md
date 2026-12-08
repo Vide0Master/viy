@@ -5,6 +5,14 @@ Written by hand: what an owner of a running Viy would notice. Newest first.
 ## 0.2.2 — 2026-12-09
 
 - Groups on the main page open and fold smoothly.
+- A folded group says how it is doing as a whole: all working, some problems, partly down or down.
+- Browser notifications are sent only through the browser makers' push services: before, anybody could name their own server and delay every subscriber.
+- The text of an incident's update can be corrected in the panel. Letters already sent stay as they were.
+- A new check: ping (ICMP). Update the agent that is to run it first: an older one reports the check as failed. On Linux see the guide if it says ping is not allowed.
+- A new "Issues" tab: an agent offline or refused, a server's system disk or memory filling up or its processor busy for long (90% by default), an agent on a different version than the aggregator, mail, browser notifications, the Telegram bot or the daily copy of the database not working.
+- The bot can tell you about these in a private chat of your own, bound with a code from the panel. They never go to the status chat.
+- An agent's address is shown, and its key can be accepted from that address only.
+- A stolen agent key can do less: only the known metrics are kept, and a key sending far more than its settings call for is put aside for ten minutes.
 
 ## 0.2.1 — 2026-12-09
 

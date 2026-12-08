@@ -48,6 +48,8 @@ func (p Prober) Probe(ctx context.Context, spec *viyv1.CheckSpec) *viyv1.CheckRe
 		err = probeTLS(ctx, spec, r)
 	case "dns":
 		err = probeDNS(ctx, spec)
+	case "ping":
+		err = probePing(ctx, spec.Target)
 	case "docker":
 		err = p.Docker.probe(ctx, spec.Target, r)
 	default:

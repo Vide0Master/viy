@@ -28,6 +28,7 @@ import (
 	"github.com/Vide0Master/viy/internal/aggregator/db"
 	"github.com/Vide0Master/viy/internal/aggregator/history"
 	"github.com/Vide0Master/viy/internal/aggregator/hub"
+	"github.com/Vide0Master/viy/internal/aggregator/issues"
 	"github.com/Vide0Master/viy/internal/aggregator/metrics"
 	"github.com/Vide0Master/viy/internal/aggregator/monitor"
 	"github.com/Vide0Master/viy/internal/aggregator/notify"
@@ -56,12 +57,16 @@ func newWebServer(h http.Handler) *http.Server {
 
 // housekeep keeps a copy of the database for each of the last days and forgets
 // what has expired; history ages out in the recorder.
-func housekeep(ctx context.Context, d *db.DB, a *auth.Auth, dir string) {
+func housekeep(ctx context.Context, d *db.DB, a *auth.Auth, dir string, board *issues.Board) {
 	tick := time.NewTicker(time.Hour)
 	defer tick.Stop()
 	for {
-		if err := d.Daily(ctx, dir, time.Now()); err != nil && ctx.Err() == nil {
-			log.Printf("backup: %v", err)
+		err := d.Daily(ctx, dir, time.Now())
+		if ctx.Err() == nil {
+			board.Report("backup", "", err)
+			if err != nil {
+				log.Printf("backup: %v", err)
+			}
 		}
 		if err := a.Tidy(ctx); err != nil && ctx.Err() == nil {
 			log.Printf("cleanup: %v", err)
@@ -215,6 +220,7 @@ func run(ctx context.Context, o options) error {
 	}
 	h := hub.New(store, database.LookupToken, names, time.Now, mon)
 	h.Dictated = api.Dictated(database)
+	h.Address = database.AgentAddress
 	h.Record = func(agent, name string, at time.Time, v float64) {
 		recorder.Add(db.AgentSeries(agent, name), at, v, true)
 	}
@@ -223,7 +229,14 @@ func run(ctx context.Context, o options) error {
 	if err != nil {
 		return err
 	}
-	letters := subscribe.New(subscribe.Options{DB: database})
+	board := &issues.Board{Now: time.Now, Sources: issues.Sources{Agents: h.Agents, Series: store.Series,
+		Limits: database.Limits, Telegram: func() string { return notifier.View().LastError }, Started: time.Now(), Version: version.Version},
+		Tell: func(ctx context.Context, opened, closed []issues.Issue) error {
+			return notifier.SendAdmin(ctx, func(language string) string { return issues.Text(language, opened, closed) })
+		}}
+	letters := subscribe.New(subscribe.Options{DB: database,
+		Mailed: func(err error) { board.Report("mail", "", err) },
+		Pushed: func(err error) { board.Report("push", "", err) }})
 	agentServer := grpc.NewServer(
 		grpc.Creds(credentials.NewServerTLSFromCert(&cert)),
 		grpc.KeepaliveEnforcementPolicy(keepalive.EnforcementPolicy{MinTime: wire.KeepaliveTime / 2}),
@@ -236,7 +249,7 @@ func run(ctx context.Context, o options) error {
 		log.Print("the admin panel is not built into this binary: run npm --prefix web run build, then build again")
 		panel = nil
 	}
-	webServer := newWebServer(api.New(api.Options{Subscribe: letters, Backups: backups, History: recorder, Changelog: updates.Changelog(), Notify: notifier, DB: database, Auth: admin, Hub: h, Store: store, Monitor: mon,
+	webServer := newWebServer(api.New(api.Options{Issues: board, Subscribe: letters, Backups: backups, History: recorder, Changelog: updates.Changelog(), Notify: notifier, DB: database, Auth: admin, Hub: h, Store: store, Monitor: mon,
 		Server: server, Fingerprint: fingerprint, Static: panel, TrustedProxies: proxies}))
 
 	fmt.Println("certificate fingerprint:", fingerprint)
@@ -258,7 +271,8 @@ func run(ctx context.Context, o options) error {
 	jobs.Go(func() { notifier.Run(working) })
 	jobs.Go(func() { recorder.Run(working) })
 	jobs.Go(func() { letters.Run(working) })
-	jobs.Go(func() { housekeep(working, database, admin, backups) })
+	jobs.Go(func() { housekeep(working, database, admin, backups, board) })
+	jobs.Go(func() { board.Run(working) })
 	jobs.Go(func() { tracker.Run(working, func() monitor.Snapshot { return mon.Snapshot(h.Capable()) }) })
 	defer func() {
 		stop()

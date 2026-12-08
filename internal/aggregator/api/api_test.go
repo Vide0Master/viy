@@ -133,7 +133,7 @@ func TestProtectedRoutesNeedSession(t *testing.T) {
 	e := setup(t)
 	for _, route := range []struct{ method, path string }{
 		{"GET", "/api/agents"}, {"POST", "/api/agents"}, {"DELETE", "/api/agents/a"},
-		{"GET", "/api/agents/a/metrics?name=m"}, {"GET", "/api/stream"}, {"POST", "/api/logout"},
+		{"GET", "/api/agents/a/metrics?name=host.cpu.percent"}, {"GET", "/api/stream"}, {"POST", "/api/logout"},
 	} {
 		e.expect(t, route.method, route.path, `{"name":"a"}`, 401, `"unauthorized"`)
 	}
@@ -275,7 +275,7 @@ func ingest(t *testing.T, h *hub.Hub, token string) {
 	now := time.Now().UnixMilli()
 	for _, m := range []*viyv1.AgentMessage{
 		{Msg: &viyv1.AgentMessage_Hello{Hello: &viyv1.Hello{UnixMs: now}}},
-		{Msg: &viyv1.AgentMessage_Batch{Batch: &viyv1.MetricBatch{Seq: 1, Samples: []*viyv1.Sample{{Name: "m", UnixMs: now, Value: 42}}}}},
+		{Msg: &viyv1.AgentMessage_Batch{Batch: &viyv1.MetricBatch{Seq: 1, Samples: []*viyv1.Sample{{Name: "host.cpu.percent", UnixMs: now, Value: 42}}}}},
 	} {
 		if err := s.Send(m); err != nil {
 			t.Fatal(err)

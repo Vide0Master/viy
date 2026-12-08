@@ -5,7 +5,7 @@ import { languages, type Language } from './i18n'
 import { daysLeft, memorySize } from './rules'
 import { StatusBadge, statusName } from './StatusBadge'
 
-const placeholders = { http: 'https://example.com/health', tcp: 'example.com:5432', tls: 'example.com:465', dns: 'example.com', docker: 'web' }
+const placeholders = { http: 'https://example.com/health', tcp: 'example.com:5432', tls: 'example.com:465', dns: 'example.com', ping: 'example.com', docker: 'web' }
 const records = ['A', 'AAAA', 'CNAME', 'MX', 'TXT', 'NS']
 
 type Props = {
@@ -37,6 +37,7 @@ export function CheckFields({ language, check: c, at, statuses, agents, seen, re
         <option value="tcp">TCP</option>
         <option value="tls">TLS</option>
         <option value="dns">DNS</option>
+        <option value="ping">Ping (ICMP)</option>
         <option value="docker">Docker</option>
       </select>
     ))}
@@ -44,7 +45,7 @@ export function CheckFields({ language, check: c, at, statuses, agents, seen, re
       <>
         <input className="input font-mono text-sm" value={c.target} onChange={(e) => set({ target: e.target.value })}
           placeholder={placeholders[c.type]} />
-        <span className="text-sm text-slate-500">{c.type === 'docker' ? t.dockerHint : t.targetHint}</span>
+        <span className="text-sm text-slate-500">{c.type === 'docker' ? t.dockerHint : c.type === 'ping' ? t.pingHint : t.targetHint}</span>
       </>
     ))}
     {c.type === 'dns' && (

@@ -56,6 +56,10 @@ func checkTarget(c *Check) string {
 		if c.Resolver != "" && !dnsName.MatchString(c.Resolver) && net.ParseIP(c.Resolver) == nil && !hostPort(c.Resolver) {
 			return "resolver"
 		}
+	case "ping":
+		if net.ParseIP(c.Target) == nil && (len(c.Target) > 253 || !dnsName.MatchString(c.Target)) {
+			return "target"
+		}
 	case "docker":
 		if !wire.ContainerName.MatchString(c.Target) {
 			return "target"

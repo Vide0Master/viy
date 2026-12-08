@@ -45,6 +45,8 @@ type Notifier struct {
 	offset      int64
 	nextPoll    time.Time
 	pollError   string
+	forAdmin    bool // the waiting code binds the administrator's chat
+	adminError  string
 }
 
 // New loads the stored settings.
@@ -79,7 +81,7 @@ func (n *Notifier) client(t db.Telegram) client { return client{n.o.BaseURL, t.T
 func (n *Notifier) replace(t db.Telegram) {
 	n.t = t
 	n.gen++
-	n.notBefore, n.failures, n.lastError = time.Time{}, 0, ""
+	n.notBefore, n.failures, n.lastError, n.adminError = time.Time{}, 0, "", ""
 	n.code, n.pollError, n.nextPoll = "", "", time.Time{}
 	clear(n.noData)
 }

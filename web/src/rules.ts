@@ -147,7 +147,7 @@ export function pending(dictated: AgentSettings | null, reported: AgentSettings 
   return !reported || !(Object.keys(dictated) as (keyof AgentSettings)[]).every(same)
 }
 
-export const adminTabs = ['services', 'incidents', 'statuses', 'agents', 'notifications', 'appearance', 'settings'] as const
+export const adminTabs = ['services', 'incidents', 'statuses', 'agents', 'issues', 'notifications', 'appearance', 'settings'] as const
 export type AdminTab = (typeof adminTabs)[number]
 
 // What /admin/<tab>/<item> opens; an address that names nothing is sent to one that does.
@@ -157,6 +157,24 @@ export function adminPlace(tab?: string, item?: string): { tab: AdminTab; item: 
   if (item && found !== 'services' && found !== 'agents') return { redirect: `/admin/${found}` }
   return { tab: found, item }
 }
+
+/** What is wrong, in the page's words: {a} is the agent, {d} the detail. */
+export const issueText = (template: string, { subject = '', detail = '' }: { subject?: string; detail?: string }) =>
+  template.replace(/\{[ad]\}/g, (mark) => (mark === '{a}' ? subject : detail))
+
+export const severities = ['critical', 'warning', 'notice'] as const
+export type Severity = (typeof severities)[number]
+
+/** Critical: monitoring or data is at risk now. Warning: something does not work. Notice: worth a look. */
+export function severity({ kind, detail = '' }: { kind: string; detail?: string }): Severity {
+  if (['agentOffline', 'agentBlocked', 'agentAddress', 'backup'].includes(kind)) return 'critical'
+  // A disk this full is about to stop things.
+  if (kind === 'disk') return parseInt(detail) >= 95 ? 'critical' : 'warning'
+  return ['memory', 'cpu', 'agentSettings', 'agentVersion'].includes(kind) ? 'notice' : 'warning'
+}
+
+export const bySeverity = <T extends { kind: string; detail?: string }>(issues: T[]) =>
+  [...issues].sort((a, b) => severities.indexOf(severity(a)) - severities.indexOf(severity(b)))
 
 // The services of one group in page order; group 0 holds those outside any.
 export type Shelf = { group: number; ids: number[] }

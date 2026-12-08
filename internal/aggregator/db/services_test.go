@@ -130,7 +130,7 @@ func TestServiceValidation(t *testing.T) {
 		"rule":                func(s *Service) { s.Rule = "x" },
 		"group":               func(s *Service) { s.Group = 42 },
 		"checks":              func(s *Service) { s.Checks = make([]Check, 21) },
-		"checks.0.type":       func(s *Service) { s.Checks[0].Type = "ping" },
+		"checks.0.type":       func(s *Service) { s.Checks[0].Type = "gopher" },
 		"checks.0.target":     func(s *Service) { s.Checks[0].Target = "ftp://x" },
 		"checks.0.interval":   func(s *Service) { s.Checks[0].Interval = 4 },
 		"checks.0.timeout":    func(s *Service) { s.Checks[0].Timeout = 31; s.Checks[0].Interval = 30 },

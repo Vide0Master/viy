@@ -52,6 +52,7 @@ html.dark .text-slate-700 { color: #cbd5e1; }
 html.dark .text-red-700 { color: #f87171; }
 html.dark .text-orange-700,
 html.dark .text-orange-800 { color: #fb923c; }
+html.dark .text-yellow-700 { color: #facc15; }
 html.dark .text-green-700 { color: #4ade80; }
 
 main a.underline { color: var(--color-accent-ink); }

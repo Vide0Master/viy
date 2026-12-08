@@ -21,8 +21,13 @@ func device(endpoint string) Device {
 }
 
 func TestOnlyBrowserLikeDevicesAreTaken(t *testing.T) {
-	must(t, device("https://push.example.com/abc").Check())
-	for _, bad := range []string{"http://push.example.com/a", "https://push.example.com:8443/a", "https://user@push.example.com/a", "https:///a"} {
+	for _, good := range []string{"https://fcm.googleapis.com/fcm/send/a", "https://updates.push.services.mozilla.com/wpush/v2/a",
+		"https://web.push.apple.com/a", "https://wns2-par02p.notify.windows.com/w/?token=a"} {
+		must(t, device(good).Check())
+	}
+	// Anybody's own server, and names that only look like a service's.
+	for _, bad := range []string{"https://push.example.com/a", "https://fcm.googleapis.com.example.com/a", "https://evilpush.apple.com/a",
+		"http://fcm.googleapis.com/a", "https://fcm.googleapis.com:8443/a", "https://user@fcm.googleapis.com/a", "https:///a"} {
 		if device(bad).Check() == nil {
 			t.Error(bad)
 		}
@@ -75,7 +80,7 @@ func TestAFollowingBrowserHearsTheNews(t *testing.T) {
 	must(t, w.d.CreateIncident(ctx, &i, db.Update{At: w.now.Unix(), Stage: "investigating", Text: "Looking"}))
 	id := i.ID
 	var err error
-	to := device("https://push.example.com/abc")
+	to := device("https://fcm.googleapis.com/fcm/send/abc")
 	if err := w.AskPush(ctx, "incident", id, "en", to); err != db.ErrNotFound {
 		t.Fatal("switched off, yet taken", err)
 	}

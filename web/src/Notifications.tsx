@@ -71,6 +71,23 @@ export function Notifications({ language }: { language: Language }) {
             <div className="font-medium break-all">@{view.bot}</div>
             <div className="text-sm text-slate-500 break-words">{view.chat ? `${a.chat}: ${view.chat}` : a.noChat}</div>
           </div>
+          <div className="flex flex-col gap-2 rounded-xl border border-slate-200 p-3">
+            <div>
+              <div className="font-medium">{t.adminChat.title}</div>
+              <div className="text-sm break-words">{view.admin || t.adminChat.none}</div>
+              <div className="text-sm text-slate-500">{t.adminChat.hint}</div>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button className="button-quiet" disabled={busy} onClick={() => void send('POST', '/api/telegram/admin/bind')}>{view.admin ? a.bindAnother : t.adminChat.bind}</button>
+              {view.admin && (
+                <>
+                  <button className="button-quiet" disabled={busy} onClick={() => void send('POST', '/api/telegram/admin/test')}>{a.test}</button>
+                  <button className="button-quiet" disabled={busy} onClick={() => void send('DELETE', '/api/telegram/admin')}>{t.adminChat.unbind}</button>
+                </>
+              )}
+            </div>
+            {view.code && view.forAdmin && <BindCode language={language} view={view} />}
+          </div>
           <label className="flex flex-wrap items-center gap-2">
             <span className="font-medium">{a.messageLanguage}</span>
             <select className="rounded-xl border border-slate-300 px-2 py-1 text-sm" value={view.language} disabled={busy}
@@ -78,13 +95,7 @@ export function Notifications({ language }: { language: Language }) {
               {Object.entries(languageNames).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
             </select>
           </label>
-          {view.code && (
-            <div className="rounded-xl border border-orange-300 bg-orange-50 p-4">
-              <p>{a.sendThis}</p>
-              <pre className="my-2 overflow-x-auto rounded-lg bg-slate-900 p-3 text-sm text-white">{bindCommand(view.bot, view.code)}</pre>
-              <p className="text-sm">{a.bindHint} {a.validUntil} {new Date(view.codeExpires!).toLocaleTimeString(language)}.</p>
-            </div>
-          )}
+          {view.code && !view.forAdmin && <BindCode language={language} view={view} />}
           <div className="flex flex-wrap gap-2">
             <button className="button" disabled={busy} onClick={() => void send('POST', '/api/telegram/bind')}>
               {view.chat ? a.bindAnother : a.bind}
@@ -108,6 +119,18 @@ export function Notifications({ language }: { language: Language }) {
         </>
       )}
     </section>
+  )
+}
+
+function BindCode({ language, view }: { language: Language; view: Telegram }) {
+  const a = languages[language].alerts
+  return (
+    <div className="rounded-xl border border-orange-300 bg-orange-50 p-4">
+      <p>{a.sendThis}</p>
+      <pre className="my-2 overflow-x-auto rounded-lg bg-slate-900 p-3 text-sm text-white">{bindCommand(view.bot, view.code!)}</pre>
+      {/* The hint of a group's code would mislead for a private one, which has its own above. */}
+      <p className="text-sm">{!view.forAdmin && `${a.bindHint} `}{a.validUntil} {new Date(view.codeExpires!).toLocaleTimeString(language)}.</p>
+    </div>
   )
 }
 

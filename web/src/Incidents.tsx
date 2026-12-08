@@ -38,7 +38,8 @@ function NoticeHead({ title, label, time }: { title: string; label?: string; tim
   )
 }
 
-export function IncidentCard({ incident, language, follow }: { incident: PublicIncident; language: Language; follow?: Ways }) {
+export function IncidentCard({ incident, language, follow, amend }:
+  { incident: PublicIncident; language: Language; follow?: Ways; amend?: (u: PublicIncident['updates'][number]) => ReactNode }) {
   const t = languages[language]
   const now = useNow()
   const open = incident.updates[0].stage !== 'resolved'
@@ -58,6 +59,7 @@ export function IncidentCard({ incident, language, follow }: { incident: PublicI
               <time className="text-slate-500 tabular-nums" dateTime={new Date(u.at).toISOString()}>{when(u.at, language)}</time>
             </div>
             {u.text && <p className={`mt-1 whitespace-pre-line ${i === 0 ? '' : 'text-sm text-slate-600'}`}>{u.text}</p>}
+            {amend && <div className="mt-1">{amend(u)}</div>}
           </li>
         ))}
       </ol>
@@ -258,7 +260,12 @@ export function IncidentsSection({ language, services, statuses }: { language: L
 
   const incident = (i: AdminIncidents['incidents'][number]) => (
     <div key={i.id} className="flex flex-col gap-2">
-      <IncidentCard language={language} incident={{ ...i, services: chosen(i.services), updates: i.updates.map((u) => ({ ...u, at: u.at * 1000 })) }} />
+      <IncidentCard language={language} incident={{ ...i, services: chosen(i.services), updates: i.updates.map((u) => ({ ...u, at: u.at * 1000 })) }}
+        amend={(u) => (
+          <FoldedForm key={u.text} t={t} title={t.incidents.amend} send={(f) => send('PUT', `/api/incidents/${i.id}/updates/${u.id}`, { text: f.get('text') })}>
+            <Field label={t.incidents.text}><textarea name="text" className="input" rows={3} maxLength={2000} defaultValue={u.text} /></Field>
+          </FoldedForm>
+        )} />
       {followers(`incident-${i.id}`)}
       <div className="flex flex-wrap items-start gap-2">
         <FoldedForm t={t} title={t.incidents.update} send={(f) => send('POST', `/api/incidents/${i.id}/updates`, { stage: f.get('stage'), text: f.get('text') })}>

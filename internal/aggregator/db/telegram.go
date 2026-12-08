@@ -12,6 +12,9 @@ type Telegram struct {
 	ChatID, ThreadID int64  // ChatID 0 is not bound
 	Chat             string // title shown to the admin
 	Language         string // "en", "uk" or "ru"
+	// The administrator's private chat, told what is wrong with Viy and its servers.
+	AdminID int64
+	Admin   string
 }
 
 const saveTelegram = `INSERT INTO settings (key, value) VALUES ('telegram', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`

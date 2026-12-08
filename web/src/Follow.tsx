@@ -2,7 +2,7 @@ import { IconBell, IconBellCheck, IconMail } from '@tabler/icons-react'
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router'
-import { errorCode, request, type ErrorCode } from './api'
+import { ApiError, errorCode, request, type ErrorCode } from './api'
 import { languages, type Language } from './i18n'
 import { canPush, currentPush, needsHomeScreen, newPush } from './push'
 
@@ -63,7 +63,8 @@ export function Follow({ kind, id, ways, language }: { kind: 'incident' | 'maint
     } catch (err) {
       const code: ErrorCode = errorCode(err)
       // Anything that is not the server's answer is the browser refusing to subscribe.
-      setError(code === 'invalid' ? w.badEmail : err instanceof DOMException ? w.failed : t.errors[code])
+      const refused = err instanceof DOMException || err instanceof ApiError && (err.field === 'endpoint' || err.field === 'keys')
+      setError(refused ? w.failed : code === 'invalid' ? w.badEmail : t.errors[code])
     }
     setBusy(false)
   }

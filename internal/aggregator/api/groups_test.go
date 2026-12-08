@@ -15,7 +15,7 @@ func TestGroupsOpenByTheirSettings(t *testing.T) {
 	e.expect(t, "POST", "/api/services/"+strconv.FormatInt(id, 10)+"/move", `{"group":`+strconv.FormatInt(group, 10)+`,"ids":[`+strconv.FormatInt(id, 10)+`]}`, 204, "")
 	nextList(t, s)
 	p, body := e.page(t)
-	if len(p.Groups) != 1 || p.Groups[0].Name != "Web" || p.Groups[0].ID != group || !p.Groups[0].Open || p.builtinOf(p.Groups[0].Worst) != "down" {
+	if len(p.Groups) != 1 || p.Groups[0].Name != "Web" || p.Groups[0].ID != group || !p.Groups[0].Open || p.Groups[0].Banner != "major" {
 		t.Fatal(body)
 	}
 	number := func(builtin string) int64 {

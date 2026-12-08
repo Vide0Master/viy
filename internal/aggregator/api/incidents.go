@@ -160,6 +160,17 @@ func (c *changer) incidentRoutes(mux *http.ServeMux) {
 			c.finish(w, c.change(r.Context(), func(ctx context.Context) error { return c.DB.AddUpdate(ctx, id, body) }))
 		}
 	}))
+	mux.Handle("PUT /api/incidents/{id}/updates/{update}", withID(func(r *http.Request, w http.ResponseWriter, id int64) {
+		update, err := strconv.ParseInt(r.PathValue("update"), 10, 64)
+		if err != nil {
+			writeError(w, db.ErrNotFound)
+			return
+		}
+		var body db.Update
+		if decode(w, r, maxConfigBody, &body) {
+			c.finish(w, c.change(r.Context(), func(ctx context.Context) error { return c.DB.EditUpdate(ctx, id, update, body.Text) }))
+		}
+	}))
 	mux.Handle("DELETE /api/incidents/{id}", withID(func(r *http.Request, w http.ResponseWriter, id int64) {
 		c.finish(w, c.change(r.Context(), func(ctx context.Context) error { return c.DB.DeleteIncident(ctx, id) }))
 	}))

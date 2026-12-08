@@ -66,7 +66,7 @@ func (r *recorder) collect(context.Context) ([]*viyv1.Sample, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.seconds = append(r.seconds, now.Unix())
-	return []*viyv1.Sample{{Name: "m", UnixMs: now.UnixMilli(), Value: 1}}, nil
+	return []*viyv1.Sample{{Name: "host.cpu.percent", UnixMs: now.UnixMilli(), Value: 1}}, nil
 }
 
 func (r *recorder) snapshot() []int64 {
@@ -111,7 +111,7 @@ func (s *server) start(t *testing.T) *grpc.Server {
 
 func (s *server) stored() []int64 {
 	var out []int64
-	for _, p := range s.store.Series("alpha", "m", time.Now()) {
+	for _, p := range s.store.Series("alpha", "host.cpu.percent", time.Now()) {
 		out = append(out, p.T.Unix())
 	}
 	return out
@@ -222,7 +222,7 @@ func TestWallClockJumpDoesNotLoseSamples(t *testing.T) {
 		defer close(done)
 		_ = Run(ctx, cfg, func(context.Context) ([]*viyv1.Sample, error) {
 			jumped := time.Now().Add(3 * time.Hour) // what a collector reading the wall clock would see
-			return []*viyv1.Sample{{Name: "m", UnixMs: jumped.UnixMilli(), Value: 1}}, nil
+			return []*viyv1.Sample{{Name: "host.cpu.percent", UnixMs: jumped.UnixMilli(), Value: 1}}, nil
 		})
 	}()
 	t.Cleanup(func() { cancel(); <-done })

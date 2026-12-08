@@ -30,6 +30,8 @@ type Options struct {
 	// Send is the outside world; nil is the real one.
 	Send func(ctx context.Context, m db.Mail, l mailer.Letter) error
 	Push func(ctx context.Context, keys db.Push, to Device, message []byte) error
+	// Mailed and Pushed hear how each sending went; either may be nil.
+	Mailed, Pushed func(error)
 }
 
 type Service struct{ o Options }
@@ -43,6 +45,11 @@ func New(o Options) *Service {
 	}
 	if o.Push == nil {
 		o.Push = sendPush(outside)
+	}
+	for _, hear := range []*func(error){&o.Mailed, &o.Pushed} {
+		if *hear == nil {
+			*hear = func(error) {}
+		}
 	}
 	return &Service{o}
 }
@@ -241,17 +248,32 @@ func (s *Service) tell(ctx context.Context, m db.Mail, keys db.Push, look db.App
 		if err != nil {
 			return err
 		}
-		send = func() error { return s.o.Send(ctx, m, letter) }
+		send = func() error {
+			err := s.o.Send(ctx, m, letter)
+			s.o.Mailed(err)
+			return err
+		}
 	} else {
 		to := Device{Endpoint: f.Email}
 		if err := json.Unmarshal([]byte(f.Push), &to.Keys); err != nil {
 			return err
 		}
+		// One stored before only push services were taken.
+		if to.Check() != nil {
+			return s.o.DB.Forget(ctx, f.ID)
+		}
 		message, err := pushMessage(look, f, n)
 		if err != nil {
 			return err
 		}
-		send = func() error { return s.o.Push(ctx, keys, to, message) }
+		send = func() error {
+			err := s.o.Push(ctx, keys, to, message)
+			// A browser that is gone says nothing against the service.
+			if !errors.Is(err, ErrGone) {
+				s.o.Pushed(err)
+			}
+			return err
+		}
 	}
 	if err := send(); errors.Is(err, ErrGone) {
 		return s.o.DB.Forget(ctx, f.ID)
@@ -335,7 +357,9 @@ func (s *Service) Ask(ctx context.Context, kind string, id int64, email, languag
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 		defer cancel()
-		if err := s.o.Send(ctx, settings, letter); err != nil {
+		err := s.o.Send(ctx, settings, letter)
+		s.o.Mailed(err)
+		if err != nil {
 			log.Printf("subscriptions: a letter to confirm did not leave: %v", err)
 		}
 	}()

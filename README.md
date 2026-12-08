@@ -1,6 +1,6 @@
 # Viy
 
-Self-hosted monitoring: a central aggregator, agents on your servers, and a public status page. HTTP, TCP, TLS, DNS and Docker checks, history with graphs, incidents and maintenance, Telegram notifications; English, Ukrainian and Russian. Early development.
+Self-hosted monitoring: a central aggregator, agents on your servers, and a public status page. HTTP, TCP, TLS, DNS, ping and Docker checks, history with graphs, incidents and maintenance that visitors can follow by mail or in the browser, Telegram notifications; English, Ukrainian and Russian. Early development.
 
 ## Install
 
@@ -24,7 +24,7 @@ The first run asks what this server runs, fills in `.env` and starts Viy. With "
 
 ## The main server
 
-1. Get the code. The branch `dev` is where these instructions apply; `release` is older.
+1. Get the code. The branch `dev` gets changes first and `release` after them.
 
        git clone -b dev https://github.com/Vide0Master/viy.git
        cd viy
@@ -111,7 +111,7 @@ A proxy elsewhere (another machine, a container) needs `VIY_WEB` and `VIY_TRUSTE
 
 ## More
 
-- [Guide](docs/guide.md): backup, forgotten password, running without Docker, checks and statuses, Telegram, versions, development
+- [Guide](docs/guide.md): pages, backup, forgotten password, running without Docker, checks and statuses, subscriptions, what connects where, Telegram, versions, development
 - [Changelog](CHANGELOG.md)
 - [Security](SECURITY.md): please report vulnerabilities privately
 

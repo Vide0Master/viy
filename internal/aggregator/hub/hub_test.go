@@ -102,7 +102,7 @@ func hello(at time.Time) *viyv1.AgentMessage {
 
 func batch(seq uint64, at time.Time, v float64) *viyv1.AgentMessage {
 	return &viyv1.AgentMessage{Msg: &viyv1.AgentMessage_Batch{Batch: &viyv1.MetricBatch{
-		Seq: seq, Samples: []*viyv1.Sample{{Name: "m", UnixMs: at.UnixMilli(), Value: v}}}}}
+		Seq: seq, Samples: []*viyv1.Sample{{Name: "host.cpu.percent", UnixMs: at.UnixMilli(), Value: v}}}}}
 }
 
 func heartbeat() *viyv1.AgentMessage {
@@ -136,7 +136,7 @@ func TestUnknownTokenRejected(t *testing.T) {
 	if _, err := s.Recv(); status.Code(err) != codes.Unauthenticated {
 		t.Fatalf("err %v", err)
 	}
-	if got := e.store.Series("alpha", "m", e.clock.Now()); len(got) != 0 {
+	if got := e.store.Series("alpha", "host.cpu.percent", e.clock.Now()); len(got) != 0 {
 		t.Fatalf("stored %v", got)
 	}
 }
@@ -159,11 +159,11 @@ func TestIngestAcksAndPublishes(t *testing.T) {
 	if seq := recv(t, s).GetAck().GetSeq(); seq != 7 {
 		t.Fatalf("ack %d", seq)
 	}
-	if got := e.store.Series("alpha", "m", e.clock.Now()); len(got) != 1 || got[0].V != 42 {
+	if got := e.store.Series("alpha", "host.cpu.percent", e.clock.Now()); len(got) != 1 || got[0].V != 42 {
 		t.Fatalf("stored %v", got)
 	}
 	u := <-updates
-	if u.Agent != "alpha" || u.Name != "m" || u.Point.V != 42 || len(updates) != 0 {
+	if u.Agent != "alpha" || u.Name != "host.cpu.percent" || u.Point.V != 42 || len(updates) != 0 {
 		t.Fatalf("update %+v, %d more", u, len(updates))
 	}
 }
@@ -185,7 +185,7 @@ func TestClockSkewCorrected(t *testing.T) {
 	recv(t, s)
 	send(t, s, batch(1, agentNow, 1))
 	recv(t, s)
-	got := e.store.Series("alpha", "m", e.clock.Now())
+	got := e.store.Series("alpha", "host.cpu.percent", e.clock.Now())
 	if len(got) != 1 || !got[0].T.Equal(e.clock.Now()) {
 		t.Fatalf("stored %v", got)
 	}
@@ -250,7 +250,7 @@ func TestSmallDelayDoesNotShiftSeconds(t *testing.T) {
 	recv(t, s)
 	send(t, s, batch(1, e.clock.Now().Add(-100*time.Millisecond), 1))
 	recv(t, s)
-	got := e.store.Series("alpha", "m", e.clock.Now())
+	got := e.store.Series("alpha", "host.cpu.percent", e.clock.Now())
 	if len(got) != 1 || !got[0].T.Equal(e.clock.Now().Add(-time.Second)) {
 		t.Fatalf("stored %v", got)
 	}
@@ -286,7 +286,7 @@ func TestRemoveDropsLiveStream(t *testing.T) {
 	if a := e.hub.Agents(); len(a) != 0 {
 		t.Fatalf("agents %+v", a)
 	}
-	if got := e.store.Series("alpha", "m", e.clock.Now()); len(got) != 0 {
+	if got := e.store.Series("alpha", "host.cpu.percent", e.clock.Now()); len(got) != 0 {
 		t.Fatalf("series %v", got)
 	}
 }
@@ -315,7 +315,7 @@ func TestNothingIngestedAfterRemove(t *testing.T) {
 	<-started
 	e.hub.Remove("alpha")
 	time.Sleep(200 * time.Millisecond)
-	if got := e.store.Series("alpha", "m", e.clock.Now()); len(got) != 0 {
+	if got := e.store.Series("alpha", "host.cpu.percent", e.clock.Now()); len(got) != 0 {
 		t.Fatalf("%d points after remove", len(got))
 	}
 }
