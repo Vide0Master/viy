@@ -8,7 +8,7 @@ export type Act = (action: () => Promise<unknown>) => Promise<void>
 /** A delete button that asks first. */
 export function ConfirmButton({ t, label, question, onYes }: { t: Strings; label: string; question: string; onYes: () => void }) {
   const [asking, setAsking] = useState(false)
-  if (!asking) return <button type="button" className="button-quiet" onClick={() => setAsking(true)}>{label}</button>
+  if (!asking) return <button type="button" className={label === t.remove ? 'button-remove' : 'button-quiet'} onClick={() => setAsking(true)}>{label}</button>
   return (
     <span className="flex basis-full flex-wrap items-center gap-2">
       <span className="text-sm">{question}</span>

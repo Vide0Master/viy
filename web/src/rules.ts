@@ -164,6 +164,16 @@ export type Shelf = { group: number; ids: number[] }
 export const placeOf = (layout: Shelf[], service: number) => layout.find((s) => s.ids.includes(service))?.group
 export const flat = (layout: Shelf[]) => layout.flatMap((s) => s.ids)
 
+/** Whether two values of a form say the same: what is unset, off or empty counts as absent. */
+export function same(a: unknown, b: unknown): boolean {
+  const blank = (v: unknown): boolean =>
+    v === undefined || v === false || v === '' || (typeof v === 'object' && v !== null && Object.values(v).every(blank))
+  if (blank(a) && blank(b)) return true
+  if (typeof a !== 'object' || typeof b !== 'object' || !a || !b) return a === b
+  const [x, y] = [a as Record<string, unknown>, b as Record<string, unknown>]
+  return Object.keys({ ...x, ...y }).every((key) => same(x[key], y[key]))
+}
+
 /** Which tab of the service dialog holds a value the server refused. */
 export const tabOf = (field: string): 'checks' | 'look' | 'visitors' =>
   /^(checks|rule)(\.|$)/.test(field) ? 'checks' : field === 'view' || field === 'internal' ? 'visitors' : 'look'

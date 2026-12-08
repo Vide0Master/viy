@@ -20,9 +20,10 @@ type Props = {
   setOverride: (status: number, change: Override) => void
   field: (label: string, name: string, control: ReactNode) => ReactNode
   hint: (name: string) => ReactNode
+  changed: (name: string) => true | undefined
 }
 
-export function CheckFields({ language, check: c, at, statuses, agents, seen, refused, set, setOverride, field, hint }: Props) {
+export function CheckFields({ language, check: c, at, statuses, agents, seen, refused, set, setOverride, field, hint, changed }: Props) {
   const t = languages[language]
   const number = (value: number | undefined, change: (n: number) => void) => (
     <NumberField value={value || ''} onChange={(e) => change(Number(e.target.value))} />
@@ -70,12 +71,12 @@ export function CheckFields({ language, check: c, at, statuses, agents, seen, re
     </div>
     {c.type === 'http' && field(t.expectCode, `${at}.expectCode`, number(c.expectCode, (n) => set({ expectCode: n })))}
     {(c.type === 'http' || c.type === 'tls') && (
-      <label className="flex items-center gap-2 text-sm">
+      <label data-changed={changed(`${at}.skipVerify`)} className="flex items-center gap-2 text-sm">
         <input type="checkbox" checked={c.skipVerify} onChange={(e) => set({ skipVerify: e.target.checked })} />
         {t.skipVerify}
       </label>
     )}
-    <details open={refused === `${at}.overrides` || undefined}>
+    <details data-changed={changed(`${at}.overrides`)} open={refused === `${at}.overrides` || undefined}>
       <summary className="cursor-pointer text-sm font-medium">{t.thresholds}</summary>
       {hint(`${at}.overrides`)}
       {statuses.filter((s) => s.builtin !== 'nodata' && s.builtin !== 'maintenance').map((s) => {

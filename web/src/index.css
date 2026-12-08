@@ -79,10 +79,19 @@ html { scrollbar-color: var(--color-accent) transparent; scrollbar-gutter: stabl
   .button-quiet {
     @apply cursor-pointer rounded-full bg-slate-500/10 px-3 py-1.5 text-sm transition hover:bg-slate-500/20 active:scale-97;
   }
+  .button-remove {
+    @apply cursor-pointer rounded-full bg-red-600/12 px-3 py-1.5 text-sm font-medium text-red-700 transition hover:bg-red-600/22 active:scale-97;
+  }
   .button-danger {
     @apply cursor-pointer rounded-full bg-red-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-red-700;
   }
 }
+
+html.dark .button-remove { color: #fca5a5; }
+
+/* A value changed and not yet saved carries a stripe at its side. */
+[data-changed] { position: relative; }
+[data-changed]::before { content: ''; position: absolute; inset: 0 auto 0 -0.6rem; width: 3px; border-radius: 3px; background: var(--color-accent-ink); }
 
 /* Switches instead of tick boxes, and a slider of our own. */
 @layer base {
