@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { ApiError, errorCode, request, type AdminIncidents, type Affected, type Maintenance, type PublicIncident, type PublicMaintenance, type Service, type Stage, type Status } from './api'
 import { DateTimeField } from './Controls'
-import { Follow } from './Follow'
+import { Follow, type Ways } from './Follow'
 import { ConfirmButton } from './Groups'
 import { languages, type Language, type Strings } from './i18n'
 import { duration, fromLocalInput, named } from './rules'
@@ -38,7 +38,7 @@ function NoticeHead({ title, label, time }: { title: string; label?: string; tim
   )
 }
 
-export function IncidentCard({ incident, language, follow }: { incident: PublicIncident; language: Language; follow?: boolean }) {
+export function IncidentCard({ incident, language, follow }: { incident: PublicIncident; language: Language; follow?: Ways }) {
   const t = languages[language]
   const now = useNow()
   const open = incident.updates[0].stage !== 'resolved'
@@ -61,12 +61,12 @@ export function IncidentCard({ incident, language, follow }: { incident: PublicI
           </li>
         ))}
       </ol>
-      {follow && open && <Follow kind="incident" id={incident.id} language={language} />}
+      {follow && open && <Follow kind="incident" id={incident.id} ways={follow} language={language} />}
     </article>
   )
 }
 
-function MaintenanceNotice({ maintenance: m, language, follow }: { maintenance: PublicMaintenance; language: Language; follow?: boolean }) {
+function MaintenanceNotice({ maintenance: m, language, follow }: { maintenance: PublicMaintenance; language: Language; follow?: Ways }) {
   const t = languages[language]
   const now = useNow()
   const ongoing = m.start <= now
@@ -88,13 +88,13 @@ function MaintenanceNotice({ maintenance: m, language, follow }: { maintenance: 
         )}
       </div>
       <ServiceChips services={m.services} language={language} />
-      {follow && <Follow kind="maintenance" id={m.id} language={language} />}
+      {follow && <Follow kind="maintenance" id={m.id} ways={follow} language={language} />}
     </article>
   )
 }
 
 /** What is wrong or announced right now. */
-export function Notices({ language, incidents, maintenance, follow }: { language: Language; incidents: PublicIncident[]; maintenance: PublicMaintenance[]; follow?: boolean }) {
+export function Notices({ language, incidents, maintenance, follow }: { language: Language; incidents: PublicIncident[]; maintenance: PublicMaintenance[]; follow?: Ways }) {
   return (
     <>
       {incidents.map((i) => <IncidentCard key={i.id} incident={i} language={language} follow={follow} />)}
@@ -253,9 +253,8 @@ export function IncidentsSection({ language, services, statuses }: { language: L
     await load()
   }
   const remove = (path: string) => void send('DELETE', path).catch((err) => setError(t.errors[errorCode(err)]))
-  const chosen = (affected: Affected[]) => services.filter((s) => affected.some((a) => a.id === s.id))
+  const chosen = (affected: Affected[]) => services.filter((s) => affected.some((a) => a.id === s.id)).map((s) => ({ ...s, to: `/admin/services/${s.id}` }))
   const followers = (key: string) => data?.followers?.[key] ? <p className="text-sm text-slate-500">{t.follow.followers}: {data.followers[key]}</p> : null
-  const names = (affected: Affected[]) => chosen(affected).map((s) => named(s, language)).join(', ')
 
   const incident = (i: AdminIncidents['incidents'][number]) => (
     <div key={i.id} className="flex flex-col gap-2">
@@ -298,9 +297,10 @@ export function IncidentsSection({ language, services, statuses }: { language: L
       <h2 className="mt-3 text-lg font-semibold">{t.incidents.maintenance}</h2>
       {data?.maintenance.map((m) => (
         <div key={m.id} className="card flex flex-col gap-2 px-4 py-3">
-          <p className="text-sm text-slate-600">{when(m.start * 1000, language)} – {m.end ? when(m.end * 1000, language) : t.incidents.untilFinished} · {names(m.services)}</p>
+          <p className="text-sm text-slate-600">{when(m.start * 1000, language)} – {m.end ? when(m.end * 1000, language) : t.incidents.untilFinished}</p>
           {m.title && <h3 className="font-semibold break-words">{m.title}</h3>}
           <p className="text-sm break-words whitespace-pre-line">{m.description}</p>
+          <ServiceChips services={chosen(m.services)} language={language} />
           {followers(`maintenance-${m.id}`)}
           <div className="flex flex-wrap items-start gap-2">
             <FoldedForm key={JSON.stringify(m)} t={t} title={t.incidents.edit} send={(f) => send('PUT', `/api/maintenance/${m.id}`, windowOf(f))}>

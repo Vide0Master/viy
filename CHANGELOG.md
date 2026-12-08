@@ -4,12 +4,19 @@ Written by hand: what an owner of a running Viy would notice. Newest first.
 
 ## 0.2.0 — 2026-12-08
 
-- Visitors can follow an incident or a maintenance by mail: they confirm from the letter, get every update, and their address is deleted when it ends. Off until turned on under "Mail".
-- Letters about events are designed after the page, light by default and dark where the mail program allows.
-- "Mail" has a sender name, "Viy" unless changed.
+- Visitors can follow an incident or a maintenance by mail: a small window takes the address and can remember it on the device, the letter confirms, and the address is deleted when the event ends. Off until turned on under "Mail".
+- The same can be followed through browser notifications, which need HTTPS. Off until turned on in the Notifications tab.
+- A "Privacy" page forgets the remembered address and turns browser notifications off.
+- Letters about events are designed after the page, light by default and dark where the mail program allows. "Mail" has a sender name, "Viy" unless changed.
 - Maintenance has a title. Work planned earlier asks for one when next saved.
+- A service's own page is laid out in cards: the days under its name, its open incidents and announced maintenance, the period picker with the graph, and status changes by day with how long each lasted.
+- The cards of services under an incident or maintenance open the service's page, in the panel its history there.
+- In the panel the history of a service and of an agent is laid out in the same cards, and the status banner stands only on the "Services" tab.
 - A service is edited in a dialog in the middle of the page, with tabs for its checks, its look and what visitors see.
 - A check, or a warning status such as an expiring certificate, can be hidden from visitors: the admin and Telegram still tell of it.
+- A signed-in administrator has a header button to the panel and back to the public page.
+- Moving between pages and between light and dark is animated lightly. Nothing moves where the system asks for less motion.
+- The corners of the logo in the header are rounded.
 - `sh viy.sh` can give the agent the Docker socket for Docker checks, and take it back, warning what that means.
 
 ## 0.1.3 — 2026-12-08

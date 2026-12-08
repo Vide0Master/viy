@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState } from 'react'
-import { Link, Navigate, NavLink, useParams } from 'react-router'
+import { IconHistory } from '@tabler/icons-react'
+import { useCallback, useEffect, useState, useLayoutEffect, useRef } from 'react'
+import { Link, Navigate, NavLink, useParams, useLocation } from 'react-router'
 import { Agents, ConnectionSection } from './Agents'
 import { BackupSection } from './Backup'
 import { errorCode, request, type Agent, type Banner, type Config, type ErrorCode, type LiveState, type PublicHistory, type PublicPage, type Service, type Appearance } from './api'
@@ -12,7 +13,7 @@ import { AgentPage, HistorySection, ServiceHistoryPage, usePolled } from './Hist
 import { IncidentsSection, Notices } from './Incidents'
 import { MailSection } from './Mail'
 import { languages, type Language } from './i18n'
-import { Notifications } from './Notifications'
+import { Notifications, PushSection } from './Notifications'
 import { newCheck, ServicePanel } from './ServicePanel'
 import { StatusBadge, StatusIcon } from './StatusBadge'
 import { Statuses } from './Statuses'
@@ -70,12 +71,13 @@ export function PublicView({ language }: { language: Language }) {
     }
   }, [])
 
-  if (!page) return <p role={failed ? 'alert' : undefined}>{failed ? t.errors.network : t.loading}</p>
+  if (!page) return <p data-loading={!failed || undefined} role={failed ? 'alert' : undefined}>{failed ? t.errors.network : t.loading}</p>
   // A resolved incident is still told about below, but is no longer an event.
   const events = page.incidents.filter((i) => i.updates[0].stage !== 'resolved').length + page.maintenance.length
   return (
     <div className="flex flex-col gap-6">
       {failed && <p role="alert" className="rounded-xl border border-orange-300 bg-orange-50 px-4 py-2">{t.stale}</p>}
+      {!past && <span data-loading hidden />}
       {/* With nothing to watch there is nothing to report. */}
       {page.groups.length > 0 && <BannerBar banner={page.banner} language={language} events={events} />}
       {page.groups.length === 0 && <p className="text-slate-500">{t.noServices}</p>}
@@ -99,7 +101,7 @@ export function PublicView({ language }: { language: Language }) {
                 {g.services.map((s) => {
                   const days = past?.services[s.id]
                   return (
-                    <li key={s.id} className={row}>
+                    <li key={s.id} data-plate={s.view === 'history' ? s.id : undefined} className={row}>
                       <ServiceGlow service={s} />
                       {s.view === 'history'
                         ? <Link className="min-w-0 flex-1 font-medium break-words hover:underline" to={`/services/${s.id}`}><ServiceName service={s}>{named(s, language)}</ServiceName></Link>
@@ -116,11 +118,44 @@ export function PublicView({ language }: { language: Language }) {
       })}
       {page.incidents.length + page.maintenance.length > 0 && (
         <div id="events" className="flex scroll-mt-24 flex-col gap-6">
-          <Notices language={language} incidents={page.incidents} maintenance={page.maintenance} follow={page.subscriptions} />
+          <Notices language={language} incidents={page.incidents} maintenance={page.maintenance} follow={{ mail: page.subscriptions, push: page.push }} />
         </div>
       )}
-      {page.groups.length > 0 && <Link className="self-start text-sm underline" to="/events">{t.history.past}</Link>}
+      {page.groups.length > 0 && <Link className="button-quiet inline-flex items-center gap-1.5 self-start" to="/events"><IconHistory aria-hidden="true" className="size-4" />{t.history.past}</Link>}
     </div>
+  )
+}
+
+const tabClass = ({ isActive }: { isActive: boolean }) =>
+  `relative rounded-full px-3.5 py-2 text-sm font-medium whitespace-nowrap transition ${isActive ? 'text-on-accent' : 'hover:bg-slate-500/10'}`
+
+/** The tabs of the panel. The highlight is a layer of its own under the words, so only it travels. */
+function TabNav({ language }: { language: Language }) {
+  const t = languages[language]
+  const nav = useRef<HTMLElement>(null)
+  const mark = useRef<HTMLSpanElement>(null)
+  const { pathname } = useLocation()
+  useLayoutEffect(() => {
+    const put = () => {
+      const chosen = nav.current!.querySelector<HTMLElement>('[aria-current="page"]')
+      const m = mark.current!
+      m.hidden = !chosen
+      if (!chosen) return
+      Object.assign(m.style, { translate: `${chosen.offsetLeft}px ${chosen.offsetTop}px`, width: `${chosen.offsetWidth}px`, height: `${chosen.offsetHeight}px` })
+      // It appears where it belongs, and only later moves.
+      void m.offsetWidth
+      m.dataset.placed = ''
+    }
+    put()
+    const resized = new ResizeObserver(put)
+    resized.observe(nav.current!)
+    return () => resized.disconnect()
+  }, [pathname, language])
+  return (
+    <nav ref={nav} aria-label={t.sections} className="glass relative flex flex-wrap gap-1 rounded-3xl p-1.5 md:sticky md:top-24 md:w-48 md:flex-none md:flex-col">
+      <span ref={mark} aria-hidden="true" className="tab-mark absolute top-0 left-0 rounded-full bg-accent shadow-sm" />
+      {adminTabs.map((tab) => <NavLink key={tab} to={`/admin/${tab}`} className={tabClass}>{t.tabs[tab]}</NavLink>)}
+    </nav>
   )
 }
 
@@ -187,24 +222,21 @@ export function AdminView({ language, version, onSessionLost, look, onLookSaved 
   }
 
   if ('redirect' in place) return <Navigate to={place.redirect} replace />
-  if (!config || !live) return <p>{offline ? t.errors.network : error ? t.errors[error] : t.loading}</p>
+  if (!config || !live) return <p data-loading={!offline && !error || undefined}>{offline ? t.errors.network : error ? t.errors[error] : t.loading}</p>
 
-
-  const tabClass = ({ isActive }: { isActive: boolean }) =>
-    `rounded-full px-3.5 py-2 text-sm font-medium whitespace-nowrap transition ${isActive ? 'bg-accent text-on-accent shadow-sm' : 'hover:bg-slate-500/10'}`
 
   return (
     <div className="flex flex-col gap-6 md:flex-row md:items-start">
-      <nav aria-label={t.sections} className="glass flex flex-wrap gap-1 rounded-3xl p-1.5 md:sticky md:top-24 md:w-48 md:flex-none md:flex-col">
-        {adminTabs.map((tab) => <NavLink key={tab} to={`/admin/${tab}`} className={tabClass}>{t.tabs[tab]}</NavLink>)}
-      </nav>
-      <div className="flex min-w-0 flex-1 flex-col gap-6">
+      <TabNav language={language} />
+      <div className="admin-content flex min-w-0 flex-1 flex-col gap-6">
         {offline && <p role="alert" className="rounded-xl border border-orange-300 bg-orange-50 px-4 py-2">{t.stale}</p>}
-        {config.services.length > 0 && <BannerBar banner={live.banner} language={language} />}
+        {place.tab === 'services' && !place.item && config.services.length > 0 && <BannerBar banner={live.banner} language={language} />}
         {error && <p role="alert" className="text-red-700">{t.errors[error]}</p>}
 
         {place.tab === 'services' && (place.item
-          ? <ServiceHistoryPage key={place.item} id={place.item} language={language} onSessionLost={onSessionLost} />
+          ? <ServiceHistoryPage key={place.item} id={place.item} language={language} onSessionLost={onSessionLost}
+              service={config.services.find((s) => String(s.id) === place.item)}
+              status={config.statuses.find((x) => x.id === live.services.find((s) => String(s.id) === place.item)?.full) ?? config.statuses.find((x) => x.builtin === 'nodata')} />
           : <ServicesTab language={language} config={config} live={live} act={act} reload={reload} onEdit={setEditing}
               onAdd={() => setEditing({ id: 0, name: '', group: 0, rule: 'all', view: 'history', checks: [newCheck(agents[0]?.Name)] })} />)}
         {place.tab === 'incidents' && <IncidentsSection language={language} services={config.services} statuses={config.statuses} />}
@@ -216,6 +248,7 @@ export function AdminView({ language, version, onSessionLost, look, onLookSaved 
           <div className="panels flex flex-col gap-4">
             <Notifications language={language} />
             <MailSection language={language} />
+            <PushSection language={language} />
           </div>
         )}
         {place.tab === 'appearance' && (look

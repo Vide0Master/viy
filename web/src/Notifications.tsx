@@ -110,3 +110,32 @@ export function Notifications({ language }: { language: Language }) {
     </section>
   )
 }
+
+/** Whether visitors may follow events through their browser. */
+export function PushSection({ language }: { language: Language }) {
+  const t = languages[language]
+  const [enabled, setEnabled] = useState<boolean>()
+  const [error, setError] = useState<string>()
+  useEffect(() => {
+    request<{ enabled: boolean }>('GET', '/api/push').then((p) => setEnabled(p.enabled)).catch((err) => setError(t.errors[errorCode(err)]))
+  }, [t])
+  async function save(value: boolean) {
+    setError(undefined)
+    try {
+      setEnabled((await request<{ enabled: boolean }>('PUT', '/api/push', { enabled: value })).enabled)
+    } catch (err) {
+      setError(t.errors[errorCode(err)])
+    }
+  }
+  return (
+    <section className="card flex flex-col gap-2 p-4">
+      <h2 className="text-lg font-semibold">{t.push.title}</h2>
+      <label className="flex items-center gap-2 text-sm font-medium">
+        <input type="checkbox" disabled={enabled === undefined} checked={!!enabled} onChange={(e) => void save(e.target.checked)} />
+        {t.push.enable}
+      </label>
+      <span className="text-sm text-slate-500">{t.push.hint}</span>
+      {error && <p role="alert" className="text-red-700">{error}</p>}
+    </section>
+  )
+}

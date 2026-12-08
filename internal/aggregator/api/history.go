@@ -30,6 +30,10 @@ type publicDetail struct {
 	// Maintenance is announced work going on right now.
 	Maintenance bool `json:"maintenance,omitempty"`
 	serviceHistory
+	Incidents     []publicIncident    `json:"incidents"`
+	Notices       []publicMaintenance `json:"notices"` // the maintenance
+	Subscriptions bool                `json:"subscriptions"`
+	Push          string              `json:"push,omitempty"`
 }
 
 type publicEvent struct {
@@ -212,6 +216,29 @@ func (o Options) publicService(w http.ResponseWriter, r *http.Request) {
 	}
 	inDays(used, out.serviceHistory)
 	out.Statuses = usedStatuses(s, used)
+	// What is wrong or announced for this service, as the main page tells it.
+	if out.Incidents, err = o.incidents(r.Context(), s, func(i db.Incident) bool {
+		return !resolved(i) && slices.ContainsFunc(i.Services, func(a db.Affected) bool { return a.ID == service.ID })
+	}); err != nil {
+		writeError(w, err)
+		return
+	}
+	announced, err := o.announced(r.Context(), s, now)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	out.Notices = slices.DeleteFunc(announced, func(m publicMaintenance) bool {
+		return !slices.ContainsFunc(m.Services, func(a publicAffected) bool { return a.ID == service.ID })
+	})
+	if out.Subscriptions, err = o.followable(r.Context()); err != nil {
+		writeError(w, err)
+		return
+	}
+	if out.Push, err = o.pushKey(r.Context()); err != nil {
+		writeError(w, err)
+		return
+	}
 	w.Header().Set("Cache-Control", "no-store")
 	writeJSON(w, http.StatusOK, out)
 }

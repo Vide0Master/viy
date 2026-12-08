@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"time"
 )
 
@@ -39,7 +40,12 @@ type Subscriber struct {
 	Confirmed bool
 	Told      Told
 	Tries     int
+	// Push holds the keys of a browser, whose endpoint stands in Email; "" is mail.
+	Push string
 }
+
+// Key names the event followed.
+func (s Subscriber) Key() string { return fmt.Sprintf("%s-%d", s.Kind, s.Event) }
 
 // Subscribe stores an unconfirmed follower and reports whether a letter asking
 // to confirm is to be sent. The caller answers the same either way.
@@ -86,13 +92,13 @@ func (d *DB) subscribers(ctx context.Context, where string, args ...any) ([]Subs
 	err := each(ctx, d.SQL, func(r *sql.Rows) error {
 		var s Subscriber
 		var told string
-		if err := r.Scan(&s.ID, &s.Kind, &s.Event, &s.Email, &s.Language, &s.Token, &s.Confirmed, &told, &s.Tries); err != nil {
+		if err := r.Scan(&s.ID, &s.Kind, &s.Event, &s.Email, &s.Language, &s.Token, &s.Confirmed, &told, &s.Tries, &s.Push); err != nil {
 			return err
 		}
 		err := fromJSON(told, &s.Told)
 		out = append(out, s)
 		return err
-	}, `SELECT id, kind, event, email, language, token, confirmed, told, tries FROM subscribers `+where, args...)
+	}, `SELECT id, kind, event, email, language, token, confirmed, told, tries, push FROM subscribers `+where, args...)
 	return out, err
 }
 
@@ -147,7 +153,7 @@ func (d *DB) Forget(ctx context.Context, id int64) error {
 }
 
 func (d *DB) DropSubscribers(ctx context.Context) error {
-	_, err := d.SQL.ExecContext(ctx, `DELETE FROM subscribers`)
+	_, err := d.SQL.ExecContext(ctx, `DELETE FROM subscribers WHERE push = ''`)
 	return err
 }
 

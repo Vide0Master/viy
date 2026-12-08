@@ -71,6 +71,7 @@ func New(o Options) http.Handler {
 		o.Subscribe = subscribe.New(subscribe.Options{DB: o.DB})
 	}
 	o.subscribeRoutes(mux)
+	o.pushRoutes(mux)
 	o.appearanceRoutes(mux, changes)
 	mux.Handle("GET /api/changelog", o.protect(func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]string{"text": o.Changelog})

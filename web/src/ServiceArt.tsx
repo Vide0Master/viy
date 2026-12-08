@@ -1,7 +1,9 @@
 import type { ReactNode } from 'react'
+import { Link } from 'react-router'
 import { imageUrl, type Affecting } from './api'
 import type { Language } from './i18n'
 import { captionColor, named } from './rules'
+import { fly } from './transitions'
 
 export type Pictured = { id: number; logo?: string; logoDark?: string }
 
@@ -76,12 +78,20 @@ export function ServiceChips({ services, language }: { services: Affecting[]; la
   if (services.length === 0) return null
   return (
     <div className="flex flex-wrap gap-2">
-      {services.map((s) => (
-        <span key={s.id} className={`chip arted relative flex min-h-9 max-w-full min-w-0 items-center rounded-lg bg-card py-1.5 pr-2.5 text-sm font-medium shadow-sm ${s.logo || s.logoDark ? 'pl-1.5' : 'pl-2.5'}`}>
-          <ServiceGlow service={s} />
-          <ServiceName service={s}>{named(s, language)}</ServiceName>
-        </span>
-      ))}
+      {services.map((s) => {
+        const look = `chip arted relative flex min-h-9 max-w-full min-w-0 items-center rounded-lg bg-card py-1.5 pr-2.5 text-sm font-medium shadow-sm ${s.logo || s.logoDark ? 'pl-1.5' : 'pl-2.5'}`
+        const inside = (
+          <>
+            <ServiceGlow service={s} />
+            <ServiceName service={s}>{named(s, language)}</ServiceName>
+          </>
+        )
+        // The panel says where its chips lead; on the public page only a service with a page of its own has one.
+        const to = s.to ?? (s.page ? `/services/${s.id}` : undefined)
+        return to
+          ? <Link key={s.id} to={to} className={`${look} transition hover:ring-1 hover:ring-accent-ink`} onClick={s.to ? undefined : (e) => fly(e, to)}>{inside}</Link>
+          : <span key={s.id} className={look}>{inside}</span>
+      })}
     </div>
   )
 }
