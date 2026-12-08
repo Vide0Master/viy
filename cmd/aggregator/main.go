@@ -5,6 +5,7 @@ import (
 	"context"
 	"flag"
 	"fmt"
+	"io"
 	"io/fs"
 	"log"
 	"net"
@@ -72,6 +73,26 @@ func housekeep(ctx context.Context, d *db.DB, a *auth.Auth, dir string) {
 	}
 }
 
+// addAgent creates an agent in the data folder and writes its key as lines of .env.
+// The aggregator must not be running: it learns the names of agents at its start.
+func addAgent(ctx context.Context, data, name string, out io.Writer) error {
+	_, fingerprint, err := pki.LoadOrCreate(data)
+	if err != nil {
+		return err
+	}
+	database, err := db.Open(filepath.Join(data, "viy.db"))
+	if err != nil {
+		return err
+	}
+	defer database.Close()
+	token, err := database.CreateAgent(ctx, name)
+	if err != nil {
+		return err
+	}
+	_, err = fmt.Fprintf(out, "VIY_TOKEN=%s\nVIY_FINGERPRINT=%s\n", token, fingerprint)
+	return err
+}
+
 // publicAddress is what new agents are told to connect to.
 func publicAddress(flagValue, grpcAddr, hostname string) (string, error) {
 	if flagValue == "" {
@@ -103,10 +124,17 @@ func main() {
 	flag.StringVar(&o.data, "data", "./data", "directory for the certificate and database")
 	flag.StringVar(&o.publicAddress, "public-address", "", "host:port written into agent configs (default: this host's name)")
 	flag.BoolVar(&o.resetAdmin, "reset-admin", false, "remove the admin account so it can be registered again; agents stay")
+	newAgent := flag.String("add-agent", "", "create an agent with this name, print its key and exit; stop the aggregator first")
 	showVersion := flag.Bool("version", false, "print the version and exit")
 	flag.Parse()
 	if *showVersion {
 		fmt.Println(version.Version)
+		return
+	}
+	if *newAgent != "" {
+		if err := addAgent(context.Background(), o.data, *newAgent, os.Stdout); err != nil {
+			log.Fatal(err)
+		}
 		return
 	}
 	log.Printf("viy aggregator %s", version.Version)

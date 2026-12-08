@@ -40,6 +40,7 @@ Aggregator flags:
 | `--trusted-proxy` | | address or CIDR range of your reverse proxy; may be repeated |
 | `--data` | `./data` | database, certificate and setup secret |
 | `--public-address` | listener address, or machine name and port | `host:port` written into new agent configs |
+| `--add-agent` | | create an agent with this name, print its key as lines of `.env` and exit; the aggregator must be stopped |
 | `--reset-admin` | | delete the administrator and all sessions, then start as usual |
 | `--version` | | print the version and exit |
 

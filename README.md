@@ -14,6 +14,14 @@ The folder [deploy](deploy) has one compose file for each kind of server. Copy t
 | [deploy/aggregator.yml](deploy/aggregator.yml) | the aggregator alone |
 | [deploy/agent.yml](deploy/agent.yml) | an agent alone, on one more server |
 
+## The quick way
+
+    git clone -b dev https://github.com/Vide0Master/viy.git
+    cd viy
+    sh viy.sh
+
+The first run asks what this server runs, fills in `.env` and starts Viy. With "everything" the agent beside the aggregator is created for you, named `Local`; an agent alone asks for the lines shown by "Add agent". Run `sh viy.sh` again to update or to change the branch. The steps below do the same by hand.
+
 ## The main server
 
 1. Get the code. The branch `dev` is where these instructions apply; `release` is older.

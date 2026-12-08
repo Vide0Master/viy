@@ -1,11 +1,14 @@
 #!/bin/sh
-# Copies the license texts of Go and of every module in the binaries into <dir>.
+# Copies into <dir> the license texts of Go and of every module in the named packages,
+# by default both programs.
 set -eu
-out=${1:?usage: licenses-go.sh <dir>}
+out=${1:?usage: licenses-go.sh <dir> [package...]}
+shift
+[ $# -gt 0 ] || set -- ./cmd/aggregator ./cmd/agent
 list=$(mktemp)
 trap 'rm -f "$list"' EXIT
 for os in linux windows; do
-	CGO_ENABLED=0 GOOS=$os go list -deps -f '{{with .Module}}{{if not .Main}}{{.Path}} {{.Dir}}{{end}}{{end}}' ./cmd/aggregator ./cmd/agent >>"$list"
+	CGO_ENABLED=0 GOOS=$os go list -deps -f '{{with .Module}}{{if not .Main}}{{.Path}} {{.Dir}}{{end}}{{end}}' "$@" >>"$list"
 done
 copy() { # <name> <source dir>
 	files=$(find "$2" -maxdepth 1 -type f \( -iname 'license*' -o -iname 'licence*' -o -iname 'copying*' \))

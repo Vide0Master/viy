@@ -9,22 +9,34 @@ COPY web web
 COPY scripts scripts
 RUN npm --prefix web run build && sh scripts/licenses-web.sh /out/licenses
 
-FROM --platform=$BUILDPLATFORM golang:1.27 AS build
+FROM --platform=$BUILDPLATFORM golang:1.27 AS source
 WORKDIR /src
 COPY go.mod go.sum ./
+RUN go mod download
 COPY cmd cmd
 COPY internal internal
-COPY CHANGELOG.md internal/aggregator/updates/changelog/
 COPY gen gen
 COPY scripts scripts
+
+# Apart from the aggregator, so that a server with only an agent never builds the page.
+FROM source AS build-agent
+ARG TARGETOS TARGETARCH
+ARG VERSION=dev
+RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath \
+      -ldflags "-s -w -X github.com/Vide0Master/viy/internal/version.Version=$VERSION" \
+      -o /out/ ./cmd/agent \
+ && sh scripts/licenses-go.sh /out/licenses ./cmd/agent
+
+FROM source AS build
+COPY CHANGELOG.md internal/aggregator/updates/changelog/
 COPY web/embed.go web/
 COPY --from=web /src/web/dist web/dist
 ARG TARGETOS TARGETARCH
 ARG VERSION=dev
 RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath \
       -ldflags "-s -w -X github.com/Vide0Master/viy/internal/version.Version=$VERSION" \
-      -o /out/ ./cmd/aggregator ./cmd/agent \
- && sh scripts/licenses-go.sh /out/licenses \
+      -o /out/ ./cmd/aggregator \
+ && sh scripts/licenses-go.sh /out/licenses ./cmd/aggregator \
  && mkdir /out/data
 
 FROM gcr.io/distroless/static-debian13:nonroot AS aggregator
@@ -39,6 +51,6 @@ ENTRYPOINT ["/usr/local/bin/viy-aggregator", "--data", "/data"]
 
 FROM gcr.io/distroless/static-debian13:nonroot AS agent
 COPY LICENSE /LICENSE
-COPY --from=build /out/licenses /licenses
-COPY --from=build /out/agent /usr/local/bin/viy-agent
+COPY --from=build-agent /out/licenses /licenses
+COPY --from=build-agent /out/agent /usr/local/bin/viy-agent
 ENTRYPOINT ["/usr/local/bin/viy-agent", "--config", "/etc/viy/agent.yaml"]

@@ -2,8 +2,11 @@
 
 Written by hand: what an owner of a running Viy would notice. Newest first.
 
-## Unreleased
+## 0.1.2 — 2026-12-08
 
+- `sh viy.sh` sets Viy up and manages it: it asks what the server runs, fills in `.env`, creates the agent `Local` beside the aggregator without signing in, takes the pasted key on a server with only an agent, and later updates or changes the branch.
+- The aggregator can create an agent from the command line, `--add-agent`.
+- Building an agent no longer builds the page.
 - The key of a new agent can be shown and copied as lines for `.env` or as YAML.
 
 ## 0.1.1 — 2026-12-08
