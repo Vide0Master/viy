@@ -121,7 +121,7 @@ Visitors see uptime bars for 30, 60 or 90 days (chosen under "History" at `/admi
 
 ## Incidents and maintenance
 
-An incident has a title, affected services and a series of updates; its latest update gives the stage. Unresolved incidents are shown under the banner. For each service choose the status it shows until the incident is resolved, or leave it "By checks".
+An incident has a title, affected services and a series of updates; its latest update gives the stage. Unresolved incidents are counted in the banner and shown below the services. For each service choose the status it shows until the incident is resolved, or leave it "By checks".
 
 Maintenance has a description, a start, services with a status each ("On maintenance" unless you choose another) and deadlines. The page shows the first deadline; once it passes, the next one with its message; after the last one the maintenance ends. Without deadlines it lasts until you press "Finish now". "Show on the main page" holds the announcement back until a chosen time before the start. The main page counts what is going on in its status banner and shows the cards below the services. Maintenance does not count against uptime; a status set by an incident or by hand does.
 
@@ -198,7 +198,7 @@ A version ends with the commit and branch it was built from:
 
 The branch `release` moves less often than `dev`; switch with `git switch dev`. On a tag `scripts/update.sh` pulls nothing, so the server stays at that version. Small features and fixes raise the third number; when many have gathered, the second one goes up. Keep agents no newer than the aggregator. Going back to an older version is not supported yet.
 
-What changed is written in [CHANGELOG.md](../CHANGELOG.md), and releases on GitHub are made by hand.
+What changed is written in [CHANGELOG.md](../CHANGELOG.md), and GitHub makes the releases from it: the newest numbered section is the pre-release `vX.Y.Z-dev` while it is on `dev`, and becomes the release `vX.Y.Z` once merged into `release`. Nothing is built there.
 
 "Check for updates" under "Version" at `/admin` shows the commits that appeared in the build's branch since it was made (for a build of a tag, in `release`). Nothing is checked or updated by itself, and the aggregator never contacts GitHub: your browser asks `api.github.com` when you press the button, so GitHub sees your address and the address of the page. A program built by hand without a version has nothing to compare.
 
@@ -222,4 +222,4 @@ Checks:
     go tool buf generate        # after editing proto/
     npm --prefix web run dev    # page with hot reload, proxies /api to 127.0.0.1:8080
 
-Work happens on `dev`, and pull requests target it. `release` only moves forward to a commit of `dev`. Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/). There are no cloud checks: run the ones above before pushing, and add to CHANGELOG.md what an owner would notice.
+Work happens on `dev`, and pull requests target it. `release` takes pull requests from `dev` only; after one is merged, GitHub tags it, publishes the notes and brings `dev` up to it. Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/). There are no cloud checks (the one workflow only tags and writes releases): run the ones above before pushing, and add to CHANGELOG.md what an owner would notice.
