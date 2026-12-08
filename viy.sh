@@ -56,6 +56,45 @@ folders() {
 	done
 }
 
+socket=${VIY_DOCKER_SOCKET:-/var/run/docker.sock}
+docker_on() { grep -q '^ *- /var/run/docker.sock' docker-compose.yml; }
+
+# The agent's own file wins over .env, so it is changed too.
+agent_file_docker() { # true or false
+	[ -f agent-data/agent.yaml ] || return 0
+	sed "/^docker:/,/^[a-z]/ s/^\( *enabled:\).*/\1 $1/" agent-data/agent.yaml >agent-data/agent.yaml.new
+	# Written over, not renamed: the file keeps its owner and mode.
+	cat agent-data/agent.yaml.new >agent-data/agent.yaml
+	rm agent-data/agent.yaml.new
+}
+
+# Asks first; returns 1 when nothing was changed.
+docker_access() {
+	[ -e "$socket" ] || { say "There is no $socket on this server."; return 1; }
+	say "Docker checks need the Docker socket inside the agent's container."
+	say "WARNING: whoever can use that socket can control the whole server, as root."
+	say "The agent only reads container state, but a flaw in it would no longer be shut in its container."
+	ask "Give the agent the socket? y or n" n
+	[ "$answer" = y ] || return 1
+	sed -e 's/^\( *\)#group_add:/\1group_add:/' -e 's|^\( *\)#- /var/run/docker.sock|\1- /var/run/docker.sock|' docker-compose.yml >docker-compose.new
+	if ! grep -q '^ *group_add:' docker-compose.new || ! grep -q '^ *- /var/run/docker.sock' docker-compose.new; then
+		rm docker-compose.new
+		say "docker-compose.yml lacks the two commented lines; compare it with deploy/$(mode).yml."
+		return 1
+	fi
+	mv docker-compose.new docker-compose.yml
+	put VIY_DOCKER true
+	put VIY_DOCKER_GID "$(stat -c %g "$socket")"
+	agent_file_docker true
+}
+
+docker_off() {
+	sed -e 's/^\( *\)group_add:/\1#group_add:/' -e 's|^\( *\)- /var/run/docker.sock|\1#- /var/run/docker.sock|' docker-compose.yml >docker-compose.new
+	mv docker-compose.new docker-compose.yml
+	put VIY_DOCKER false
+	agent_file_docker false
+}
+
 # The three lines of the ".env" tab, pasted from "Add agent".
 paste_agent() {
 	say "On the aggregator's /admin press \"Add agent\", copy the lines of the \".env\" tab"
@@ -95,7 +134,9 @@ local_agent() {
 
 setup() {
 	what=$(mode)
+	first=
 	if [ -z "$what" ]; then
+		first=yes
 		say "What does this server run?"
 		say "  1) everything: the aggregator and an agent beside it"
 		say "  2) the aggregator alone"
@@ -128,6 +169,7 @@ setup() {
 		put VIY_WEB "$answer"
 	fi
 	if [ "$what" = agent ] && ! agent_has_key; then paste_agent; fi
+	if [ -n "$first" ] && [ "$what" != aggregator ]; then docker_access || say "Docker checks stay off; \"sh viy.sh\" can turn them on later."; fi
 
 	folders
 	VIY_VERSION=$(sh scripts/version.sh)
@@ -179,13 +221,24 @@ main() {
 	say "Viy: $(mode), branch $(git symbolic-ref -q --short HEAD || echo none), version $(sh scripts/version.sh)"
 	say "  1) update"
 	say "  2) change the branch"
-	say "  3) quit"
-	ask "1, 2 or 3" 1
+	quit=3
+	choices="1, 2 or 3"
+	if [ "$(mode)" != aggregator ]; then
+		if docker_on; then say "  3) take the Docker socket from the agent"; else say "  3) let the agent check Docker containers"; fi
+		quit=4
+		choices="1, 2, 3 or 4"
+	fi
+	say "  $quit) quit"
+	ask "$choices" 1
 	case $answer in
 	1) sh scripts/update.sh ;;
 	2) switch_branch ;;
-	3) ;;
-	*) die "choose 1, 2 or 3" ;;
+	"$quit") ;;
+	3)
+		if docker_on; then docker_off; else docker_access || die "nothing was changed"; fi
+		sh scripts/update.sh
+		;;
+	*) die "choose $choices" ;;
 	esac
 }
 main; exit

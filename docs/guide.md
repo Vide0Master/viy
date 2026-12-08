@@ -103,7 +103,7 @@ A service's name can have its own text for English, Ukrainian and Russian (the s
 
 ### Docker checks
 
-They are off. To turn them on for an agent in Docker: set `VIY_DOCKER=true` and `VIY_DOCKER_GID` in `.env` (or allow Docker in the agent's settings at `/admin`), and uncomment the two lines in `docker-compose.yml` that add the group and mount the socket. Whoever can use that socket controls the whole server; the agent only reads container state.
+They are off. For an agent in Docker, `sh viy.sh` turns them on and off: it asks at the first run and has a menu item later. By hand: set `VIY_DOCKER=true` and `VIY_DOCKER_GID` in `.env` (or allow Docker in the agent's settings at `/admin`), and uncomment the two lines in `docker-compose.yml` that add the group and mount the socket. Whoever can use that socket controls the whole server; the agent only reads container state.
 
 A service can have a logo (square) before its name, with an optional variant for the dark theme; its colours light the row from the left. Set it in the settings of the service.
 

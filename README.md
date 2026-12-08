@@ -20,7 +20,7 @@ The folder [deploy](deploy) has one compose file for each kind of server. Copy t
     cd viy
     sh viy.sh
 
-The first run asks what this server runs, fills in `.env` and starts Viy. With "everything" the agent beside the aggregator is created for you, named `Local`; an agent alone asks for the lines shown by "Add agent". Run `sh viy.sh` again to update or to change the branch. The steps below do the same by hand.
+The first run asks what this server runs, fills in `.env` and starts Viy. With "everything" the agent beside the aggregator is created for you, named `Local`; an agent alone asks for the lines shown by "Add agent". Run `sh viy.sh` again to update, to change the branch, or to give the agent the Docker socket for Docker checks (it warns first: whoever can use that socket controls the server). The steps below do the same by hand.
 
 ## The main server
 
