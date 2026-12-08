@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { AgentSettingsPanel } from './AgentSettings'
-import { NumberField } from './Controls'
+import { NumberField, Segmented } from './Controls'
 import { GearIcon } from './Icons'
 import { errorCode, request, type Agent, type ErrorCode, type Service } from './api'
 import type { Strings } from './i18n'
-import { differs } from './rules'
+import { differs, envOf } from './rules'
 
 type Props = { t: Strings; locale: string; version: string; agents: Agent[]; services: Service[]; onChanged: () => void }
 
@@ -157,10 +157,12 @@ export function ConnectionSection({ t }: { t: Strings }) {
 function NewKey({ t, name, config, onClose }: { t: Strings; name: string; config: string; onClose: () => void }) {
   const block = useRef<HTMLPreElement>(null)
   const [copy, setCopy] = useState<'copied' | 'selectToCopy'>()
+  const [format, setFormat] = useState<'env' | 'yaml'>('env')
+  const text = format === 'env' ? envOf(config) : config
 
   async function copyConfig() {
     try {
-      await navigator.clipboard.writeText(config)
+      await navigator.clipboard.writeText(text)
       setCopy('copied')
     } catch {
       // No clipboard on plain HTTP outside localhost: select the text instead.
@@ -172,8 +174,11 @@ function NewKey({ t, name, config, onClose }: { t: Strings; name: string; config
   return (
     <section className="rounded-xl border border-orange-300 bg-orange-50 p-4">
       <h2 className="font-semibold break-all">{name}</h2>
-      <p>{t.configTitle}</p>
-      <pre ref={block} className="my-3 overflow-x-auto rounded-lg bg-slate-900 p-3 text-sm text-white">{config}</pre>
+      <div className="my-2">
+        <Segmented label={t.configFormat} value={format} options={[['env', '.env'], ['yaml', 'YAML']]} onChange={(v) => { setFormat(v); setCopy(undefined) }} />
+      </div>
+      <p>{t.configTitle[format]}</p>
+      <pre ref={block} className="my-3 overflow-x-auto rounded-lg bg-slate-900 p-3 text-sm text-white">{text}</pre>
       <p className="mb-3 text-sm font-medium text-orange-800">{t.configWarning}</p>
       <div className="flex gap-2">
         <button className="button" onClick={copyConfig}>{copy ? t[copy] : t.copy}</button>

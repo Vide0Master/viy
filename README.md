@@ -37,7 +37,7 @@ The folder [deploy](deploy) has one compose file for each kind of server. Copy t
 
    The page listens on the server's loopback only. Run `ssh -L 8080:127.0.0.1:8080 you@server` on your computer, open http://localhost:8080/admin and register with the secret. `/` is what visitors see; everything is managed at `/admin`.
 
-5. With `deploy/all.yml`, give the agent on this server its key (until then it keeps restarting). Press "Add agent" at `/admin`, copy the values of `token:` and `fingerprint:` into `VIY_TOKEN` and `VIY_FINGERPRINT` in `.env`, and run `sh scripts/update.sh` again. Leave `VIY_SERVER` empty: this agent connects to `127.0.0.1:9443`.
+5. With `deploy/all.yml`, give the agent on this server its key (until then it keeps restarting). Press "Add agent" at `/admin`, copy the lines `VIY_TOKEN` and `VIY_FINGERPRINT` (shown under ".env") into `.env`, and run `sh scripts/update.sh` again. Leave `VIY_SERVER` empty: this agent connects to `127.0.0.1:9443`.
 
 6. To make the page public, put [HTTPS](#https) in front of it. For agents on other servers, open TCP port 9443 in your firewall.
 
@@ -52,7 +52,7 @@ The folder [deploy](deploy) has one compose file for each kind of server. Copy t
        cp deploy/agent.yml docker-compose.yml
        cp .env.example .env && chmod 600 .env
 
-3. Fill in `.env`: `VIY_UID`, `VIY_GID`, and `VIY_SERVER`, `VIY_TOKEN`, `VIY_FINGERPRINT` from the shown block.
+3. Fill in `.env`: `VIY_UID`, `VIY_GID`, and the three lines shown under ".env".
 
 4. `sh scripts/update.sh`, then `docker compose logs agent` should say `connected to`. The agent needs no open incoming port.
 

@@ -2,6 +2,10 @@
 
 Written by hand: what an owner of a running Viy would notice. Newest first.
 
+## Unreleased
+
+- The key of a new agent can be shown and copied as lines for `.env` or as YAML.
+
 ## 0.1.1 — 2026-12-08
 
 - "Settings" has an external port for agents, for when the port seen from outside differs from the one Viy listens on.

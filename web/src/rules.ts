@@ -306,3 +306,6 @@ export function captionColor([r, g, b, opaque]: number[], dark: boolean, strengt
   if (contrast(dark ? '#b3c0d4' : '#4b5a70', under) >= 4.5) return ''
   return contrast('#ffffff', under) > contrast('#0f172a', under) ? '#ffffff' : '#0f172a'
 }
+
+/** The same values as the lines of .env that Docker takes: "server: x" becomes "VIY_SERVER=x". */
+export const envOf = (config: string) => config.replace(/^(\w+): /gm, (_, key: string) => `VIY_${key.toUpperCase()}=`)
