@@ -4,6 +4,8 @@ Written by hand: what an owner of a running Viy would notice. Newest first.
 
 ## 0.1.3 — 2026-12-08
 
+- A service is edited in a dialog in the middle of the page, with tabs for its checks, its look and what visitors see.
+- A check, or a warning status such as an expiring certificate, can be hidden from visitors: the admin and Telegram still tell of it.
 - The header no longer floats in a frame of its own: it lies on the page and turns to glass only while scrolling.
 - Updating rebuilds only what changed: a new version alone now takes seconds to build.
 

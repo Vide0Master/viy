@@ -1,19 +1,19 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { Link } from 'react-router'
 import { ApiError, errorCode, request, type Agent, type Check, type CheckState, type Config, type ErrorCode, type Override, type Service } from './api'
-import { NumberField, Segmented } from './Controls'
+import { CheckFields } from './CheckFields'
+import { Segmented } from './Controls'
+import { ChevronIcon } from './Icons'
 import { ConfirmButton } from './Groups'
 import { languages, type Language } from './i18n'
 import { ImageField } from './ImageField'
 import { LocalizedInput } from './LocalizedInput'
 import { leave } from './leave'
-import { daysLeft, memorySize } from './rules'
-import { StatusBadge, statusName } from './StatusBadge'
+import { tabOf } from './rules'
+import { StatusBadge } from './StatusBadge'
 
 export const newCheck = (agent = ''): Check =>
   ({ type: 'http', target: '', agent, interval: 30, timeout: 5, expectCode: 0, skipVerify: false, expect: '', record: 'A', resolver: '' })
-
-const placeholders = { http: 'https://example.com/health', tcp: 'example.com:5432', tls: 'example.com:465', dns: 'example.com', docker: 'web' }
-const records = ['A', 'AAAA', 'CNAME', 'MX', 'TXT', 'NS']
 
 type Props = {
   language: Language
@@ -34,6 +34,9 @@ export function ServicePanel({ language, service, config, agents, live, onClose,
   const [error, setError] = useState<{ code: ErrorCode; field: string }>()
   const [busy, setBusy] = useState(false)
   const stored = config.services.find((s) => s.id === service.id)
+  const [tab, setTab] = useState<ReturnType<typeof tabOf>>(service.id ? 'checks' : 'look')
+  // One check is open at a time; a lone one needs no opening.
+  const [shown, setShown] = useState(service.checks.length === 1 ? 0 : -1)
   useEffect(() => {
     if (!dialog.current?.open) dialog.current?.showModal()
   }, [])
@@ -61,7 +64,10 @@ export function ServicePanel({ language, service, config, agents, live, onClose,
       await leave(dialog.current)
       onSaved()
     } catch (err) {
-      setError({ code: errorCode(err), field: err instanceof ApiError ? err.field : '' })
+      const field = err instanceof ApiError ? err.field : ''
+      setError({ code: errorCode(err), field })
+      if (field) setTab(tabOf(field))
+      if (field.startsWith('checks.')) setShown(Number(field.split('.')[1]))
     } finally {
       setBusy(false)
     }
@@ -87,171 +93,124 @@ export function ServicePanel({ language, service, config, agents, live, onClose,
     </label>
   )
 
-  const number = (value: number | undefined, change: (n: number) => void) => (
-    <NumberField value={value || ''} onChange={(e) => change(Number(e.target.value))} />
-  )
+  const hidden = config.statuses.filter((s) => s.internal)
+  const summary = (c: Check) => {
+    const last = live.find((s) => s.id === c.id)?.last
+    return last ? (last.ok ? t.passed : t.failed) : t.noResult
+  }
 
   return (
     <dialog ref={dialog} onClose={onClose} onCancel={(e) => { e.preventDefault(); close() }} aria-label={t.settings}
-      className="glass fixed inset-y-2 right-2 left-auto m-0 h-auto max-h-none w-[calc(100%-1rem)] max-w-md overflow-y-auto rounded-3xl bg-card/85 p-5 text-slate-800 backdrop:bg-slate-900/30">
-      <form onSubmit={save} noValidate className="flex flex-col gap-4">
-        <div className="flex items-center gap-2">
-          <h2 className="min-w-0 flex-1 text-lg font-semibold break-words">{service.id ? service.name : t.newService}</h2>
-          <button type="button" className="button-quiet" aria-label={t.close} onClick={close}>✕</button>
-        </div>
-        <div className="flex flex-col gap-1">
-          <LocalizedInput t={t} label={t.serviceName} value={draft.name} translations={draft.translations} onChange={set} />
-          {hint('name')}
-          {hint('translations')}
-        </div>
-        {stored && ([['service', t.art.logo, stored.logo], ['serviceDark', t.art.logoDark, stored.logoDark]] as const).map(([prefix, label, version]) => (
-          <ImageField key={prefix} language={language} kind={`${prefix}-${stored.id}`} label={label} version={version} aspects={[1]} longest={512} onSaved={onChanged} />
-        ))}
-        {field(t.group, 'group', (
-          <select className="input" value={draft.group} onChange={(e) => set({ group: Number(e.target.value) })}>
-            <option value={0}>{t.noGroup}</option>
-            {config.groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
-          </select>
-        ))}
-        {draft.checks.length > 1 && (
-          <div className="flex flex-col gap-1">
-            <span className="text-sm font-medium">{t.rule}</span>
-            <Segmented label={t.rule} value={draft.rule} options={[['all', t.ruleAll], ['any', t.ruleAny]]} onChange={(rule) => set({ rule })} />
-            {hint('rule')}
+      className="glass fixed inset-0 m-auto h-[min(46rem,calc(100dvh-2rem))] max-h-none w-[calc(100%-2rem)] max-w-2xl flex-col overflow-hidden rounded-3xl bg-card/85 p-0 text-slate-800 backdrop:bg-slate-900/40 open:flex max-sm:h-dvh max-sm:w-full max-sm:max-w-none max-sm:rounded-none">
+      <form onSubmit={save} noValidate className="flex min-h-0 flex-1 flex-col">
+        <div className="flex flex-col gap-3 border-b border-slate-200 p-4 sm:px-5">
+          <div className="flex items-center gap-2">
+            <h2 className="min-w-0 flex-1 text-lg font-semibold break-words">{service.id ? service.name : t.newService}</h2>
+            <button type="button" className="button-quiet" aria-label={t.close} onClick={close}>✕</button>
           </div>
-        )}
-
-        <div className="flex flex-col gap-1">
-          <span className="text-sm font-medium">{t.history.view}</span>
-          <Segmented label={t.history.view} value={draft.view} options={[['history', t.history.viewHistory], ['status', t.history.viewStatus]]} onChange={(view) => set({ view })} />
-          {hint('view')}
+          <Segmented label={t.settings} value={tab} onChange={setTab}
+            options={[['checks', t.visibility.checks], ['look', t.visibility.look], ['visitors', t.visibility.visitors]]} />
         </div>
 
-        {draft.checks.map((c, i) => {
-          const at = `checks.${i}`
-          const seen = live.find((s) => s.id === c.id)
-          return (
-            <fieldset key={c.id ?? `new-${i}`} className="flex min-w-0 flex-col gap-3 rounded-xl border border-slate-200 p-3">
-              <legend className="px-1 font-semibold">{t.check} {i + 1}</legend>
-              {hint(`${at}.id`)}
-              {field(t.type, `${at}.type`, (
-                <select className="input" value={c.type} onChange={(e) => setCheck(i, { type: e.target.value as Check['type'], record: c.record || 'A' })}>
-                  <option value="http">HTTP</option>
-                  <option value="tcp">TCP</option>
-                  <option value="tls">TLS</option>
-                  <option value="dns">DNS</option>
-                  <option value="docker">Docker</option>
-                </select>
-              ))}
-              {field(t.target, `${at}.target`, (
-                <>
-                  <input className="input font-mono text-sm" value={c.target} onChange={(e) => setCheck(i, { target: e.target.value })}
-                    placeholder={placeholders[c.type]} />
-                  <span className="text-sm text-slate-500">{c.type === 'docker' ? t.dockerHint : t.targetHint}</span>
-                </>
-              ))}
-              {c.type === 'dns' && (
-                <>
-                  {field(t.record, `${at}.record`, (
-                    <select className="input" value={c.record} onChange={(e) => setCheck(i, { record: e.target.value })}>
-                      {records.map((r) => <option key={r} value={r}>{r}</option>)}
-                    </select>
-                  ))}
-                  {field(t.expectValue, `${at}.expect`, <input className="input font-mono text-sm" value={c.expect} onChange={(e) => setCheck(i, { expect: e.target.value })} />)}
-                  {field(t.resolver, `${at}.resolver`, <input className="input font-mono text-sm" value={c.resolver} placeholder="1.1.1.1" onChange={(e) => setCheck(i, { resolver: e.target.value })} />)}
-                </>
-              )}
-              {c.type === 'tls' && field(t.expectBanner, `${at}.expect`, <input className="input font-mono text-sm" value={c.expect} onChange={(e) => setCheck(i, { expect: e.target.value })} />)}
-              {field(t.agent, `${at}.agent`, (
-                <select className="input" value={c.agent} onChange={(e) => setCheck(i, { agent: e.target.value })}>
-                  <option value="">{t.noAgent}</option>
-                  {agents.map((a) => <option key={a.Name} value={a.Name}>{a.Name}</option>)}
-                </select>
-              ))}
-              <div className="grid grid-cols-2 items-end gap-3">
-                {field(t.interval, `${at}.interval`, number(c.interval, (n) => setCheck(i, { interval: n })))}
-                {field(t.timeout, `${at}.timeout`, number(c.timeout, (n) => setCheck(i, { timeout: n })))}
+        <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4 sm:px-5">
+          {tab === 'look' && (
+            <>
+              <div className="flex flex-col gap-1">
+                <LocalizedInput t={t} label={t.serviceName} value={draft.name} translations={draft.translations} onChange={set} />
+                {hint('name')}
+                {hint('translations')}
               </div>
-              {c.type === 'http' && field(t.expectCode, `${at}.expectCode`, number(c.expectCode, (n) => setCheck(i, { expectCode: n })))}
-              {(c.type === 'http' || c.type === 'tls') && (
-                <label className="flex items-center gap-2 text-sm">
-                  <input type="checkbox" checked={c.skipVerify} onChange={(e) => setCheck(i, { skipVerify: e.target.checked })} />
-                  {t.skipVerify}
-                </label>
-              )}
-              <details open={error?.field === `${at}.overrides` || undefined}>
-                <summary className="cursor-pointer text-sm font-medium">{t.thresholds}</summary>
-                {hint(`${at}.overrides`)}
-                {config.statuses.filter((s) => s.builtin !== 'nodata' && s.builtin !== 'maintenance').map((s) => {
-                  const own = c.overrides?.[s.id]
-                  const label = statusName(s, language)
-                  return (
-                    <div key={s.id} className="mt-3 flex flex-col gap-1">
-                      <StatusBadge status={s} language={language} />
-                      <div className="grid grid-cols-2 items-end gap-3">
-                        <label className="flex flex-col text-sm">
-                          {t.times}
-                          <NumberField aria-label={`${label}: ${t.times}`} value={own?.count || ''}
-                            placeholder={String(s.condition.count)} onChange={(e) => setOverride(i, s.id, { count: Number(e.target.value) })} />
-                        </label>
-                        {s.condition.kind === 'slower' && (
-                          <label className="flex flex-col text-sm">
-                            {t.slowerThan}
-                            <NumberField aria-label={`${label}: ${t.slowerThan}`} value={own?.ms || ''}
-                              placeholder={String(s.condition.ms)} onChange={(e) => setOverride(i, s.id, { ms: Number(e.target.value) })} />
-                          </label>
-                        )}
-                        {s.condition.kind === 'expiring' && (
-                          <label className="flex flex-col text-sm">
-                            {t.days}
-                            <NumberField aria-label={`${label}: ${t.days}`} value={own?.days || ''}
-                              placeholder={String(s.condition.days)} onChange={(e) => setOverride(i, s.id, { days: Number(e.target.value) })} />
-                          </label>
-                        )}
-                        {s.condition.kind === 'code' && (
-                          <label className="flex flex-col text-sm">
-                            {t.codes}
-                            <input className="input" aria-label={`${label}: ${t.codes}`} value={own?.codes ?? ''}
-                              placeholder={s.condition.codes} onChange={(e) => setOverride(i, s.id, { codes: e.target.value })} />
-                          </label>
-                        )}
-                      </div>
-                    </div>
-                  )
-                })}
-              </details>
-              {c.id && (
-                <div className="rounded-lg bg-slate-50 p-2 text-sm">
-                  <span className="font-medium">{t.lastResult}: </span>
-                  {seen?.last ? (
-                    <span className="break-words">
-                      {seen.last.ok ? t.passed : t.failed} · {Math.round(seen.last.latencyNs / 1e6)} {t.ms}
-                      {seen.last.code ? ` · ${t.code} ${seen.last.code}` : ''} · {new Date(seen.last.at).toLocaleTimeString(language)}
-                      {seen.last.certExpires && ` · ${t.certificateDays}: ${daysLeft(seen.last.certExpires, Date.now())}`}
-                      {seen.last.container && (
-                        <span className="block">
-                          {seen.last.container.state} · {t.restarts}: {seen.last.container.restarts} · CPU {Math.round(seen.last.container.cpuPercent * 10) / 10}% · {memorySize(seen.last.container.memoryBytes)}
-                        </span>
-                      )}
-                      {seen.last.error && <span className="block text-red-700">{seen.last.error}</span>}
-                    </span>
-                  ) : t.noResult}
+              {field(t.group, 'group', (
+                <select className="input" value={draft.group} onChange={(e) => set({ group: Number(e.target.value) })}>
+                  <option value={0}>{t.noGroup}</option>
+                  {config.groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+                </select>
+              ))}
+              {stored && (
+                <div className="grid items-start gap-3 sm:grid-cols-2">
+                  {([['service', t.art.logo, stored.logo], ['serviceDark', t.art.logoDark, stored.logoDark]] as const).map(([prefix, label, version]) => (
+                    <ImageField key={prefix} language={language} kind={`${prefix}-${stored.id}`} label={label} version={version} aspects={[1]} longest={512} onSaved={onChanged} />
+                  ))}
                 </div>
               )}
-              <button type="button" className="button-quiet self-start" onClick={() => set({ checks: draft.checks.filter((_, j) => j !== i) })}>{t.removeCheck}</button>
-            </fieldset>
-          )
-        })}
-        {hint('checks')}
-        <button type="button" className="button-quiet self-start" onClick={() => set({ checks: [...draft.checks, newCheck(agents[0]?.Name)] })}>{t.addCheck}</button>
-
-        {error && <p role="alert" className="text-red-700">{t.errors[error.code]}</p>}
-        <div className="flex flex-wrap gap-2">
-          <button className="button" disabled={busy}>{t.save}</button>
-          <button type="button" className="button-quiet" onClick={onClose}>{t.cancel}</button>
-          {draft.id !== 0 && (
-            <ConfirmButton t={t} label={t.remove} question={t.removeService} onYes={() => void send(() => request('DELETE', `/api/services/${draft.id}`))} />
+            </>
           )}
+
+          {tab === 'checks' && (
+            <>
+              {draft.checks.length > 1 && (
+                <div className="flex flex-col gap-1">
+                  <span className="text-sm font-medium">{t.rule}</span>
+                  <Segmented label={t.rule} value={draft.rule} options={[['all', t.ruleAll], ['any', t.ruleAny]]} onChange={(rule) => set({ rule })} />
+                  {hint('rule')}
+                </div>
+              )}
+              {draft.checks.map((c, i) => (
+                <section key={c.id ?? `new-${i}`} className="min-w-0 flex-none rounded-xl border border-slate-200">
+                  <button type="button" className="flex w-full cursor-pointer items-center gap-2 p-3 text-left" aria-expanded={shown === i}
+                    onClick={() => setShown(shown === i ? -1 : i)}>
+                    <ChevronIcon open={shown === i} />
+                    <span className="font-semibold uppercase">{c.type}</span>
+                    <span className="min-w-0 flex-1 truncate font-mono text-sm">{c.target}</span>
+                    {c.internal && <span className="rounded-full bg-slate-500/15 px-2 py-0.5 text-xs">{t.visibility.internal}</span>}
+                    <span className="text-sm text-slate-500">{summary(c)}</span>
+                  </button>
+                  {shown === i && (
+                    <div className="flex min-w-0 flex-col gap-3 border-t border-slate-200 p-3">
+                      <CheckFields language={language} check={c} at={`checks.${i}`} statuses={config.statuses} agents={agents}
+                        seen={live.find((s) => s.id === c.id)} refused={error?.field ?? ''} field={field} hint={hint}
+                        set={(change) => setCheck(i, change)} setOverride={(status, change) => setOverride(i, status, change)} />
+                      <button type="button" className="button-quiet self-start" onClick={() => { setShown(-1); set({ checks: draft.checks.filter((_, j) => j !== i) }) }}>{t.removeCheck}</button>
+                    </div>
+                  )}
+                </section>
+              ))}
+              {hint('checks')}
+              <button type="button" className="button-quiet self-start"
+                onClick={() => { setShown(draft.checks.length); set({ checks: [...draft.checks, newCheck(agents[0]?.Name)] }) }}>{t.addCheck}</button>
+            </>
+          )}
+
+          {tab === 'visitors' && (
+            <>
+              <div className="flex flex-col gap-1">
+                <span className="text-sm font-medium">{t.history.view}</span>
+                <Segmented label={t.history.view} value={draft.view} options={[['history', t.history.viewHistory], ['status', t.history.viewStatus]]} onChange={(view) => set({ view })} />
+                {hint('view')}
+              </div>
+              {draft.checks.length > 0 && (
+                <fieldset className="flex flex-col gap-2">
+                  <legend className="mb-1 text-sm font-medium">{t.visibility.hiddenChecks}</legend>
+                  {draft.checks.map((c, i) => (
+                    <label key={c.id ?? `new-${i}`} className="flex items-center gap-2 text-sm">
+                      <input type="checkbox" checked={!!c.internal} onChange={(e) => setCheck(i, { internal: e.target.checked })} />
+                      <span className="font-semibold uppercase">{c.type}</span>
+                      <span className="min-w-0 font-mono break-all">{c.target}</span>
+                    </label>
+                  ))}
+                  {hint('internal')}
+                </fieldset>
+              )}
+              <div className="flex flex-col items-start gap-1 text-sm">
+                <span className="font-medium">{t.visibility.hiddenStatuses}</span>
+                {hidden.length ? hidden.map((s) => <StatusBadge key={s.id} status={s} language={language} />) : <span className="text-slate-500">{t.visibility.none}</span>}
+                <Link className="underline" to="/admin/statuses" onClick={close}>{t.visibility.change}</Link>
+              </div>
+            </>
+          )}
+        </div>
+
+        <div className="flex flex-col gap-2 border-t border-slate-200 p-4 sm:px-5">
+          {error && <p role="alert" className="text-red-700">{t.errors[error.code]}</p>}
+          <div className="flex flex-wrap justify-end gap-2">
+            {draft.id !== 0 && (
+              <span className="mr-auto">
+                <ConfirmButton t={t} label={t.remove} question={t.removeService} onYes={() => void send(() => request('DELETE', `/api/services/${draft.id}`))} />
+              </span>
+            )}
+            <button type="button" className="button-quiet" onClick={close}>{t.cancel}</button>
+            <button className="button" disabled={busy}>{t.save}</button>
+          </div>
         </div>
       </form>
     </dialog>

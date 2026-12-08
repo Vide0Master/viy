@@ -23,7 +23,7 @@ export type StatusLook = {
   icon: string
   color: string
 }
-export type Status = StatusLook & { effect: Effect | ''; condition: { kind: Kind | ''; count: number; ms?: number; codes?: string; days?: number } }
+export type Status = StatusLook & { effect: Effect | ''; condition: { kind: Kind | ''; count: number; ms?: number; codes?: string; days?: number }; internal?: boolean }
 export type Banner = 'ok' | 'degraded' | 'partial' | 'major' | 'nodata' | 'maintenance'
 export type PublicPage = {
   banner: Banner
@@ -62,6 +62,7 @@ export type Check = {
   expect: string
   record: string
   resolver: string
+  internal?: boolean
 }
 export type Container = { state: string; restarts: number; cpuPercent: number; memoryBytes: number }
 export type Service = Named & { id: number; logo?: string; logoDark?: string; group: number; rule: 'all' | 'any'; view: 'history' | 'status'; checks: Check[]; manual?: number; manualUntilData?: boolean }
@@ -69,7 +70,7 @@ export type Group = { id: number; name: string; display: 'expanded' | 'collapsed
 export type Config = { statuses: Status[]; groups: Group[]; services: Service[] }
 export type Observation = { at: string; ok: boolean; latencyNs: number; code?: number; error?: string; certExpires?: string; container?: Container }
 export type CheckState = { id: number; status: number; last?: Observation }
-export type LiveState = { banner: Banner; services: { id: number; status: number; checks: CheckState[]; maintenance?: boolean; source?: 'incident' | 'maintenance' | 'manual'; auto: number }[] }
+export type LiveState = { banner: Banner; services: { id: number; status: number; full: number; checks: CheckState[]; maintenance?: boolean; source?: 'incident' | 'maintenance' | 'manual'; auto: number }[] }
 
 export type Telegram = {
   hasToken: boolean

@@ -98,7 +98,7 @@ export function ServicesTab({ language, config, live, act, reload, onEdit, onAdd
           const service = config.services.find((s) => s.id === id)
           if (!service) return null
           const state = live.services.find((x) => x.id === id)
-          const status = config.statuses.find((x) => x.id === state?.status) ?? noData
+          const status = config.statuses.find((x) => x.id === state?.full) ?? noData
           return <ServiceRow key={id} language={language} service={service} status={status} state={state} statuses={config.statuses} act={act} onEdit={onEdit} />
         })}
         {ids.length === 0 && <li className="px-3 py-3 text-sm text-slate-500">{t.dropHere}</li>}
@@ -194,6 +194,11 @@ function ServiceRow({ language, service, status, state, statuses, act, onEdit }:
         <Link className="font-medium break-words hover:underline" to={`/admin/services/${service.id}`}><ServiceName service={service}>{named(service, language)}</ServiceName></Link>
         {service.checks.some((c) => !c.agent) && <div className="text-sm text-orange-700">{t.noAgentMark}</div>}
         {state?.source && <div className="text-sm text-slate-500">{t.manual.sources[state.source]}</div>}
+        {state && state.full !== state.status && (
+          <div className="flex flex-wrap items-center gap-1.5 text-sm text-slate-500">
+            {t.history.view}: <StatusBadge status={statuses.find((s) => s.id === state.status) ?? statuses.find((s) => s.builtin === 'nodata')} language={language} />
+          </div>
+        )}
       </div>
       <button type="button" className="button-quiet" aria-expanded={open} title={t.manual.title} onClick={() => setOpen(!open)}>
         <StatusBadge status={status} language={language} />
