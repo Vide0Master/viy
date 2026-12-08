@@ -64,6 +64,8 @@ var added = []struct{ table, column, definition string }{
 	{"checks", "expect", "TEXT NOT NULL DEFAULT ''"},
 	{"checks", "record", "TEXT NOT NULL DEFAULT ''"},
 	{"checks", "resolver", "TEXT NOT NULL DEFAULT ''"},
+	{"checks", "internal", "INTEGER NOT NULL DEFAULT 0"},
+	{"statuses", "internal", "INTEGER NOT NULL DEFAULT 0"},
 }
 
 func (d *DB) migrate() error {
