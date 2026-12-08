@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"maps"
 	"regexp"
 	"slices"
 	"strings"
@@ -24,16 +23,74 @@ func (d *DB) seed() error {
 	ctx := context.Background()
 	return d.tx(ctx, func(tx *sql.Tx) error {
 		var n int
-		if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM statuses`).Scan(&n); err != nil || n != 0 {
+		if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM statuses`).Scan(&n); err != nil {
 			return err
 		}
-		for i, s := range status.Builtins() {
-			if err := insertStatus(ctx, tx, &s, i); err != nil {
-				return err
+		if n == 0 {
+			for i, s := range status.Builtins() {
+				if err := insertStatus(ctx, tx, &s, i); err != nil {
+					return err
+				}
 			}
 		}
-		return nil
+		if err := addExpiring(ctx, tx, n != 0); err != nil {
+			return err
+		}
+		return addMaintenance(ctx, tx)
 	})
+}
+
+// addMaintenance gives an earlier installation the status of announced work; it cannot be deleted.
+func addMaintenance(ctx context.Context, tx *sql.Tx) error {
+	var n int
+	if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM statuses WHERE builtin = 'maintenance'`).Scan(&n); err != nil || n > 0 {
+		return err
+	}
+	for _, s := range status.Builtins() {
+		if s.Builtin == "maintenance" {
+			return insertStatus(ctx, tx, &s, 0)
+		}
+	}
+	return nil
+}
+
+// settable refuses a status that cannot be put on a service by hand.
+func settable(ctx context.Context, tx execer, id int64, maintenance bool) error {
+	if id == 0 {
+		return nil
+	}
+	var builtin string
+	err := tx.QueryRowContext(ctx, `SELECT builtin FROM statuses WHERE id = ?`, id).Scan(&builtin)
+	if errors.Is(err, sql.ErrNoRows) || err == nil && (builtin == "nodata" || builtin == "maintenance" && !maintenance) {
+		return Invalid{"status"}
+	}
+	return err
+}
+
+// addExpiring gives an earlier installation the certificate status, once: one
+// the admin deleted must not come back.
+func addExpiring(ctx context.Context, tx *sql.Tx, earlier bool) error {
+	res, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO settings (key, value) VALUES ('builtin.expiring', 'true')`)
+	if err != nil {
+		return err
+	}
+	if added, err := res.RowsAffected(); err != nil || added == 0 || !earlier {
+		return err
+	}
+	// Just before "up", so it shows on a check that otherwise passes.
+	var position int
+	if err := tx.QueryRowContext(ctx, `SELECT position FROM statuses WHERE builtin = 'up'`).Scan(&position); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE statuses SET position = position + 1 WHERE position >= ?`, position); err != nil {
+		return err
+	}
+	for _, s := range status.Builtins() {
+		if s.Builtin == "expiring" {
+			return insertStatus(ctx, tx, &s, position)
+		}
+	}
+	return nil
 }
 
 func insertStatus(ctx context.Context, tx *sql.Tx, s *status.Status, position int) error {
@@ -70,7 +127,7 @@ func (d *DB) Statuses(ctx context.Context) ([]status.Status, error) {
 		out = append(out, s)
 		last := &out[len(out)-1]
 		return errors.Join(fromJSON(translations, &last.Translations), fromJSON(condition, &last.Condition))
-	}, `SELECT id, builtin, name, translations, icon, color, effect, condition FROM statuses ORDER BY builtin = 'nodata', position, id`)
+	}, `SELECT id, builtin, name, translations, icon, color, effect, condition FROM statuses ORDER BY builtin = 'nodata', builtin = 'maintenance', position, id`)
 	return out, err
 }
 
@@ -114,19 +171,9 @@ func checkStatus(s *status.Status) error {
 	if utf8.RuneCountInString(s.Name) > maxName || s.Name == "" && s.Builtin == "" {
 		return Invalid{"name"}
 	}
-	translations := maps.Clone(s.Translations)
-	for lang, text := range translations {
-		text = strings.TrimSpace(text)
-		if lang != "en" && lang != "uk" && lang != "ru" || utf8.RuneCountInString(text) > maxName {
-			return Invalid{"translations"}
-		}
-		translations[lang] = text
-		if text == "" {
-			delete(translations, lang)
-		}
-	}
-	if len(translations) == 0 {
-		translations = nil
+	translations, ok := cleanTranslations(s.Translations)
+	if !ok {
+		return Invalid{"translations"}
 	}
 	s.Translations = translations
 	if !slices.Contains(icons, s.Icon) {
@@ -135,7 +182,7 @@ func checkStatus(s *status.Status) error {
 	if !colorRe.MatchString(s.Color) {
 		return Invalid{"color"}
 	}
-	if s.Builtin == "nodata" {
+	if s.Builtin == "nodata" || s.Builtin == "maintenance" {
 		s.Effect, s.Condition = "", status.Condition{}
 		return nil
 	}
@@ -159,11 +206,21 @@ func (d *DB) DeleteStatus(ctx context.Context, id int64) error {
 		if err != nil {
 			return err
 		}
-		if builtin != "" && builtin != "slow" {
+		if builtin != "" && builtin != "slow" && builtin != "expiring" {
 			return ErrBuiltin
 		}
 		if _, err := tx.ExecContext(ctx, `DELETE FROM statuses WHERE id = ?`, id); err != nil {
 			return err
+		}
+		// What was set to it falls back to what the checks say.
+		for _, query := range []string{
+			`UPDATE services SET manual = 0, manual_until_data = 0 WHERE manual = ?`,
+			`UPDATE incident_services SET status_id = 0 WHERE status_id = ?`,
+			`UPDATE maintenance_services SET status_id = 0 WHERE status_id = ?`,
+		} {
+			if _, err := tx.ExecContext(ctx, query, id); err != nil {
+				return err
+			}
 		}
 		changed := map[int64]map[int64]status.Override{}
 		err = each(ctx, tx, func(r *sql.Rows) error {
@@ -196,4 +253,22 @@ func (d *DB) DeleteStatus(ctx context.Context, id int64) error {
 		}
 		return nil
 	})
+}
+
+// cleanTranslations drops the empty ones and refuses what no page can show.
+func cleanTranslations(in map[string]string) (map[string]string, bool) {
+	out := map[string]string{}
+	for lang, text := range in {
+		text = strings.TrimSpace(text)
+		if lang != "en" && lang != "uk" && lang != "ru" || utf8.RuneCountInString(text) > maxName {
+			return nil, false
+		}
+		if text != "" {
+			out[lang] = text
+		}
+	}
+	if len(out) == 0 {
+		return nil, true
+	}
+	return out, true
 }

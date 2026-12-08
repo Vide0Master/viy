@@ -13,6 +13,7 @@ message AgentMessage {
     Hello hello = 1;
     MetricBatch batch = 2;
     Heartbeat heartbeat = 3;
+    SettingsState settings_state = 4;
   }
 }
 
@@ -21,6 +22,8 @@ message ServerMessage {
     Welcome welcome = 1;
     Ack ack = 2;
     CheckList check_list = 3;
+    // Sent only when the administrator has set something; the agent obeys it and writes it down.
+    Settings settings = 4;
   }
 }
 
@@ -30,6 +33,7 @@ message Hello {
   string version = 3;
   repeated string modules = 4;
   int64 unix_ms = 5;
+  SettingsState state = 6;
 }
 
 message Sample {
@@ -64,6 +68,10 @@ message CheckSpec {
   uint32 timeout_s = 6;
   uint32 expect_code = 7;
   bool skip_verify = 8;
+  // expect is a piece of a TLS banner or a value a DNS answer must hold.
+  string expect = 9;
+  string record = 10;
+  string resolver = 11;
 }
 
 // CheckList replaces everything the agent was checking before.
@@ -79,4 +87,33 @@ message CheckResult {
   uint32 latency_ms = 5;
   uint32 code = 6;
   string error = 7;
+  int64 cert_expires_unix = 8;
+  Container container = 9;
+}
+
+message Container {
+  string state = 1;
+  uint32 restarts = 2;
+  double cpu_percent = 3;
+  uint64 memory_bytes = 4;
+}
+
+// Settings are what an agent can be told from the admin. The token is not among them.
+message Settings {
+  string server = 1;
+  string fingerprint = 2;
+  uint32 interval_s = 3;
+  bool host = 4;
+  bool checks = 5;
+  bool docker = 6;
+  repeated string docker_exclude = 7;
+  // Nothing is dictated: the other fields are empty and the agent's file rules.
+  bool released = 8;
+}
+
+// SettingsState is what an agent runs with now and what it could not do.
+message SettingsState {
+  Settings settings = 1;
+  string error = 2;
+  repeated string modules = 3;
 }

@@ -19,10 +19,10 @@ func fakeClient(t *testing.T) (*telegramtest.Fake, client) {
 
 func TestSendMessage(t *testing.T) {
 	f, c := fakeClient(t)
-	if err := c.sendMessage(context.Background(), -100, 7, "hi <b>"); err != nil {
+	if id, err := c.sendMessage(context.Background(), -100, 7, "hi <b>"); err != nil || id != 1 {
 		t.Fatal(err)
 	}
-	if got := f.Sent(); len(got) != 1 || got[0] != (telegramtest.Sent{Chat: -100, Thread: 7, Text: "hi <b>"}) {
+	if got := f.Sent(); len(got) != 1 || got[0] != (telegramtest.Sent{Chat: -100, Thread: 7, ID: 1, Text: "hi <b>"}) {
 		t.Fatalf("%+v", got)
 	}
 }
@@ -31,11 +31,11 @@ func TestAPIError(t *testing.T) {
 	f, c := fakeClient(t)
 	f.Fail("sendMessage", `{"ok":false,"error_code":429,"description":"Too Many Requests","parameters":{"retry_after":7}}`)
 	var e *APIError
-	if err := c.sendMessage(context.Background(), 1, 0, "x"); !errors.As(err, &e) || e.Code != 429 || e.RetryAfter != 7*time.Second {
+	if _, err := c.sendMessage(context.Background(), 1, 0, "x"); !errors.As(err, &e) || e.Code != 429 || e.RetryAfter != 7*time.Second {
 		t.Fatalf("%v", err)
 	}
 	f.Fail("sendMessage", `{"ok":false,"error_code":400,"description":"upgraded","parameters":{"migrate_to_chat_id":-1007}}`)
-	if err := c.sendMessage(context.Background(), 1, 0, "x"); !errors.As(err, &e) || e.MigrateTo != -1007 {
+	if _, err := c.sendMessage(context.Background(), 1, 0, "x"); !errors.As(err, &e) || e.MigrateTo != -1007 {
 		t.Fatalf("%v", err)
 	}
 }

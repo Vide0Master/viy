@@ -122,10 +122,19 @@ func (c client) getUpdates(ctx context.Context, offset int64) ([]update, error) 
 	return out, err
 }
 
-func (c client) sendMessage(ctx context.Context, chat, thread int64, text string) error {
+// sendMessage returns the ID the chat knows the message by.
+func (c client) sendMessage(ctx context.Context, chat, thread int64, text string) (int64, error) {
 	params := map[string]any{"chat_id": chat, "text": text}
 	if thread != 0 {
 		params["message_thread_id"] = thread
 	}
-	return c.call(ctx, "sendMessage", params, nil)
+	var sent struct {
+		ID int64 `json:"message_id"`
+	}
+	err := c.call(ctx, "sendMessage", params, &sent)
+	return sent.ID, err
+}
+
+func (c client) editMessage(ctx context.Context, chat, message int64, text string) error {
+	return c.call(ctx, "editMessageText", map[string]any{"chat_id": chat, "message_id": message, "text": text}, nil)
 }

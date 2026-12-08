@@ -44,11 +44,11 @@ func custom() status.Status {
 func TestBuiltinsSeededOnce(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "viy.db")
 	d := open(t, path)
-	if n := len(statuses(t, d)); n != 4 {
+	if n := len(statuses(t, d)); n != 6 {
 		t.Fatal(n)
 	}
 	_ = d.Close()
-	if n := len(statuses(t, open(t, path))); n != 4 {
+	if n := len(statuses(t, open(t, path))); n != 6 {
 		t.Fatal(n)
 	}
 }

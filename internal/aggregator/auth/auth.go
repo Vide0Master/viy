@@ -11,9 +11,11 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"net/mail"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -27,6 +29,7 @@ const (
 	SessionTTL  = 7 * 24 * time.Hour
 	maxFailures = 5
 	lockout     = time.Minute
+	failureAge  = time.Hour // after which failed attempts are forgotten
 )
 
 var (
@@ -45,20 +48,21 @@ type Auth struct {
 	path string
 
 	// mu also serialises attempts, so parallel guesses cannot outrun the counters.
-	mu     sync.Mutex
-	secret string
-	// shortcut: one entry per failing client, dropped on success or restart; expire them if the panel ever faces many addresses.
+	mu       sync.Mutex
+	secret   string
 	attempts map[string]attempts
+	asks     map[string][]time.Time // password reset requests
 }
 
 type attempts struct {
 	failures    int
 	lockedUntil time.Time
+	last        time.Time
 }
 
 // New issues a fresh setup secret on every start until an admin exists.
 func New(d *db.DB, dataDir string, now func() time.Time) (*Auth, error) {
-	a := &Auth{db: d, now: now, path: filepath.Join(dataDir, "setup-secret"), attempts: map[string]attempts{}}
+	a := &Auth{db: d, now: now, path: filepath.Join(dataDir, "setup-secret"), attempts: map[string]attempts{}, asks: map[string][]time.Time{}}
 	_, _, exists, err := a.admin(context.Background())
 	if err != nil {
 		return nil, err
@@ -162,9 +166,29 @@ func (a *Auth) Logout(ctx context.Context, session string) error {
 	return err
 }
 
+// Tidy forgets expired sessions and reset links, and clients not heard from.
+func (a *Auth) Tidy(ctx context.Context) error {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	now := a.now()
+	maps.DeleteFunc(a.attempts, func(_ string, c attempts) bool { return now.Sub(c.last) >= failureAge })
+	maps.DeleteFunc(a.asks, func(_ string, at []time.Time) bool {
+		return !slices.ContainsFunc(at, func(t time.Time) bool { return now.Sub(t) < askWindow })
+	})
+	if _, err := a.db.SQL.ExecContext(ctx, `DELETE FROM sessions WHERE expires_at <= ?`, now.Unix()); err != nil {
+		return err
+	}
+	link, err := a.reset(ctx)
+	if err != nil || link.Hash == nil || now.Sub(time.Unix(link.Issued, 0)) < ResetTTL {
+		return err
+	}
+	_, err = a.db.SQL.ExecContext(ctx, `DELETE FROM settings WHERE key = 'reset'`)
+	return err
+}
+
 // Reset removes the admin and every session; agents stay.
 func Reset(ctx context.Context, d *db.DB) error {
-	_, err := d.SQL.ExecContext(ctx, `DELETE FROM sessions; DELETE FROM settings WHERE key IN ('admin_email', 'admin_password')`)
+	_, err := d.SQL.ExecContext(ctx, `DELETE FROM sessions; DELETE FROM settings WHERE key IN ('admin_email', 'admin_password', 'reset')`)
 	return err
 }
 
@@ -183,6 +207,7 @@ func (a *Auth) fail(client string) {
 	if c.failures++; c.failures >= maxFailures {
 		c = attempts{lockedUntil: a.now().Add(lockout)}
 	}
+	c.last = a.now()
 	a.attempts[client] = c
 }
 

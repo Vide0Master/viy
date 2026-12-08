@@ -11,7 +11,6 @@ import (
 	"net/http/httptest"
 	"path/filepath"
 	"strings"
-	"sync/atomic"
 	"testing"
 	"testing/fstest"
 	"time"
@@ -24,12 +23,12 @@ import (
 	viyv1 "github.com/Vide0Master/viy/gen/viy/v1"
 	"github.com/Vide0Master/viy/internal/aggregator/auth"
 	"github.com/Vide0Master/viy/internal/aggregator/db"
+	"github.com/Vide0Master/viy/internal/aggregator/history"
 	"github.com/Vide0Master/viy/internal/aggregator/hub"
 	"github.com/Vide0Master/viy/internal/aggregator/metrics"
 	"github.com/Vide0Master/viy/internal/aggregator/monitor"
 	"github.com/Vide0Master/viy/internal/aggregator/notify"
 	"github.com/Vide0Master/viy/internal/aggregator/notify/telegramtest"
-	"github.com/Vide0Master/viy/internal/aggregator/updates"
 )
 
 const email, password = "owner@example.com", "correct-horse"
@@ -42,11 +41,15 @@ type env struct {
 	client  *http.Client
 	options Options
 
-	telegram    *telegramtest.Fake
-	githubCalls *atomic.Int32
+	telegram *telegramtest.Fake
 }
 
 func setup(t *testing.T) *env {
+	t.Helper()
+	return setupWith(t, nil)
+}
+
+func setupWith(t *testing.T, change func(*Options)) *env {
 	t.Helper()
 	dir := t.TempDir()
 	d, err := db.Open(filepath.Join(dir, "viy.db"))
@@ -64,30 +67,23 @@ func setup(t *testing.T) *env {
 		t.Fatal(err)
 	}
 	h := hub.New(store, d.LookupToken, nil, time.Now, mon)
+	h.Dictated = Dictated(d)
 	telegram := telegramtest.New(t)
 	notifier, err := notify.New(context.Background(), notify.Options{DB: d, Now: time.Now, BaseURL: telegram.URL(),
 		Snapshot: func() monitor.Snapshot { return mon.Snapshot(h.Capable()) }})
 	if err != nil {
 		t.Fatal(err)
 	}
-	githubCalls := new(atomic.Int32)
-	github := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		githubCalls.Add(1)
-		_, _ = io.WriteString(w, `[{"tag_name":"v0.2.0","body":"## 0.2.0"}]`)
-	}))
-	t.Cleanup(github.Close)
-	checker, err := updates.New(context.Background(), updates.Options{DB: d, Now: time.Now, BaseURL: github.URL,
-		Installed: "0.1.0", Changelog: "# Changelog\n"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	options := Options{Updates: checker, Notify: notifier, DB: d, Auth: a, Hub: h, Store: store, Monitor: mon,
+	options := Options{History: history.New(d, time.Now), Changelog: "# Changelog\n", Notify: notifier, DB: d, Auth: a, Hub: h, Store: store, Monitor: mon,
 		Server: "viy.example.com:9443", Fingerprint: "sha256:abc",
-		Static: fstest.MapFS{"index.html": {Data: []byte("<title>Viy</title>")}}}
+		Static: fstest.MapFS{"index.html": {Data: []byte("<title>Viy</title>")}, "assets/app.js": {Data: []byte("console.log(1)")}}}
+	if change != nil {
+		change(&options)
+	}
 	srv := httptest.NewServer(New(options))
 	t.Cleanup(srv.Close)
 	jar, _ := cookiejar.New(nil)
-	return &env{d, a, h, srv, &http.Client{Jar: jar}, options, telegram, githubCalls}
+	return &env{d, a, h, srv, &http.Client{Jar: jar}, options, telegram}
 }
 
 func (e *env) do(t *testing.T, method, path, body string, header ...string) (*http.Response, string) {
@@ -148,12 +144,12 @@ func TestProtectedRoutesNeedSession(t *testing.T) {
 
 func TestSetupLoginFlow(t *testing.T) {
 	e := setup(t)
-	e.expect(t, "GET", "/api/state", "", 200, `{"canLogin":true,"loggedIn":false,"needsSetup":true,"version":"dev"}`)
+	e.expect(t, "GET", "/api/state", "", 200, `{"canLogin":true,"canReset":false,"loggedIn":false,"needsSetup":true,"version":"dev"}`)
 	e.expect(t, "POST", "/api/setup", `{"secret":"no","email":"a@b.cd","password":"0123456789"}`, 401, `"wrong_secret"`)
 	e.expect(t, "POST", "/api/setup", `{"secret":"`+e.auth.SetupSecret()+`","email":"x","password":"0123456789"}`, 400, `"bad_email"`)
 	e.expect(t, "POST", "/api/setup", `{"secret":"`+e.auth.SetupSecret()+`","email":"a@b.cd","password":"short"}`, 400, `"password_length"`)
 	e.register(t)
-	e.expect(t, "GET", "/api/state", "", 200, `{"canLogin":true,"loggedIn":true,"needsSetup":false,"version":"dev"}`)
+	e.expect(t, "GET", "/api/state", "", 200, `{"canLogin":true,"canReset":false,"loggedIn":true,"needsSetup":false,"version":"dev"}`)
 	e.expect(t, "POST", "/api/setup", `{}`, 409, `"already_set_up"`)
 	e.expect(t, "POST", "/api/logout", "", 204, "")
 	e.expect(t, "GET", "/api/agents", "", 401, "")
@@ -228,6 +224,27 @@ func TestStaticAndHeaders(t *testing.T) {
 	}
 }
 
+// The page decides what an address shows, so a direct load or reload of any of them must get it.
+// A missing file or API route must not: a tab left open across an update would run HTML as a script.
+func TestPageAddresses(t *testing.T) {
+	e := setup(t)
+	for _, path := range []string{"/", "/admin", "/admin/", "/a/b", "/admin?x=1"} {
+		res, body := e.do(t, "GET", path, "")
+		if res.StatusCode != 200 || !strings.Contains(body, "<title>Viy</title>") ||
+			!strings.Contains(res.Header.Get("Content-Security-Policy"), "frame-ancestors 'none'") {
+			t.Fatal(path, res.StatusCode, body)
+		}
+	}
+	if res, body := e.do(t, "GET", "/assets/app.js", ""); res.StatusCode != 200 || body != "console.log(1)" {
+		t.Fatal(res.StatusCode, body)
+	}
+	for _, path := range []string{"/api", "/api/nothing", "/assets/gone.js", "/assets", "/assets/"} {
+		if res, body := e.do(t, "GET", path, ""); res.StatusCode != 404 {
+			t.Fatal(path, res.StatusCode, body)
+		}
+	}
+}
+
 func TestEmptySeriesIsArray(t *testing.T) {
 	e := setup(t)
 	e.register(t)
@@ -278,6 +295,10 @@ func (e *env) openStream(t *testing.T) *bufio.Scanner {
 	t.Cleanup(func() { _ = res.Body.Close() })
 	if ct := res.Header.Get("Content-Type"); ct != "text/event-stream" {
 		t.Fatal(res.StatusCode, ct)
+	}
+	// Without it nginx holds the stream back and the signed-in page never leaves "Loading".
+	if v := res.Header.Get("X-Accel-Buffering"); v != "no" {
+		t.Fatalf("X-Accel-Buffering = %q", v)
 	}
 	return bufio.NewScanner(res.Body)
 }

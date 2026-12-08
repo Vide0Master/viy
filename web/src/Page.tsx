@@ -1,30 +1,52 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Agents } from './Agents'
-import { errorCode, request, type Agent, type Banner, type Config, type ErrorCode, type LiveState, type PublicPage, type Service } from './api'
-import { Arrows, Groups, swapped, type Act } from './Groups'
+import { Link, Navigate, NavLink, useParams } from 'react-router'
+import { Agents, ConnectionSection } from './Agents'
+import { BackupSection } from './Backup'
+import { errorCode, request, type Agent, type Banner, type Config, type ErrorCode, type LiveState, type PublicHistory, type PublicPage, type Service, type Appearance } from './api'
+import { AppearanceSection } from './Appearance'
+import { DayBars } from './DayBars'
+import { ChevronIcon } from './Icons'
+import { ServicesTab } from './ServicesTab'
+import type { Act } from './Groups'
+import { AgentPage, HistorySection, ServiceHistoryPage, usePolled } from './History'
+import { IncidentsSection, Notices } from './Incidents'
+import { MailSection } from './Mail'
 import { languages, type Language } from './i18n'
 import { Notifications } from './Notifications'
 import { newCheck, ServicePanel } from './ServicePanel'
-import { StatusBadge } from './StatusBadge'
+import { StatusBadge, StatusIcon } from './StatusBadge'
 import { Statuses } from './Statuses'
-import { UpdateNotice, useUpdates, VersionSection } from './Updates'
+import { VersionSection } from './Updates'
+import { ServiceGlow, ServiceName } from './ServiceArt'
+import { adminPlace, adminTabs, named } from './rules'
 
-const bannerColor: Record<Banner, string> = {
-  ok: 'bg-green-700', degraded: 'bg-amber-700', partial: 'bg-orange-700', major: 'bg-red-700', nodata: 'bg-slate-600',
+const bannerLook: Record<Banner, { icon: string; color: string }> = {
+  ok: { icon: 'check', color: '#16a34a' }, degraded: { icon: 'warning', color: '#d97706' }, partial: { icon: 'warning', color: '#ea580c' },
+  major: { icon: 'cross', color: '#dc2626' }, nodata: { icon: 'question', color: '#64748b' }, maintenance: { icon: 'wrench', color: '#2563eb' },
 }
 
-function BannerBar({ banner, language }: { banner: Banner; language: Language }) {
-  return <div className={`rounded-md px-5 py-3.5 text-lg font-semibold text-white ${bannerColor[banner]}`}>{languages[language].banners[banner]}</div>
+// A tint and an icon carry the colour; the words stay in the colour of the text.
+function BannerBar({ banner, language, events = 0 }: { banner: Banner; language: Language; events?: number }) {
+  const { icon, color } = bannerLook[banner]
+  return (
+    <div className="card flex flex-wrap items-center gap-4 px-5 py-4 text-xl font-semibold" style={{ backgroundImage: `linear-gradient(100deg, ${color}2e, ${color}0a)` }}>
+      <span className="grid size-11 flex-none place-items-center rounded-full" style={{ background: `${color}26` }}><StatusIcon icon={icon} color={color} /></span>
+      <span className="min-w-0 flex-1 break-words">{languages[language].banners[banner]}</span>
+      {events > 0 && <a href="#events" className="button-quiet font-medium whitespace-nowrap">{languages[language].incidents.events}: {events} ↓</a>}
+    </div>
+  )
 }
 
-const list = 'divide-y divide-slate-200 rounded-md border border-slate-200'
-const row = 'flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3'
+const list = 'appear divide-y divide-slate-200'
+const row = 'arted relative flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3'
 
 /** What anybody sees. */
 export function PublicView({ language }: { language: Language }) {
   const t = languages[language]
   const [page, setPage] = useState<PublicPage>()
   const [failed, setFailed] = useState(false)
+  const [chosen, setChosen] = useState<Record<number, boolean>>({})
+  const past = usePolled<PublicHistory>('/api/public/history', 60).data
 
   useEffect(() => {
     let timer: number | undefined
@@ -49,31 +71,62 @@ export function PublicView({ language }: { language: Language }) {
   }, [])
 
   if (!page) return <p role={failed ? 'alert' : undefined}>{failed ? t.errors.network : t.loading}</p>
+  // A resolved incident is still told about below, but is no longer an event.
+  const events = page.incidents.filter((i) => i.updates[0].stage !== 'resolved').length + page.maintenance.length
   return (
     <div className="flex flex-col gap-6">
-      {failed && <p role="alert" className="rounded-md border border-orange-300 bg-orange-50 px-4 py-2">{t.stale}</p>}
+      {failed && <p role="alert" className="rounded-xl border border-orange-300 bg-orange-50 px-4 py-2">{t.stale}</p>}
       {/* With nothing to watch there is nothing to report. */}
-      {page.groups.length > 0 && <BannerBar banner={page.banner} language={language} />}
+      {page.groups.length > 0 && <BannerBar banner={page.banner} language={language} events={events} />}
       {page.groups.length === 0 && <p className="text-slate-500">{t.noServices}</p>}
-      {page.groups.map((g, i) => (
-        <section key={i}>
-          {g.name && <h2 className="mb-2 text-lg font-semibold break-words">{g.name}</h2>}
-          <ul className={list}>
-            {g.services.map((s, j) => (
-              <li key={j} className={row}>
-                <span className="min-w-0 flex-1 font-medium break-words">{s.name}</span>
-                <StatusBadge status={page.statuses.find((x) => x.id === s.status)} language={language} />
-              </li>
-            ))}
-          </ul>
-        </section>
-      ))}
+      {page.groups.map((g) => {
+        const shown = !g.name || (chosen[g.id] ?? g.open)
+        const worst = page.statuses.find((x) => x.id === g.worst)
+        return (
+          <section key={g.id} className="card">
+            {g.name && (
+              <h2 className={`text-lg font-semibold ${shown ? 'border-b border-slate-200' : ''}`}>
+                <button type="button" className="flex w-full cursor-pointer flex-wrap items-center gap-2 px-4 py-3.5 text-left" aria-expanded={shown}
+                  onClick={() => setChosen((c) => ({ ...c, [g.id]: !shown }))}>
+                  <ChevronIcon open={shown} />
+                  <span className="min-w-0 flex-1 break-words">{g.name}</span>
+                  {!shown && <StatusBadge status={worst} language={language} />}
+                </button>
+              </h2>
+            )}
+            {shown && (
+              <ul className={list}>
+                {g.services.map((s) => {
+                  const days = past?.services[s.id]
+                  return (
+                    <li key={s.id} className={row}>
+                      <ServiceGlow service={s} />
+                      {s.view === 'history'
+                        ? <Link className="min-w-0 flex-1 font-medium break-words hover:underline" to={`/services/${s.id}`}><ServiceName service={s}>{named(s, language)}</ServiceName></Link>
+                        : <span className="min-w-0 flex-1 font-medium break-words"><ServiceName service={s}>{named(s, language)}</ServiceName></span>}
+                      <StatusBadge status={page.statuses.find((x) => x.id === s.status)} language={language} />
+                      {s.view === 'history' && days && <div className="basis-full"><DayBars language={language} statuses={past.statuses} days={days.days} uptime={days.uptime} /></div>}
+                    </li>
+                  )
+                })}
+              </ul>
+            )}
+          </section>
+        )
+      })}
+      {page.incidents.length + page.maintenance.length > 0 && (
+        <div id="events" className="flex scroll-mt-24 flex-col gap-6">
+          <Notices language={language} incidents={page.incidents} maintenance={page.maintenance} />
+        </div>
+      )}
+      {page.groups.length > 0 && <Link className="self-start text-sm underline" to="/events">{t.history.past}</Link>}
     </div>
   )
 }
 
-/** The same page with everything editable in place. */
-export function AdminView({ language, onSessionLost }: { language: Language; onSessionLost: () => void }) {
+/** Everything the administrator can change, one tab at a time. */
+export function AdminView({ language, version, onSessionLost, look, onLookSaved }:
+  { language: Language; version: string; onSessionLost: () => void; look?: Appearance; onLookSaved: () => Promise<void> }) {
   const t = languages[language]
   const [config, setConfig] = useState<Config>()
   const [live, setLive] = useState<LiveState>()
@@ -81,7 +134,14 @@ export function AdminView({ language, onSessionLost }: { language: Language; onS
   const [editing, setEditing] = useState<Service>()
   const [error, setError] = useState<ErrorCode>()
   const [offline, setOffline] = useState(false)
-  const versions = useUpdates()
+  const params = useParams()
+  const place = adminPlace(params.tab, params.item)
+  const at = 'tab' in place ? place.tab : undefined
+  // A form and a complaint belong to the tab they were raised on.
+  useEffect(() => {
+    setEditing(undefined)
+    setError(undefined)
+  }, [at])
 
   const reload = useCallback(async () => {
     try {
@@ -126,64 +186,54 @@ export function AdminView({ language, onSessionLost }: { language: Language; onS
     await reload()
   }
 
+  if ('redirect' in place) return <Navigate to={place.redirect} replace />
   if (!config || !live) return <p>{offline ? t.errors.network : error ? t.errors[error] : t.loading}</p>
 
-  const noData = config.statuses.find((s) => s.builtin === 'nodata')
-  const sections = [{ id: 0, name: '' }, ...config.groups]
-  const ids = config.services.map((s) => s.id)
+
+  const tabClass = ({ isActive }: { isActive: boolean }) =>
+    `rounded-full px-3.5 py-2 text-sm font-medium whitespace-nowrap transition ${isActive ? 'bg-accent text-on-accent shadow-sm' : 'hover:bg-slate-500/10'}`
 
   return (
-    <div className="flex flex-col gap-6">
-      {offline && <p role="alert" className="rounded-md border border-orange-300 bg-orange-50 px-4 py-2">{t.stale}</p>}
-      <UpdateNotice language={language} view={versions.view} />
-      {config.services.length > 0 && <BannerBar banner={live.banner} language={language} />}
-      {error && <p role="alert" className="text-red-700">{t.errors[error]}</p>}
+    <div className="flex flex-col gap-6 md:flex-row md:items-start">
+      <nav aria-label={t.sections} className="glass flex flex-wrap gap-1 rounded-3xl p-1.5 md:sticky md:top-24 md:w-48 md:flex-none md:flex-col">
+        {adminTabs.map((tab) => <NavLink key={tab} to={`/admin/${tab}`} className={tabClass}>{t.tabs[tab]}</NavLink>)}
+      </nav>
+      <div className="flex min-w-0 flex-1 flex-col gap-6">
+        {offline && <p role="alert" className="rounded-xl border border-orange-300 bg-orange-50 px-4 py-2">{t.stale}</p>}
+        {config.services.length > 0 && <BannerBar banner={live.banner} language={language} />}
+        {error && <p role="alert" className="text-red-700">{t.errors[error]}</p>}
 
-      {config.services.length === 0 && <p className="text-slate-500">{t.noServices}</p>}
-      {sections.map((g) => {
-        const own = config.services.filter((s) => s.group === g.id)
-        if (own.length === 0) return null
-        return (
-          <section key={g.id}>
-            {g.name && <h2 className="mb-2 text-lg font-semibold break-words">{g.name}</h2>}
-            <ul className={list}>
-              {own.map((s, i) => {
-                const state = live.services.find((x) => x.id === s.id)
-                const status = config.statuses.find((x) => x.id === state?.status) ?? noData
-                // Order is one list for all services; moving swaps two neighbours of the same group.
-                const move = (by: -1 | 1) =>
-                  void act(() => request('POST', '/api/order/services', { ids: swapped(ids, ids.indexOf(s.id), ids.indexOf(own[i + by].id)) }))
-                return (
-                  <li key={s.id} className={row}>
-                    <div className="min-w-0 flex-1 basis-full sm:basis-0">
-                      <div className="font-medium break-words">{s.name}</div>
-                      {s.checks.some((c) => !c.agent) && <div className="text-sm text-orange-700">{t.noAgentMark}</div>}
-                    </div>
-                    <StatusBadge status={status} language={language} />
-                    <span className="ml-auto flex gap-1">
-                      <Arrows t={t} name={s.name} first={i === 0} last={i === own.length - 1} onMove={move} />
-                      <button className="button-quiet" aria-label={`${t.settings}: ${s.name}`} onClick={() => setEditing(s)}>⚙</button>
-                    </span>
-                  </li>
-                )
-              })}
-            </ul>
-          </section>
-        )
-      })}
-      <button className="button self-start" onClick={() => setEditing({ id: 0, name: '', group: 0, rule: 'all', checks: [newCheck(agents[0]?.Name)] })}>
-        {t.addService}
-      </button>
-
-      <Groups t={t} groups={config.groups} act={act} />
-      <Statuses language={language} statuses={config.statuses} act={act} onSaved={() => void reload()} />
-      <Agents t={t} locale={language} version={versions.view?.installed ?? ''} agents={agents} services={config.services} onChanged={() => void reload()} />
-      <Notifications language={language} />
-      <VersionSection language={language} versions={versions} />
+        {place.tab === 'services' && (place.item
+          ? <ServiceHistoryPage key={place.item} id={place.item} language={language} onSessionLost={onSessionLost} />
+          : <ServicesTab language={language} config={config} live={live} act={act} reload={reload} onEdit={setEditing}
+              onAdd={() => setEditing({ id: 0, name: '', group: 0, rule: 'all', view: 'history', checks: [newCheck(agents[0]?.Name)] })} />)}
+        {place.tab === 'incidents' && <IncidentsSection language={language} services={config.services} statuses={config.statuses} />}
+        {place.tab === 'statuses' && <Statuses language={language} statuses={config.statuses} act={act} onSaved={() => void reload()} />}
+        {place.tab === 'agents' && (place.item
+          ? <AgentPage key={place.item} name={place.item} language={language} onSessionLost={onSessionLost} />
+          : <Agents t={t} locale={language} version={version} agents={agents} services={config.services} onChanged={() => void reload()} />)}
+        {place.tab === 'notifications' && (
+          <div className="panels flex flex-col gap-4">
+            <Notifications language={language} />
+            <MailSection language={language} />
+          </div>
+        )}
+        {place.tab === 'appearance' && (look
+          ? <div className="panels"><AppearanceSection language={language} look={look} onSaved={onLookSaved} /></div>
+          : <p>{t.loading}</p>)}
+        {place.tab === 'settings' && (
+          <div className="panels flex flex-col gap-4">
+            <HistorySection language={language} />
+            <ConnectionSection t={t} />
+            <BackupSection language={language} onRestored={() => { void reload(); void onLookSaved() }} />
+            <VersionSection language={language} version={version} />
+          </div>
+        )}
+      </div>
 
       {editing && (
         <ServicePanel key={editing.id} language={language} service={editing} config={config} agents={agents}
-          live={live.services.find((s) => s.id === editing.id)?.checks ?? []}
+          live={live.services.find((s) => s.id === editing.id)?.checks ?? []} onChanged={reload}
           onClose={() => setEditing(undefined)}
           onSaved={() => { setEditing(undefined); void reload() }} />
       )}

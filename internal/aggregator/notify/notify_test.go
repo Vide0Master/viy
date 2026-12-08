@@ -282,7 +282,7 @@ func TestChangeDuringSend(t *testing.T) {
 	}
 }
 
-func TestOnePerStep(t *testing.T) {
+func TestChangesTogetherMakeOneMessage(t *testing.T) {
 	e := blank(t)
 	e.add("Second", 0)
 	e.load()
@@ -290,12 +290,60 @@ func TestOnePerStep(t *testing.T) {
 	for range 3 {
 		e.feed(false, 0)
 	}
-	for want := 1; want <= 2; want++ {
-		e.now = e.now.Add(time.Second)
-		e.n.Step(context.Background())
-		if got := e.tg.Sent(); len(got) != want {
-			t.Fatalf("%+v", got)
+	e.wait(5 * time.Second)
+	e.sent(isDown + "\n‼️ Second — Не работает")
+	if got, _ := e.db.Notified(context.Background()); len(got) != 2 {
+		t.Fatal(got)
+	}
+}
+
+func (e *env) edited(want ...string) {
+	e.t.Helper()
+	var got []string
+	for _, s := range e.tg.Edited() {
+		got = append(got, s.Text)
+	}
+	if strings.Join(got, "|") != strings.Join(want, "|") {
+		e.t.Fatalf("edited %q, want %q", got, want)
+	}
+}
+
+// The outage message learns that it is over, and the recovery still rings.
+func TestRecoveryMarksTheOutageMessage(t *testing.T) {
+	e := blank(t)
+	e.add("Second", 0)
+	e.load()
+	e.bind(chat, nil)
+	e.report(false, 0, 3)
+	both := isDown + "\n‼️ Second — Не работает"
+	e.sent(both)
+	e.start() // the card survives a restart
+	services, err := e.db.Services(context.Background())
+	e.check(err)
+	recover := func(i int) {
+		for range 3 {
+			e.now = e.now.Add(10 * time.Second)
+			for j, s := range services {
+				c := s.Checks[0]
+				e.mon.Report("alpha", []*viyv1.CheckResult{{Id: c.ID, Revision: c.Revision, UnixMs: e.now.UnixMilli(), Ok: j <= i}}, 0)
+			}
+			e.n.Step(context.Background())
 		}
+	}
+	recover(0)
+	recover(0) // a minute passes for the second one
+	first := isDown + " → ✅ восстановлено через 0 мин\n‼️ Second — Не работает"
+	e.sent(both, isUp)
+	e.edited(first)
+	recover(1)
+	e.sent(both, isUp, "🟩 Second — Работает")
+	e.edited(first, isDown+" → ✅ восстановлено через 0 мин\n‼️ Second — Не работает → ✅ восстановлено через 1 мин")
+	if got := e.tg.Edited(); got[0].ID != e.tg.Sent()[0].ID || got[0].Chat != chat {
+		t.Fatalf("%+v", got)
+	}
+	recover(1)
+	if len(e.tg.Edited()) != 2 {
+		t.Fatal(e.tg.Edited())
 	}
 }
 

@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
-import { request, type Group } from './api'
-import type { Strings } from './i18n'
+import { ApiError, errorCode, request, type ErrorCode, type Group, type Status } from './api'
+import { languages, type Language, type Strings } from './i18n'
+import { statusName } from './StatusBadge'
 
 export type Act = (action: () => Promise<unknown>) => Promise<void>
 
@@ -17,59 +18,66 @@ export function ConfirmButton({ t, label, question, onYes }: { t: Strings; label
   )
 }
 
-export function Arrows({ t, name, first, last, onMove }: { t: Strings; name: string; first: boolean; last: boolean; onMove: (by: -1 | 1) => void }) {
-  return (
-    <span className="flex gap-1">
-      <button type="button" className="button-quiet" disabled={first} aria-label={`${t.moveUp}: ${name}`} onClick={() => onMove(-1)}>↑</button>
-      <button type="button" className="button-quiet" disabled={last} aria-label={`${t.moveDown}: ${name}`} onClick={() => onMove(1)}>↓</button>
-    </span>
-  )
-}
-
-/** The ids with the items at two positions exchanged. */
-export function swapped(ids: number[], a: number, b: number) {
-  const out = [...ids]
-  ;[out[a], out[b]] = [out[b], out[a]]
-  return out
-}
-
-export function Groups({ t, groups, act }: { t: Strings; groups: Group[]; act: Act }) {
-  const move = (i: number, by: number) =>
-    act(() => request('POST', '/api/order/groups', { ids: swapped(groups.map((g) => g.id), i, i + by) }))
-
-  function add(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault()
-    const form = e.currentTarget
-    const name = String(new FormData(form).get('name'))
-    void act(async () => {
-      await request('POST', '/api/groups', { name })
-      form.reset()
-    })
+/** The name of a group and how the public page first shows it. */
+export function GroupPanel({ language, group, statuses, act, onClose, onSaved }:
+  { language: Language; group: Group; statuses: Status[]; act: Act; onClose: () => void; onSaved: () => void }) {
+  const t = languages[language]
+  const [draft, setDraft] = useState(group)
+  const [error, setError] = useState<{ code: ErrorCode; field: string }>()
+  const ranked = statuses.filter((s) => s.builtin !== 'nodata' && s.builtin !== 'maintenance')
+  const set = (change: Partial<Group>) => {
+    setError(undefined)
+    setDraft((d) => ({ ...d, ...change }))
   }
 
-  function rename(e: FormEvent<HTMLFormElement>, id: number) {
+  function show(display: Group['display']) {
+    // "Operational" to start with: any trouble then opens the group.
+    const usual = ranked.find((s) => s.builtin === 'up') ?? ranked[0]
+    set({ display, worseThan: display === 'worse' ? draft.worseThan || usual.id : 0 })
+  }
+
+  async function save(e: FormEvent) {
     e.preventDefault()
-    const name = String(new FormData(e.currentTarget).get('name'))
-    void act(() => request('PUT', `/api/groups/${id}`, { name }))
+    try {
+      if (draft.id) await request('PUT', `/api/groups/${draft.id}`, draft)
+      else await request('POST', '/api/groups', draft)
+      onSaved()
+    } catch (err) {
+      setError({ code: errorCode(err), field: err instanceof ApiError ? err.field : '' })
+    }
   }
 
   return (
-    <section className="flex flex-col gap-3">
-      <h2 className="text-lg font-semibold">{t.groups}</h2>
-      {groups.map((g, i) => (
-        <div key={g.id} className="flex flex-wrap items-center gap-2">
-          <form className="flex min-w-0 flex-1 basis-full gap-2 sm:basis-0" onSubmit={(e) => rename(e, g.id)}>
-            <input key={g.name} name="name" className="input min-w-0 flex-1" defaultValue={g.name} required maxLength={80} aria-label={t.groupName} />
-            <button className="button-quiet">{t.save}</button>
-          </form>
-          <Arrows t={t} name={g.name} first={i === 0} last={i === groups.length - 1} onMove={(by) => void move(i, by)} />
-          <ConfirmButton t={t} label={t.remove} question={t.removeGroup} onYes={() => void act(() => request('DELETE', `/api/groups/${g.id}`))} />
-        </div>
-      ))}
-      <form onSubmit={add} className="flex flex-wrap gap-2">
-        <input name="name" className="input min-w-0 flex-1" required maxLength={80} placeholder={t.groupName} aria-label={t.groupName} />
-        <button className="button">{t.addGroup}</button>
-      </form>
-    </section>
+    <form onSubmit={save} noValidate className="flex flex-col gap-3 border-b border-slate-200 p-3 text-sm">
+      <label className="flex flex-col gap-1">
+        {t.groupName}
+        <input className="input" maxLength={80} autoFocus value={draft.name} onChange={(e) => set({ name: e.target.value })} />
+      </label>
+      <label className="flex flex-col gap-1">
+        {t.groupDisplay}
+        <select className="input" value={draft.display} onChange={(e) => show(e.target.value as Group['display'])}>
+          <option value="expanded">{t.displays.expanded}</option>
+          <option value="collapsed">{t.displays.collapsed}</option>
+          <option value="worse">{t.displays.worse}</option>
+        </select>
+      </label>
+      {draft.display === 'worse' && (
+        <label className="flex flex-col gap-1">
+          {t.worseThan}
+          <select className="input" value={draft.worseThan} onChange={(e) => set({ worseThan: Number(e.target.value) })}>
+            {ranked.map((s) => <option key={s.id} value={s.id}>{statusName(s, language)}</option>)}
+          </select>
+        </label>
+      )}
+      {error && <p role="alert" className="text-red-700">{t.errors[error.code]}{error.field === 'name' ? `: ${t.groupName}` : ''}</p>}
+      <div className="flex flex-wrap gap-2">
+        <button className="button">{t.save}</button>
+        <button type="button" className="button-quiet" onClick={onClose}>{t.cancel}</button>
+        {draft.id > 0 && (
+          <ConfirmButton t={t} label={t.remove} question={t.removeGroup}
+            onYes={() => { onClose(); void act(() => request('DELETE', `/api/groups/${draft.id}`)) }} />
+        )}
+      </div>
+    </form>
   )
 }

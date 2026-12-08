@@ -1,6 +1,15 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { bindCommand, differs, newStatus, parseNotes, passwordMayTravel } from './rules.ts'
+import { envOf, captionColor, spanUptime, dayWorst, duration, lift, dayUptime, named, contrast, darkPage, outputSize, themeColors, flat, moveService, placeOf, reordered, adminPlace, pending, words, fromLocalInput, toLocalInput, bindCommand, buildOf, compareUrl, daySpans, hexToHsl, hslToHex, monthDays, daysLeft, memorySize, groupByDay, differs, niceTop, segments, stepOf, newStatus, parseNotes, passwordMayTravel, readComparison, screen } from './rules.ts'
+
+// "/" is what a guest sees, signed in or not; the password form and the controls exist only at "/admin".
+test('which screen an address shows', () => {
+  const guest = { loggedIn: false, needsSetup: false }
+  const admin = { loggedIn: true, needsSetup: false }
+  const fresh = { loggedIn: false, needsSetup: true }
+  assert.deepEqual([undefined, guest, admin, fresh].map((s) => screen('/', s)), ['public', 'public', 'public', 'toAdmin'])
+  assert.deepEqual([undefined, guest, admin, fresh].map((s) => screen('/admin', s)), ['wait', 'login', 'admin', 'login'])
+})
 
 // A new status is checked first. If its starting condition could hold by itself,
 // saving it with just a name would hide "Down" on every check.
@@ -34,4 +43,227 @@ test('an agent version is marked only when it is known and differs from the aggr
   assert.equal(differs('', '0.1.0'), false)
   assert.equal(differs('0.1.0', '0.1.0'), false)
   assert.equal(differs('0.0.9', '0.1.0'), true)
+})
+
+// The version carries what the build was made from; a program built by hand may carry nothing.
+test('commit and branch of a build', () => {
+  assert.deepEqual(buildOf('0.0.1-dev.68+2c14069fbb0c.dev'), { commit: '2c14069fbb0c', branch: 'dev' })
+  assert.deepEqual(buildOf('0.1.1-dev.4+2c14069fbb0c.fix/a.b'), { commit: '2c14069fbb0c', branch: 'fix/a.b' })
+  assert.deepEqual(buildOf('0.1.0+2c14069fbb0c'), { commit: '2c14069fbb0c', branch: 'release' })
+  assert.deepEqual(['dev', '0.0.1-dev.68', '1+zz.dev'].map(buildOf), [null, null, null])
+})
+
+test('the address GitHub is asked at cannot be bent by a branch name', () => {
+  assert.equal(compareUrl({ commit: 'abc1234', branch: 'fix/a?b#c' }), 'https://api.github.com/repos/Vide0Master/viy/compare/abc1234...fix/a%3Fb%23c')
+})
+
+test('what GitHub answered about newer commits', () => {
+  const answer = {
+    ahead_by: 2, behind_by: 0, html_url: 'https://github.com/Vide0Master/viy/compare/a...dev',
+    commits: [{ commit: { message: ['feat: one', '', 'body'].join(String.fromCharCode(10)) } }, { commit: { message: 'fix: two' } }],
+  }
+  assert.deepEqual(readComparison(answer), { ahead: 2, behind: 0, subjects: ['fix: two', 'feat: one'], url: answer.html_url })
+  const many = { ...answer, ahead_by: 30, commits: Array.from({ length: 30 }, (_, i) => ({ commit: { message: String(i) } })) }
+  assert.equal(readComparison(many).subjects.length, 20)
+  assert.equal(readComparison({ ...answer, html_url: 'javascript:alert(1)' }).url, '')
+  assert.throws(() => readComparison({ message: 'Not Found' }))
+})
+
+test('the branch an agent was built on does not make it differ', () => {
+  assert.equal(differs('0.0.1-dev.68+abc1234.dev', '0.0.1-dev.68+abc1234.release'), false)
+  assert.equal(differs('0.0.1-dev.68+abc1234.dev', '0.0.1-dev.68+fff9999.dev'), true)
+})
+
+test('the unknown stretches of a day are filled in', () => {
+  const p = (from, to, status = 3) => ({ from, to, status })
+  assert.deepEqual(daySpans(), [])
+  assert.deepEqual(daySpans([p(600, 700), p(900, 1000)]), [p(0, 600, 0), p(600, 700), p(700, 900, 0), p(900, 1000)])
+})
+
+// A gap is a stretch nobody measured; a line across it would invent values.
+test('a graph line breaks at gaps', () => {
+  const p = (t, n = 1) => ({ t, min: 1, avg: 1, max: 1, n, fails: n ? 0 : 1 })
+  const parts = segments([p(0), p(10), p(20), p(80), p(90), p(100, 0), p(110)], 10)
+  assert.deepEqual(parts.map((s) => s.map((x) => x.t)), [[0, 10, 20], [80, 90], [110]])
+  assert.deepEqual(segments([], 10), [])
+})
+
+test('the top of a graph is a round number above the data', () => {
+  assert.deepEqual([0, 0.4, 7, 42, 99, 100, 101, 1800].map(niceTop), [1, 1, 10, 50, 100, 100, 200, 2000])
+})
+
+test('the step of a graph is the usual distance between its points', () => {
+  const at = (...ts) => ts.map((t) => ({ t }))
+  assert.equal(stepOf(at(0, 60, 120, 600, 660)), 60)
+  assert.equal(stepOf(at(5)), 0)
+})
+
+test('whole days left on a certificate', () => {
+  const now = Date.parse('2026-12-06T12:00:00Z')
+  assert.deepEqual(['2026-12-20T12:00:00Z', '2026-12-07T11:00:00Z', '2026-12-05T12:00:00Z'].map((at) => daysLeft(at, now)), [14, 0, -1])
+})
+
+test('memory is told in megabytes or gigabytes', () => {
+  assert.deepEqual([0, 5 * 1024 ** 2, 1536 * 1024 ** 2].map(memorySize), ['0 MiB', '5 MiB', '1.5 GiB'])
+})
+
+test('events are listed under the day they happened, newest first', () => {
+  const at = (day, hour) => new Date(2026, 11, day, hour).getTime()
+  const days = groupByDay([{ at: at(6, 9) }, { at: at(6, 1) }, { at: at(4, 23) }])
+  assert.deepEqual(days.map((d) => [new Date(d[0].at).getDate(), d.length]), [[6, 2], [4, 1]])
+  assert.deepEqual(groupByDay([]), [])
+})
+
+test('a time field shows local time and reads it back', () => {
+  const at = new Date(2026, 11, 6, 9, 5).getTime() / 1000
+  assert.equal(toLocalInput(at), '2026-12-06T09:05')
+  assert.equal(fromLocalInput('2026-12-06T09:05'), at)
+  assert.deepEqual([toLocalInput(0), fromLocalInput('')], ['', 0])
+})
+
+test('container names are told apart by spaces, commas or lines', () => {
+  assert.deepEqual(words(' db, web\n\ncache '), ['db', 'web', 'cache'])
+  assert.deepEqual(words('  '), [])
+})
+
+test('settings are pending until the agent reports every one of them', () => {
+  const s = { server: 'a:1', fingerprint: '', interval: 1, host: true, checks: true, docker: false, dockerExclude: [] }
+  assert.equal(pending(s, { ...s, dockerExclude: [] }), false)
+  assert.equal(pending(s, { ...s, dockerExclude: ['db'] }), true)
+  assert.equal(pending(s, { ...s, server: 'b:1' }), true)
+  assert.deepEqual([pending(null, s), pending(s, null)], [false, true])
+})
+
+test('which tab of the admin an address opens', () => {
+  assert.deepEqual(adminPlace(undefined), { redirect: '/admin/services' })
+  assert.deepEqual(adminPlace('nonsense'), { redirect: '/admin/services' })
+  assert.deepEqual(adminPlace('statuses'), { tab: 'statuses', item: undefined })
+  assert.deepEqual(adminPlace('Services', '4'), { tab: 'services', item: '4' })
+  assert.deepEqual(adminPlace('agents', 'vmde1'), { tab: 'agents', item: 'vmde1' })
+  // Only services and agents have pages of their own.
+  assert.deepEqual(adminPlace('settings', 'x'), { redirect: '/admin/settings' })
+})
+
+test('dragging a service within a group and between groups', () => {
+  const start = [{ group: 0, ids: [1] }, { group: 5, ids: [2, 3, 4] }, { group: 6, ids: [] }]
+  const ids = (layout) => layout.map((s) => s.ids)
+  assert.deepEqual(ids(moveService(start, 2, { service: 4 })), [[1], [3, 4, 2], []])
+  assert.deepEqual(ids(moveService(start, 4, { service: 2 })), [[1], [4, 2, 3], []])
+  assert.deepEqual(ids(moveService(start, 1, { service: 3 })), [[], [2, 1, 3, 4], []])
+  assert.deepEqual(ids(moveService(start, 1, { service: 4 }, true)), [[], [2, 3, 4, 1], []])
+  assert.deepEqual(ids(moveService(start, 1, { group: 6 })), [[], [2, 3, 4], [1]])
+  // Over itself or the empty space of its own group: nothing to do.
+  assert.equal(moveService(start, 3, { service: 3 }), start)
+  assert.equal(moveService(start, 3, { group: 5 }), start)
+  assert.equal(moveService(start, 99, { group: 6 }), start)
+  const moved = moveService(start, 3, { group: 0 })
+  assert.equal(placeOf(moved, 3), 0)
+  assert.deepEqual(flat(moved), [1, 3, 2, 4])
+})
+
+test('dragging in a plain list', () => {
+  assert.deepEqual(reordered([1, 2, 3], 3, 1), [3, 1, 2])
+  assert.deepEqual(reordered([1, 2, 3], 1, 3), [2, 3, 1])
+  const same = [1, 2]
+  assert.equal(reordered(same, 2, 2), same)
+  assert.equal(reordered(same, 2, 9), same)
+})
+
+test('an accent stays readable in both themes', () => {
+  for (const chosen of ['', '#1447e6', '#ffeb3b', '#000000', '#ffffff', '#7a0026']) {
+    for (const dark of [false, true]) {
+      const c = themeColors(chosen, dark)
+      const page = dark ? darkPage : '#ffffff'
+      assert.ok(contrast(c.on, c.accent) >= 4.5, `text on ${chosen} ${dark}: ${c.on} on ${c.accent}`)
+      assert.ok(contrast(c.ink, page) >= 4.5, `ink of ${chosen} ${dark}: ${c.ink}`)
+      if (dark) assert.ok(contrast(c.accent, page) >= 3, `button ${chosen} on the dark page: ${c.accent}`)
+    }
+  }
+  // A colour that already reads well in the light theme is left as chosen.
+  assert.equal(themeColors('#7a0026', false).accent, '#7a0026')
+})
+
+test('a cut picture is never larger than allowed and keeps its shape', () => {
+  assert.deepEqual(outputSize(6000, 1500, 2560), { width: 2560, height: 640 })
+  assert.deepEqual(outputSize(300, 300, 1024), { width: 300, height: 300 })
+  assert.deepEqual(outputSize(900, 3000, 1024), { width: 307, height: 1024 })
+  assert.deepEqual(outputSize(24, 24, 1024, true), { width: 1024, height: 1024 })
+})
+
+test('a name in the language of the page', () => {
+  const s = { name: 'Shop', translations: { ru: 'Магазин' } }
+  assert.equal(named(s, 'ru'), 'Магазин')
+  assert.equal(named(s, 'uk'), 'Shop')
+  assert.equal(named({ name: 'Shop' }, 'ru'), 'Shop')
+})
+
+test('the uptime of one day', () => {
+  assert.equal(dayUptime({ date: '', up: 6, degraded: 6, down: 4 }), 75)
+  assert.equal(dayUptime({ date: '', up: 0, degraded: 0, down: 0 }), null)
+})
+
+test('a colour survives the trip through hue, saturation and lightness', () => {
+  assert.deepEqual(hexToHsl('#ff0000'), [0, 100, 50])
+  assert.deepEqual(hexToHsl('#808080'), [0, 0, 50])
+  for (const hex of ['#ff0000', '#00ff00', '#0000ff', '#ffffff', '#000000']) assert.equal(hslToHex(...hexToHsl(hex)), hex)
+})
+
+test('a month of the calendar starts on Monday', () => {
+  // 1 December 2026 is a Tuesday; February 2027 starts on a Monday and has 28 days.
+  assert.deepEqual(monthDays(2026, 11).slice(0, 3), [0, 1, 2])
+  assert.equal(monthDays(2026, 11).at(-1), 31)
+  assert.deepEqual([monthDays(2027, 1)[0], monthDays(2027, 1).length], [1, 28])
+})
+
+test('bars rise in a spike around the one pointed at', () => {
+  const heights = [0, 1, 2, 3, 4, 5, 6, 7, 8].map(lift)
+  assert.equal(heights[0], 1.55)
+  const drops = heights.slice(1, 8).map((h, i) => heights[i] - h)
+  // Steep at the tip, smoothing out towards the foot.
+  assert.ok(drops.every((d, i) => d > 0 && (i === 0 || d < drops[i - 1])))
+  assert.deepEqual(heights.slice(7), [1, 1])
+  assert.equal(lift(-2), lift(2))
+})
+
+test('a duration is told in its two largest parts', () => {
+  const units = ['d', 'h', 'm']
+  const minute = 60000
+  assert.equal(duration(0, units), '1 m')
+  assert.equal(duration(59 * minute, units), '59 m')
+  assert.equal(duration(125 * minute, units), '2 h 5 m')
+  assert.equal(duration(120 * minute, units), '2 h')
+  assert.equal(duration((24 * 60 + 3 * 60 + 7) * minute, units), '1 d 3 h')
+})
+
+test('the uptime of several days weighs each by what is known of it', () => {
+  const day = (up, down, degraded = 0) => ({ date: '2026-12-01', up, degraded, down })
+  assert.equal(spanUptime([day(0, 0)]), null)
+  assert.equal(spanUptime([day(86400, 0), day(0, 0), day(0, 3600, 3600)]), (100 * 90000) / 93600)
+})
+
+test('a day bar takes the worst status of its day', () => {
+  // As the server lists them: the order is the order of severity.
+  const statuses = [{ id: 1 }, { id: 2 }, { id: 4 }, { id: 5, builtin: 'nodata' }, { id: 6, builtin: 'maintenance' }]
+  const day = (...ids) => ids.map((status, i) => ({ from: i, to: i + 1, status }))
+  assert.equal(dayWorst(day(4, 1, 2), statuses), 1)
+  assert.equal(dayWorst(day(0, 5, 4), statuses), 4)
+  assert.equal(dayWorst(day(6, 4), statuses), 4)
+  assert.equal(dayWorst(day(0, -1), statuses), -1)
+  assert.equal(dayWorst(day(6), statuses), 6)
+  assert.equal(dayWorst(day(0, 5), statuses), 0)
+  assert.equal(dayWorst(undefined, statuses), 0)
+})
+
+test('a caption leaves its grey only where the light of a logo drowns it', () => {
+  assert.equal(captionColor([255, 255, 255, 1], false, 0.6), '')
+  assert.equal(captionColor([0, 0, 0, 1], false, 0.6), '#ffffff')
+  assert.equal(captionColor([255, 255, 255, 1], true, 0.6), '#0f172a')
+  assert.equal(captionColor([0, 0, 0, 1], true, 0.6), '')
+  // A picture that is mostly empty casts little light.
+  assert.equal(captionColor([0, 0, 0, 0.1], false, 0.6), '')
+})
+
+test('the block of a new agent reads as lines of .env too', () => {
+  assert.equal(envOf('server: viy.example.com:9443\ntoken: viy_a-b_c\nfingerprint: sha256:0f\n'),
+    'VIY_SERVER=viy.example.com:9443\nVIY_TOKEN=viy_a-b_c\nVIY_FINGERPRINT=sha256:0f\n')
 })

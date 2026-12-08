@@ -1,0 +1,24 @@
+# Tags and release notes only, nothing is built here: see scripts/release.sh.
+name: release
+
+on:
+  push:
+    branches: [dev, release]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: sh scripts/release.sh "$GITHUB_REF_NAME" "$GITHUB_SHA"
+        env:
+          GH_TOKEN: ${{ github.token }}

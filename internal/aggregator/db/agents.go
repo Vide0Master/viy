@@ -53,6 +53,10 @@ func (d *DB) DeleteAgent(ctx context.Context, name string) error {
 		if err := affected(tx.ExecContext(ctx, `DELETE FROM agents WHERE name = ? COLLATE BINARY`, name)); err != nil {
 			return err
 		}
+		if _, err := tx.ExecContext(ctx, `DELETE FROM history_hours WHERE substr(series, 1, ?) = ?`,
+			len(AgentSeries(name, "")), AgentSeries(name, "")); err != nil {
+			return err
+		}
 		_, err := tx.ExecContext(ctx, `UPDATE checks SET agent = '', revision = revision + 1 WHERE agent = ?`, name)
 		return err
 	})

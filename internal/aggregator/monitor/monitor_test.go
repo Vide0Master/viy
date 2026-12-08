@@ -9,7 +9,7 @@ import (
 	"github.com/Vide0Master/viy/internal/status"
 )
 
-const down, slow, up = 1, 2, 3
+const down, slow, expiring, up = 1, 2, 3, 4
 
 func defs() []status.Status {
 	d := status.Builtins()
@@ -258,5 +258,26 @@ func TestNoDataGraceWaitsForTheCollectingCheck(t *testing.T) {
 	g := e.m.Snapshot(map[string]bool{"alpha": true}).Services[0].NoDataGrace
 	if g != 92*time.Second {
 		t.Fatal(g)
+	}
+}
+
+func TestCertificateAndContainerAreKept(t *testing.T) {
+	e := setup()
+	res := e.result(true, 5)
+	res.CertExpiresUnix = e.now.AddDate(0, 0, 3).Unix()
+	res.Container = &viyv1.Container{State: "running", Restarts: 2, CpuPercent: 1.5, MemoryBytes: 1024}
+	e.m.Report("alpha", []*viyv1.CheckResult{res}, 0)
+	c := e.m.Snapshot(map[string]bool{"alpha": true}).Services[0].Checks[0]
+	if c.Status != expiring || c.Last.CertExpires.Unix() != res.CertExpiresUnix {
+		t.Fatalf("%d %+v", c.Status, c.Last)
+	}
+	if got := c.Last.Container; got == nil || got.State != "running" || got.Restarts != 2 || got.CPU != 1.5 || got.Memory != 1024 {
+		t.Fatalf("%+v", got)
+	}
+	spec := db.Check{ID: 1, Revision: 2, Type: "dns", Target: "example.com", Agent: "alpha", Interval: 10, Timeout: 2,
+		Record: "MX", Expect: "mx.example.com", Resolver: "1.1.1.1"}
+	e.load(defs(), spec)
+	if s := e.m.Specs("alpha")[0]; s.Record != "MX" || s.Expect != "mx.example.com" || s.Resolver != "1.1.1.1" {
+		t.Fatal(s)
 	}
 }

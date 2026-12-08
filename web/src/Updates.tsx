@@ -1,23 +1,7 @@
-import { useCallback, useEffect, useState } from 'react'
-import { errorCode, request, type ErrorCode, type Updates } from './api'
+import { useState } from 'react'
+import { errorCode, request, type ErrorCode } from './api'
 import { languages, type Language } from './i18n'
-import { parseNotes } from './rules'
-
-export function useUpdates() {
-  const [view, set] = useState<Updates>()
-  const reload = useCallback(() => {
-    // A lost session or server is reported by the rest of the page.
-    request<Updates>('GET', '/api/updates').then(set).catch(() => {})
-  }, [])
-  useEffect(() => {
-    reload()
-    const timer = setInterval(reload, 60000)
-    return () => clearInterval(timer)
-  }, [reload])
-  return { view, set, reload }
-}
-
-type Versions = ReturnType<typeof useUpdates>
+import { buildOf, compareUrl, parseNotes, readComparison, type Build, type Comparison } from './rules'
 
 function Notes({ text }: { text: string }) {
   return (
@@ -32,94 +16,77 @@ function Notes({ text }: { text: string }) {
   )
 }
 
-export function UpdateNotice({ language, view }: { language: Language; view?: Updates }) {
+type Failure = 'unknownCommit' | 'limit' | 'failed'
+
+// Only on the button: the browser asks GitHub, the aggregator never does.
+function Check({ language, build }: { language: Language; build: Build }) {
   const t = languages[language].versions
-  if (!view?.latest) return null
-  return (
-    <section className="rounded-md border border-blue-300 bg-blue-50 px-4 py-3">
-      <p className="font-semibold">{t.available} {view.latest}</p>
-      <details>
-        <summary className="cursor-pointer text-sm">{t.whatChanged}</summary>
-        {view.releases.map((r) => (
-          <article key={r.version} className="mt-3">
-            {/* Release notes of this project open with their version already. */}
-            {!r.notes.startsWith(`## ${r.version}`) && <h3 className="font-semibold">{r.version}</h3>}
-            <Notes text={r.notes} />
-            {r.url && <a className="text-sm underline" href={r.url} target="_blank" rel="noreferrer">{t.onGitHub}</a>}
-          </article>
-        ))}
-      </details>
-    </section>
-  )
-}
-
-export function VersionSection({ language, versions }: { language: Language; versions: Versions }) {
-  const t = languages[language]
-  const v = t.versions
-  const { view, set, reload } = versions
-  const [error, setError] = useState<ErrorCode>()
   const [busy, setBusy] = useState(false)
-  const [history, setHistory] = useState<string>()
+  const [result, setResult] = useState<Comparison | Failure>()
 
-  async function act(action: () => Promise<void>) {
-    setError(undefined)
+  async function check() {
     setBusy(true)
+    setResult(undefined)
     try {
-      await action()
-    } catch (err) {
-      setError(errorCode(err))
-      reload()
+      const res = await fetch(compareUrl(build), { referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(15000) })
+      if (res.ok) setResult(readComparison(await res.json()))
+      else setResult(res.status === 404 ? 'unknownCommit' : res.status === 403 || res.status === 429 ? 'limit' : 'failed')
+    } catch {
+      setResult('failed')
     } finally {
       setBusy(false)
     }
   }
-  const check = () => act(async () => set(await request<Updates>('POST', '/api/updates/check')))
-  const turn = (enabled: boolean) =>
-    act(async () => {
-      set(await request<Updates>('PUT', '/api/updates', { enabled }))
-      if (enabled) set(await request<Updates>('POST', '/api/updates/check'))
-    })
+
+  return (
+    <>
+      <button className="button-quiet self-start" disabled={busy} onClick={() => void check()}>{busy ? t.checking : t.check}</button>
+      {typeof result === 'string' && <p role="alert" className="text-orange-700">{t[result]}.</p>}
+      {typeof result === 'object' && (
+        <div role="status" className="flex flex-col gap-2">
+          {result.behind > 0 && <p className="text-orange-700">{t.diverged}: {result.behind}.</p>}
+          {result.ahead === 0 ? (
+            <p>{t.upToDate} {build.branch}.</p>
+          ) : (
+            <>
+              <p className="font-semibold break-words">{t.available} {build.branch}: {result.ahead}</p>
+              <ul className="list-disc pl-5 text-sm break-words">
+                {result.subjects.map((s, i) => <li key={i}>{s}</li>)}
+              </ul>
+              <p className="text-sm">{t.how}: <code>sh scripts/update.sh</code></p>
+            </>
+          )}
+          {result.url && <a className="self-start text-sm underline" href={result.url} target="_blank" rel="noreferrer">{t.compare}</a>}
+        </div>
+      )}
+    </>
+  )
+}
+
+export function VersionSection({ language, version }: { language: Language; version: string }) {
+  const t = languages[language]
+  const v = t.versions
+  const build = buildOf(version)
+  const [error, setError] = useState<ErrorCode>()
+  const [history, setHistory] = useState<string>()
+
   function openHistory(open: boolean) {
-    if (open && history === undefined)
-      void act(async () => setHistory((await request<{ text: string }>('GET', '/api/updates/changelog')).text))
+    if (!open || history !== undefined) return
+    setError(undefined)
+    request<{ text: string }>('GET', '/api/changelog')
+      .then(({ text }) => setHistory(text))
+      .catch((err) => setError(errorCode(err)))
   }
 
-  if (!view) return null
   return (
     <section className="flex flex-col gap-3">
       <h2 className="text-lg font-semibold">{v.title}</h2>
-      {error && <p role="alert" className="text-red-700">{t.errors[error]}</p>}
-      <p className="break-all">Viy {view.installed} <span className="text-sm text-slate-500">({v.channels[view.channel || 'local']})</span></p>
-
-      {view.channel === '' ? (
-        <p className="text-sm text-slate-500">{v.localHint}</p>
-      ) : (
-        <>
-          <label className="flex items-center gap-2">
-            <input type="checkbox" checked={view.enabled} disabled={busy} onChange={(e) => void turn(e.target.checked)} />
-            <span>{v.checks}</span>
-          </label>
-          {view.enabled && (
-            <>
-              {view.error && (
-                <p role="alert" className="rounded-md border border-orange-300 bg-orange-50 px-4 py-2 break-words">
-                  {view.error === 'not_found' ? v.notFound : `${v.failed}: ${view.error}`}
-                </p>
-              )}
-              {view.checkedAt && (
-                <p className="text-sm text-slate-500">
-                  {v.checkedAt}: {new Date(view.checkedAt).toLocaleString(language)}.{!view.error && !view.latest && ` ${v.upToDate}`}
-                </p>
-              )}
-              <button className="button-quiet self-start" disabled={busy} onClick={() => void check()}>{v.checkNow}</button>
-            </>
-          )}
-        </>
-      )}
-
+      <p className="break-all">Viy {version}</p>
+      {build ? <Check language={language} build={build} /> : <p className="text-sm text-slate-500">{v.localHint}.</p>}
       <details onToggle={(e) => openHistory(e.currentTarget.open)}>
         <summary className="cursor-pointer">{v.history}</summary>
-        {history === '' && <p className="text-sm text-slate-500">{v.noHistory}</p>}
+        {error && <p role="alert" className="text-red-700">{t.errors[error]}</p>}
+        {history === '' && <p className="text-sm text-slate-500">{v.noHistory}.</p>}
         {history && <Notes text={history} />}
       </details>
     </section>

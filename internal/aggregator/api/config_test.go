@@ -52,9 +52,19 @@ func (e *env) connectAgent(t *testing.T, token string) agentStream {
 	return s
 }
 
+// recv skips the "nothing is dictated" notes that follow each list.
+func recv(s agentStream) (*viyv1.ServerMessage, error) {
+	for {
+		m, err := s.Recv()
+		if !m.GetSettings().GetReleased() {
+			return m, err
+		}
+	}
+}
+
 func nextList(t *testing.T, s agentStream) []*viyv1.CheckSpec {
 	t.Helper()
-	m, err := s.Recv()
+	m, err := recv(s)
 	if err != nil || m.GetCheckList() == nil {
 		t.Fatal(m, err)
 	}
@@ -72,7 +82,7 @@ func fail(t *testing.T, s agentStream, c *viyv1.CheckSpec, n int) {
 	if err := s.Send(&viyv1.AgentMessage{Msg: &viyv1.AgentMessage_Batch{Batch: batch}}); err != nil {
 		t.Fatal(err)
 	}
-	if m, err := s.Recv(); err != nil || m.GetAck() == nil {
+	if m, err := recv(s); err != nil || m.GetAck() == nil {
 		t.Fatal(m, err)
 	}
 }
@@ -110,8 +120,10 @@ type page struct {
 		Color   string
 	}
 	Groups []struct {
-		Name     string
-		Services []struct {
+		ID, Worst int64
+		Open      bool
+		Name      string
+		Services  []struct {
 			Name   string
 			Status int64
 		}
@@ -202,7 +214,7 @@ func TestConfigRoutesNeedSession(t *testing.T) {
 	defs, _ := e.db.Statuses(ctx)
 	groups, _ := e.db.Groups(ctx)
 	services, _ := e.db.Services(ctx)
-	if len(defs) != 4 || len(groups) != 0 || len(services) != 0 {
+	if len(defs) != 6 || len(groups) != 0 || len(services) != 0 {
 		t.Fatal(defs, groups, services)
 	}
 }

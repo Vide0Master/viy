@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-const down, slow, up, nodata = 1, 2, 3, 4
+const down, slow, expiring, up, nodata = 1, 2, 3, 4, 5
 
 func defs() []Status {
 	d := Builtins()
@@ -30,10 +30,10 @@ func replay(t *testing.T, d []Status, want int64, history ...Observation) {
 
 func TestBuiltins(t *testing.T) {
 	d := defs()
-	if len(d) != 4 || d[0].Builtin != "down" || d[1].Builtin != "slow" || d[2].Builtin != "up" || d[3].Builtin != "nodata" {
+	if len(d) != 6 || d[0].Builtin != "down" || d[1].Builtin != "slow" || d[2].Builtin != "expiring" || d[3].Builtin != "up" || d[4].Builtin != "maintenance" || d[5].Builtin != "nodata" {
 		t.Fatalf("%+v", d)
 	}
-	for _, s := range d[:3] {
+	for _, s := range d[:4] {
 		if err := s.Condition.Validate(); err != nil || s.Effect == "" || s.Icon == "" || s.Color == "" {
 			t.Fatalf("%+v %v", s, err)
 		}
@@ -173,5 +173,21 @@ func TestMaxThreshold(t *testing.T) {
 	}
 	if got := MaxThreshold(d, map[int64]Override{1: {Count: 7}}); got != 7 {
 		t.Fatal(got)
+	}
+}
+
+func TestExpiringCertificate(t *testing.T) {
+	at := time.Date(2026, 12, 6, 0, 0, 0, 0, time.UTC)
+	cert := func(days int) Observation { return Observation{At: at, OK: true, CertExpires: at.AddDate(0, 0, days)} }
+	replay(t, defs(), expiring, cert(13))
+	replay(t, defs(), up, cert(15))
+	replay(t, defs(), up, ok) // no certificate seen
+	if got := Replay(defs(), map[int64]Override{expiring: {Days: 30}}, []Observation{cert(20)}); got != expiring {
+		t.Fatal(got)
+	}
+	for _, bad := range []Condition{{Kind: Expiring, Count: 1}, {Kind: Expiring, Count: 1, Days: 366}} {
+		if bad.Validate() == nil {
+			t.Errorf("accepted %+v", bad)
+		}
 	}
 }

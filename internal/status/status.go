@@ -24,11 +24,14 @@ const (
 	Failure Kind = "failure"
 	Slower  Kind = "slower"
 	Code    Kind = "code"
+	// Expiring: the certificate runs out in fewer than Days days.
+	Expiring Kind = "expiring"
 )
 
 const (
 	MaxCount  = 10
 	MaxMillis = 60000
+	MaxDays   = 365
 )
 
 // Condition is met when Count results in a row show the same sign.
@@ -37,6 +40,7 @@ type Condition struct {
 	Count  int    `json:"count"`
 	Millis int    `json:"ms,omitempty"`
 	Codes  string `json:"codes,omitempty"`
+	Days   int    `json:"days,omitempty"`
 }
 
 // Override changes thresholds of one status for one check; zero values inherit.
@@ -44,6 +48,7 @@ type Override struct {
 	Count  int    `json:"count,omitempty"`
 	Millis int    `json:"ms,omitempty"`
 	Codes  string `json:"codes,omitempty"`
+	Days   int    `json:"days,omitempty"`
 }
 
 type Status struct {
@@ -64,6 +69,17 @@ type Observation struct {
 	Latency time.Duration `json:"latencyNs"`
 	Code    int           `json:"code,omitempty"`
 	Error   string        `json:"error,omitempty"`
+	// CertExpires is zero when the check saw no certificate.
+	CertExpires time.Time  `json:"certExpires,omitzero"`
+	Container   *Container `json:"container,omitempty"`
+}
+
+// Container is what a Docker check found.
+type Container struct {
+	State    string  `json:"state"`
+	Restarts int     `json:"restarts"`
+	CPU      float64 `json:"cpuPercent"`
+	Memory   uint64  `json:"memoryBytes"`
 }
 
 const noData = "nodata"
@@ -73,7 +89,10 @@ func Builtins() []Status {
 	return []Status{
 		{Builtin: "down", Icon: "cross", Color: "#e5484d", Effect: Outage, Condition: Condition{Kind: Failure, Count: 3}},
 		{Builtin: "slow", Icon: "warning", Color: "#d99a00", Effect: Degraded, Condition: Condition{Kind: Slower, Count: 3, Millis: 800}},
+		{Builtin: "expiring", Icon: "lock", Color: "#d99a00", Effect: Degraded, Condition: Condition{Kind: Expiring, Count: 1, Days: 14}},
 		{Builtin: "up", Icon: "check", Color: "#2fbf71", Effect: OK, Condition: Condition{Kind: Success, Count: 1}},
+		// Announced work: set by the admin, never by a check.
+		{Builtin: "maintenance", Icon: "wrench", Color: "#2a78d6"},
 		{Builtin: noData, Icon: "question", Color: "#8993a4"},
 	}
 }
@@ -93,6 +112,11 @@ func (c Condition) Validate() error {
 	case Code:
 		_, err := ParseCodes(c.Codes)
 		return err
+	case Expiring:
+		if c.Days < 1 || c.Days > MaxDays {
+			return errors.New("days must be 1 to 365")
+		}
+		return nil
 	}
 	return errors.New("unknown condition")
 }
@@ -127,6 +151,8 @@ func (c Condition) matches(o Observation) bool {
 	case Code:
 		ranges, err := ParseCodes(c.Codes)
 		return err == nil && slices.ContainsFunc(ranges, func(r [2]int) bool { return o.Code >= r[0] && o.Code <= r[1] })
+	case Expiring:
+		return !o.CertExpires.IsZero() && o.CertExpires.Sub(o.At) < time.Duration(c.Days)*24*time.Hour
 	}
 	return false
 }
@@ -140,6 +166,9 @@ func (c Condition) with(o Override) Condition {
 	}
 	if o.Codes != "" {
 		c.Codes = o.Codes
+	}
+	if o.Days != 0 {
+		c.Days = o.Days
 	}
 	return c
 }

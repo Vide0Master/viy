@@ -1,7 +1,11 @@
-import { useRef, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { Link } from 'react-router'
+import { AgentSettingsPanel } from './AgentSettings'
+import { NumberField, Segmented } from './Controls'
+import { GearIcon } from './Icons'
 import { errorCode, request, type Agent, type ErrorCode, type Service } from './api'
 import type { Strings } from './i18n'
-import { differs } from './rules'
+import { differs, envOf } from './rules'
 
 type Props = { t: Strings; locale: string; version: string; agents: Agent[]; services: Service[]; onChanged: () => void }
 
@@ -9,6 +13,7 @@ export function Agents({ t, locale, version, agents, services, onChanged }: Prop
   const checksOf = (name: string) => services.flatMap((s) => s.checks).filter((c) => c.agent === name).length
   const [created, setCreated] = useState<{ name: string; config: string }>()
   const [revoking, setRevoking] = useState<string>()
+  const [open, setOpen] = useState<string>()
   const [error, setError] = useState<ErrorCode>()
 
   async function act(action: () => Promise<void>) {
@@ -47,11 +52,11 @@ export function Agents({ t, locale, version, agents, services, onChanged }: Prop
       {error && <p role="alert" className="text-red-700">{t.errors[error]}</p>}
 
       {agents.length > 0 && (
-        <ul className="divide-y divide-slate-200 rounded-md border border-slate-200">
+        <ul className="card divide-y divide-slate-200">
           {agents.map((a) => (
             <li key={a.Name} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
               <div className="min-w-0 flex-1 basis-full sm:basis-0">
-                <div className="font-medium break-all">{a.Name}</div>
+                <Link className="font-medium break-all hover:underline" to={`/admin/agents/${encodeURIComponent(a.Name)}`}>{a.Name}</Link>
                 <div className="text-sm text-slate-500">
                   {a.LastSeen.startsWith('0001')
                     ? t.never
@@ -75,8 +80,12 @@ export function Agents({ t, locale, version, agents, services, onChanged }: Prop
                   <button className="button-quiet" onClick={() => setRevoking(undefined)}>{t.cancel}</button>
                 </span>
               ) : (
-                <button className="button-quiet" onClick={() => setRevoking(a.Name)}>{t.revoke}</button>
+                <span className="flex gap-1">
+                  <button className="button-quiet" aria-expanded={open === a.Name} aria-label={`${t.settings}: ${a.Name}`} onClick={() => setOpen(open === a.Name ? undefined : a.Name)}><GearIcon /></button>
+                  <button className="button-quiet" onClick={() => setRevoking(a.Name)}>{t.revoke}</button>
+                </span>
               )}
+              {open === a.Name && <AgentSettingsPanel t={t} name={a.Name} />}
             </li>
           ))}
         </ul>
@@ -98,13 +107,62 @@ export function Agents({ t, locale, version, agents, services, onChanged }: Prop
   )
 }
 
+type Connection = { address: string; inner: number; port: number }
+
+/** The port agents are told, where a port forward makes it differ from the one listened on. */
+export function ConnectionSection({ t }: { t: Strings }) {
+  const [connection, setConnection] = useState<Connection>()
+  const [port, setPort] = useState('')
+  const [saved, setSaved] = useState(false)
+  const [error, setError] = useState<ErrorCode>()
+  const load = useCallback(() => request<Connection>('GET', '/api/connection').then((c) => {
+    setConnection(c)
+    setPort(c.port ? String(c.port) : '')
+  }).catch((err) => setError(errorCode(err))), [])
+  useEffect(() => void load(), [load])
+
+  async function save(e: FormEvent) {
+    e.preventDefault()
+    setError(undefined)
+    try {
+      await request('PUT', '/api/connection', { port: Number(port) })
+      setSaved(true)
+      await load()
+    } catch (err) {
+      setError(errorCode(err))
+    }
+  }
+
+  return (
+    <section className="flex flex-col gap-3">
+      <h2 className="text-lg font-semibold">{t.connection.title}</h2>
+      {error && <p role="alert" className="text-red-700">{t.errors[error]}</p>}
+      {connection && (
+        <>
+          <form onSubmit={save} noValidate className="flex flex-wrap items-end gap-3">
+            <label className="flex flex-col gap-1 text-sm">
+              {t.connection.port}
+              <NumberField min={1} max={65535} placeholder={String(connection.inner)} value={port} onChange={(e) => { setPort(e.target.value); setSaved(false) }} />
+            </label>
+            <button className="button">{saved ? t.history.saved : t.save}</button>
+          </form>
+          <p className="text-sm break-all">{t.connection.address}: <code>{connection.address}</code></p>
+          <p className="text-sm text-slate-500">{t.connection.hint}</p>
+        </>
+      )}
+    </section>
+  )
+}
+
 function NewKey({ t, name, config, onClose }: { t: Strings; name: string; config: string; onClose: () => void }) {
   const block = useRef<HTMLPreElement>(null)
   const [copy, setCopy] = useState<'copied' | 'selectToCopy'>()
+  const [format, setFormat] = useState<'env' | 'yaml'>('env')
+  const text = format === 'env' ? envOf(config) : config
 
   async function copyConfig() {
     try {
-      await navigator.clipboard.writeText(config)
+      await navigator.clipboard.writeText(text)
       setCopy('copied')
     } catch {
       // No clipboard on plain HTTP outside localhost: select the text instead.
@@ -114,10 +172,13 @@ function NewKey({ t, name, config, onClose }: { t: Strings; name: string; config
   }
 
   return (
-    <section className="rounded-md border border-orange-300 bg-orange-50 p-4">
+    <section className="rounded-xl border border-orange-300 bg-orange-50 p-4">
       <h2 className="font-semibold break-all">{name}</h2>
-      <p>{t.configTitle}</p>
-      <pre ref={block} className="my-3 overflow-x-auto rounded bg-slate-900 p-3 text-sm text-slate-100">{config}</pre>
+      <div className="my-2">
+        <Segmented label={t.configFormat} value={format} options={[['env', '.env'], ['yaml', 'YAML']]} onChange={(v) => { setFormat(v); setCopy(undefined) }} />
+      </div>
+      <p>{t.configTitle[format]}</p>
+      <pre ref={block} className="my-3 overflow-x-auto rounded-lg bg-slate-900 p-3 text-sm text-white">{text}</pre>
       <p className="mb-3 text-sm font-medium text-orange-800">{t.configWarning}</p>
       <div className="flex gap-2">
         <button className="button" onClick={copyConfig}>{copy ? t[copy] : t.copy}</button>

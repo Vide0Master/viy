@@ -1,10 +1,12 @@
 import { useState, type FormEvent } from 'react'
 import { errorCode, request, type ErrorCode } from './api'
 import type { Strings } from './i18n'
+import { Forgot } from './Reset'
 
-type Props = { t: Strings; register: boolean; canLogin: boolean; onDone: () => void }
+type Props = { t: Strings; language: string; register: boolean; canLogin: boolean; canReset: boolean; onDone: () => void }
 
-export function Login({ t, register, canLogin, onDone }: Props) {
+export function Login({ t, language, register, canLogin, canReset, onDone }: Props) {
+  const [forgot, setForgot] = useState(false)
   const [error, setError] = useState<ErrorCode>()
   const [busy, setBusy] = useState(false)
 
@@ -25,6 +27,8 @@ export function Login({ t, register, canLogin, onDone }: Props) {
 
   // The server would refuse it anyway; do not let a password leave in the clear.
   if (!canLogin) return <p role="alert" className="mx-auto max-w-sm">{t.errors.insecure}</p>
+
+  if (forgot) return <Forgot t={t} language={language} onBack={() => setForgot(false)} />
 
   return (
     <form onSubmit={submit} className="mx-auto flex max-w-sm flex-col gap-4">
@@ -48,6 +52,7 @@ export function Login({ t, register, canLogin, onDone }: Props) {
       </label>
       {error && <p role="alert" className="text-red-700">{t.errors[error]}</p>}
       <button className="button" disabled={busy}>{register ? t.register : t.login}</button>
+      {!register && canReset && <button type="button" className="self-center text-sm underline" onClick={() => setForgot(true)}>{t.reset.forgot}</button>}
     </form>
   )
 }

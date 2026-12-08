@@ -1,0 +1,39 @@
+# An agent alone, for one more server. Copy to docker-compose.yml in the root of the clone,
+# fill in .env (see .env.example), then "sh scripts/update.sh".
+name: viy-agent
+
+services:
+  agent:
+    build:
+      context: .
+      target: agent
+      args:
+        VERSION: ${VIY_VERSION:-dev}
+    # Owner of ./agent-data on this server.
+    user: "${VIY_UID:?set VIY_UID in .env: the output of id -u}:${VIY_GID:?set VIY_GID in .env: the output of id -g}"
+    network_mode: host
+    restart: unless-stopped
+    # The log of the container: one file of 10 MB at most.
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "1"
+    environment:
+      VIY_SERVER: ${VIY_SERVER:?set VIY_SERVER in .env}
+      VIY_TOKEN: ${VIY_TOKEN:?set VIY_TOKEN in .env}
+      VIY_FINGERPRINT: ${VIY_FINGERPRINT:?set VIY_FINGERPRINT in .env}
+      VIY_DISK_PATH: /host/disk
+      VIY_DOCKER: ${VIY_DOCKER:-}
+    # For Docker checks, uncomment this and the socket below; see .env.example.
+    #group_add: ["${VIY_DOCKER_GID}"]
+    volumes:
+      # Any file on the server's system disk shows how full that disk is.
+      - /etc/hostname:/host/disk:ro
+      # The settings file agent.yaml: made from .env at the first start, then changed here or at /admin.
+      - type: bind
+        source: ./agent-data
+        target: /etc/viy
+        bind:
+          create_host_path: false
+      #- /var/run/docker.sock:/var/run/docker.sock

@@ -2,20 +2,25 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"io/fs"
+	"log"
 	"net/http"
 	"net/netip"
+	"path"
+	"strings"
 	"time"
 
 	"github.com/Vide0Master/viy/internal/aggregator/auth"
 	"github.com/Vide0Master/viy/internal/aggregator/db"
+	"github.com/Vide0Master/viy/internal/aggregator/history"
 	"github.com/Vide0Master/viy/internal/aggregator/hub"
+	"github.com/Vide0Master/viy/internal/aggregator/mailer"
 	"github.com/Vide0Master/viy/internal/aggregator/metrics"
 	"github.com/Vide0Master/viy/internal/aggregator/monitor"
 	"github.com/Vide0Master/viy/internal/aggregator/notify"
-	"github.com/Vide0Master/viy/internal/aggregator/updates"
 )
 
 type Options struct {
@@ -25,13 +30,20 @@ type Options struct {
 	Store *metrics.Store
 	// Monitor holds what the pages show; Reload fills it.
 	Monitor *monitor.Monitor
-	// Updates knows which releases exist.
-	Updates *updates.Checker
+	// Backups is where a copy of the database goes before a restore; "" makes none.
+	Backups string
+	// History keeps what was measured.
+	History *history.Recorder
+	// Changelog is the history of this build.
+	Changelog string
 	// Notify tells Telegram about status changes.
 	Notify *notify.Notifier
 	// Server and Fingerprint go into the config shown for a new agent.
 	Server, Fingerprint string
 	Static              fs.FS // the built panel; nil serves nothing
+	// SendMail and DetectMail are the outside world; nil is the real one.
+	SendMail   func(ctx context.Context, m db.Mail, to, subject, body string) error
+	DetectMail func(ctx context.Context, email string) (mailer.Found, bool, error)
 	// TrustedProxies may say who the client is and that it came over HTTPS.
 	TrustedProxies []netip.Prefix
 }
@@ -39,10 +51,23 @@ type Options struct {
 func New(o Options) http.Handler {
 	mux := http.NewServeMux()
 	changes := &changer{Options: o}
+	o.Monitor.Release = func(service int64) {
+		if err := changes.change(context.Background(), func(ctx context.Context) error { return o.DB.SetManual(ctx, service, 0, false) }); err != nil {
+			log.Printf("manual status: %v", err)
+		}
+	}
 	o.admin(mux, changes)
 	changes.routes(mux)
+	changes.incidentRoutes(mux)
+	changes.backupRoutes(mux)
 	o.notifications(mux)
-	o.versions(mux)
+	o.historyRoutes(mux)
+	o.mailRoutes(mux)
+	o.agentSettingsRoutes(mux)
+	o.appearanceRoutes(mux, changes)
+	mux.Handle("GET /api/changelog", o.protect(func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(w, http.StatusOK, map[string]string{"text": o.Changelog})
+	}))
 	mux.HandleFunc("GET /api/public", o.public)
 	mux.Handle("GET /api/agents", o.protect(func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusOK, o.Hub.Agents())
@@ -56,14 +81,33 @@ func New(o Options) http.Handler {
 	}))
 	mux.Handle("GET /api/stream", o.protect(o.stream))
 	if o.Static != nil {
-		mux.Handle("GET /", http.FileServerFS(o.Static))
+		mux.Handle("GET /", pageFiles(o.Static))
 	}
 	guarded := http.NewCrossOriginProtection().Handler(mux)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// The admin's browser, not the server, asks GitHub about newer commits.
 		// Framing the panel would let another page trick the admin into clicking "revoke".
-		w.Header().Set("Content-Security-Policy", "default-src 'self'; frame-ancestors 'none'")
+		w.Header().Set("Content-Security-Policy", "default-src 'self'; img-src 'self' blob:; connect-src 'self' https://api.github.com; frame-ancestors 'none'")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		guarded.ServeHTTP(w, r)
+	})
+}
+
+// pageFiles serves the built files; any other address gets the page itself, which decides what to show there.
+func pageFiles(static fs.FS) http.Handler {
+	files := http.FileServerFS(static)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		name := strings.Trim(path.Clean(r.URL.Path), "/")
+		first, _, _ := strings.Cut(name, "/")
+		info, err := fs.Stat(static, name)
+		switch {
+		case name == "" || err == nil && !info.IsDir():
+			files.ServeHTTP(w, r)
+		case first == "api" || first == "assets":
+			http.NotFound(w, r)
+		default:
+			http.ServeFileFS(w, r, static, "index.html")
+		}
 	})
 }
 
@@ -78,6 +122,8 @@ func (o Options) stream(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-cache")
+	// nginx buffers responses by default, which would hold events back for as long as the buffer takes to fill.
+	w.Header().Set("X-Accel-Buffering", "no")
 	flush := http.NewResponseController(w).Flush
 	send := func(event string, v any) bool {
 		data, err := json.Marshal(v)

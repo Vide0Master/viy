@@ -1,0 +1,60 @@
+# Changelog
+
+Written by hand: what an owner of a running Viy would notice. Newest first.
+
+## 0.1.2 — 2026-12-08
+
+- `sh viy.sh` sets Viy up and manages it: it asks what the server runs, fills in `.env`, creates the agent `Local` beside the aggregator without signing in, takes the pasted key on a server with only an agent, and later updates or changes the branch.
+- The aggregator can create an agent from the command line, `--add-agent`.
+- Building an agent no longer builds the page.
+- The key of a new agent can be shown and copied as lines for `.env` or as YAML.
+
+## 0.1.1 — 2026-12-08
+
+- "Settings" has an external port for agents, for when the port seen from outside differs from the one Viy listens on.
+
+## 0.1.0 — 2026-12-08
+
+- Active incidents and maintenance are counted in the status banner; their cards moved below the services.
+- Maintenance can be announced on the main page only a chosen time before it starts.
+- The chosen period of a graph stands out.
+- Small grey captions are larger and easier to read, and the one lying on the light of a logo turns dark or white where grey would be lost.
+- On a phone the uptime bars show the last 30 days, and a long title no longer pushes the header buttons to a second line.
+- A service's logo stands before its name and lights its row from the left. Incidents and maintenance show their services as small cards with the logos, count how long an incident lasts and how long until maintenance starts or ends. The page is a little wider. Row banners are gone; a picture uploaded earlier is a logo.
+- Outlines of cards and lines between rows are easier to see in both themes.
+- A day bar is one colour, that of the worst status of the day; its card still tells the day by the hour.
+- Day bars rise in a spike around the one pointed at, and the card of a day slides from bar to bar.
+- Scrollbars take the accent colour, and the page no longer shifts when one appears.
+- Choosing a file (pictures and the configuration) takes the whole screen, and the file can be dropped on it.
+- Switches instead of tick boxes, and own number fields, sliders, colour picker and calendar.
+- Fixed: a new service picture reaches the public page at once.
+- Incidents and maintenance set a status for each affected service, which stays until the incident is resolved or the work is finished. A new built-in status, "On maintenance".
+- Maintenance has no fixed end: it takes any number of deadlines, each later one with its own message, or none at all, and can be finished by hand.
+- A status can be set by hand on the "Services" tab, by default until data returns.
+- A day in the uptime bars shows its statuses by colour and time; a click grows the card to say what happened.
+- Popups fade in and out.
+- Drop-down lists look like the rest of the page (in browsers that allow it), and a day in the uptime bars opens a card with its numbers.
+- A new look: soft cards, a frosted header, tabs and settings panel, the theme and language behind round buttons.
+- Services can have a logo (with an optional one for the dark theme) and a name in English, Ukrainian and Russian. Behind a reverse proxy raise `client_max_body_size` to 64m.
+- A dark theme, and an "Appearance" tab: page title, accent colour, logo and banner. Behind a reverse proxy raise `client_max_body_size`, see the README.
+- Icons come from Tabler.
+- Groups are blocks that can be collapsed on the public page, always or until something in them is wrong. Groups, services and statuses are ordered by dragging, which replaces the arrow buttons.
+- History: uptime bars, a page and graph per service, a graph of each agent's server, past events at `/events`.
+- New checks: TLS, DNS and Docker; a status for certificates that expire soon.
+- Telegram: changes that happen together share a message, and an outage message is marked on recovery.
+- Mail settings with detection of the server, and password reset by a link.
+- Incidents and maintenance windows.
+- Agent settings can be set at `/admin`. The agent keeps them in `agent-data/agent.yaml`; `VIY_SERVER`, `VIY_TOKEN`, `VIY_FINGERPRINT` and `VIY_DOCKER` only create that file.
+- Nothing is kept for ever: status changes, resolved incidents, ended maintenance and copies made before a restore age out with "Keep history, days"; expired sessions and reset links are deleted.
+- Container logs are limited to 10 MB.
+- The admin is split into tabs with addresses of their own, `/admin/<tab>`.
+- Daily database copies in `data/backups`; download and restore of the configuration.
+- **`checks: enabled: false` in an agent's file no longer binds the aggregator:** settings saved at `/admin` override it.
+- **Copy your compose file from `deploy` again**, and set `VIY_UID` and `VIY_GID` in `.env` on agent-only servers: the agent now runs as that user and needs the folder `agent-data`. With the old file the agent keeps working from `.env`, but settings set at `/admin` are lost when it restarts.
+- Agents run HTTP and TCP checks; statuses and their conditions are editable.
+- A public status page at `/`; signing in and all management at `/admin`.
+- Telegram messages about status changes.
+- "Check for updates" at `/admin` lists the commits newer than the installed build. The browser asks GitHub only when the button is pressed; the aggregator no longer contacts GitHub.
+- Servers build Viy from a clone of the repository: copy one of `deploy/*.yml` to `docker-compose.yml` and `.env.example` to `.env`, then `sh scripts/update.sh`.
+- Data lives in the folder `data` of the clone; the Docker agent takes its key from `.env`.
+- Moving from the old `deploy/aggregator` layout: copy the data out of the volume `viy_data` into `data` before starting.

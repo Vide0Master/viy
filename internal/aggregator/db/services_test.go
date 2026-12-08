@@ -77,6 +77,49 @@ func TestRevision(t *testing.T) {
 	}
 }
 
+func TestNewCheckTypes(t *testing.T) {
+	d := temp(t)
+	check := func(kind, target string) Check { return Check{Type: kind, Target: target, Interval: 30, Timeout: 5} }
+	tls := check("tls", "mail.example.com:465")
+	tls.Expect, tls.SkipVerify, tls.ExpectCode, tls.Record = " 220 ", true, 200, "A"
+	name := check("dns", "_dmarc.example.com")
+	name.Record, name.Expect, name.Resolver, name.SkipVerify = "TXT", "v=DMARC1", "1.1.1.1", true
+	box := check("docker", "viy-aggregator-1")
+	box.Expect = "x"
+	s := service(tls, name, box)
+	save(t, d, &s)
+	got := services(t, d)[0].Checks
+	if got[0].Expect != "220" || !got[0].SkipVerify || got[0].ExpectCode != 0 || got[0].Record != "" {
+		t.Fatalf("%+v", got[0])
+	}
+	if got[1].Record != "TXT" || got[1].Expect != "v=DMARC1" || got[1].Resolver != "1.1.1.1" || got[1].SkipVerify {
+		t.Fatalf("%+v", got[1])
+	}
+	if got[2].Target != "viy-aggregator-1" || got[2].Expect != "" {
+		t.Fatalf("%+v", got[2])
+	}
+	changed := services(t, d)[0]
+	changed.Checks[1].Resolver = "[2606:4700:4700::1111]:53"
+	save(t, d, &changed)
+	if changed.Checks[1].Revision != 2 || changed.Checks[0].Revision != 1 {
+		t.Fatalf("%+v", changed.Checks)
+	}
+	for field, c := range map[string]Check{
+		"checks.0.target":   check("docker", "../containers/x"),
+		"checks.0.record":   {Type: "dns", Target: "example.com", Record: "SOA", Interval: 30, Timeout: 5},
+		"checks.0.resolver": {Type: "dns", Target: "example.com", Record: "A", Resolver: "http://x/", Interval: 30, Timeout: 5},
+		"checks.0.expect":   {Type: "tls", Target: "h:1", Expect: "a\nb", Interval: 30, Timeout: 5},
+	} {
+		s := service(c)
+		invalid(t, d.SaveService(ctx, &s), field)
+	}
+	for _, bad := range []Check{check("dns", "http://example.com"), check("tls", "example.com"), check("docker", "")} {
+		bad.Record = "A"
+		s := service(bad)
+		invalid(t, d.SaveService(ctx, &s), "checks.0.target")
+	}
+}
+
 func TestServiceValidation(t *testing.T) {
 	d := temp(t)
 	create(t, d, "box")
@@ -207,7 +250,7 @@ func TestReorder(t *testing.T) {
 	if err := d.Reorder(ctx, "statuses", ids); err != nil {
 		t.Fatal(err)
 	}
-	if got := statuses(t, d); got[0].Builtin != "up" || got[3].Builtin != "nodata" {
+	if got := statuses(t, d); got[0].Builtin != "up" || got[4].Builtin != "maintenance" || got[5].Builtin != "nodata" {
 		t.Fatalf("%+v", got)
 	}
 }
@@ -227,7 +270,7 @@ func TestOldDatabaseOpens(t *testing.T) {
 	}
 	_ = old.Close()
 	d := open(t, path)
-	if names, err := d.Agents(ctx); err != nil || len(names) != 1 || len(statuses(t, d)) != 4 || len(services(t, d)) != 0 {
+	if names, err := d.Agents(ctx); err != nil || len(names) != 1 || len(statuses(t, d)) != 6 || len(services(t, d)) != 0 {
 		t.Fatal(names, err)
 	}
 }

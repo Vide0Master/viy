@@ -5,6 +5,7 @@ import (
 	"context"
 	"flag"
 	"fmt"
+	"io"
 	"io/fs"
 	"log"
 	"net"
@@ -25,6 +26,7 @@ import (
 	"github.com/Vide0Master/viy/internal/aggregator/api"
 	"github.com/Vide0Master/viy/internal/aggregator/auth"
 	"github.com/Vide0Master/viy/internal/aggregator/db"
+	"github.com/Vide0Master/viy/internal/aggregator/history"
 	"github.com/Vide0Master/viy/internal/aggregator/hub"
 	"github.com/Vide0Master/viy/internal/aggregator/metrics"
 	"github.com/Vide0Master/viy/internal/aggregator/monitor"
@@ -49,6 +51,46 @@ type options struct {
 func newWebServer(h http.Handler) *http.Server {
 	return &http.Server{Handler: h, ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout: 30 * time.Second, IdleTimeout: 2 * time.Minute}
+}
+
+// housekeep keeps a copy of the database for each of the last days and forgets
+// what has expired; history ages out in the recorder.
+func housekeep(ctx context.Context, d *db.DB, a *auth.Auth, dir string) {
+	tick := time.NewTicker(time.Hour)
+	defer tick.Stop()
+	for {
+		if err := d.Daily(ctx, dir, time.Now()); err != nil && ctx.Err() == nil {
+			log.Printf("backup: %v", err)
+		}
+		if err := a.Tidy(ctx); err != nil && ctx.Err() == nil {
+			log.Printf("cleanup: %v", err)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-tick.C:
+		}
+	}
+}
+
+// addAgent creates an agent in the data folder and writes its key as lines of .env.
+// The aggregator must not be running: it learns the names of agents at its start.
+func addAgent(ctx context.Context, data, name string, out io.Writer) error {
+	_, fingerprint, err := pki.LoadOrCreate(data)
+	if err != nil {
+		return err
+	}
+	database, err := db.Open(filepath.Join(data, "viy.db"))
+	if err != nil {
+		return err
+	}
+	defer database.Close()
+	token, err := database.CreateAgent(ctx, name)
+	if err != nil {
+		return err
+	}
+	_, err = fmt.Fprintf(out, "VIY_TOKEN=%s\nVIY_FINGERPRINT=%s\n", token, fingerprint)
+	return err
 }
 
 // publicAddress is what new agents are told to connect to.
@@ -82,10 +124,17 @@ func main() {
 	flag.StringVar(&o.data, "data", "./data", "directory for the certificate and database")
 	flag.StringVar(&o.publicAddress, "public-address", "", "host:port written into agent configs (default: this host's name)")
 	flag.BoolVar(&o.resetAdmin, "reset-admin", false, "remove the admin account so it can be registered again; agents stay")
+	newAgent := flag.String("add-agent", "", "create an agent with this name, print its key and exit; stop the aggregator first")
 	showVersion := flag.Bool("version", false, "print the version and exit")
 	flag.Parse()
 	if *showVersion {
 		fmt.Println(version.Version)
+		return
+	}
+	if *newAgent != "" {
+		if err := addAgent(context.Background(), o.data, *newAgent, os.Stdout); err != nil {
+			log.Fatal(err)
+		}
 		return
 	}
 	log.Printf("viy aggregator %s", version.Version)
@@ -125,6 +174,7 @@ func run(ctx context.Context, o options) error {
 	}
 	defer httpListener.Close()
 
+	backups := filepath.Join(o.data, "backups")
 	database, err := db.Open(filepath.Join(o.data, "viy.db"))
 	if err != nil {
 		return err
@@ -145,17 +195,30 @@ func run(ctx context.Context, o options) error {
 	}
 	store := metrics.NewStore(freshSpan)
 	mon := monitor.New(time.Now)
+	recorder := history.New(database, time.Now)
+	memory := filepath.Join(o.data, "history.gob")
+	recorder.Load(memory)
+	tracker, err := history.NewTracker(ctx, database, time.Now)
+	if err != nil {
+		return err
+	}
+	// Runs after the servers have stopped and before the database closes.
+	defer func() {
+		if err := recorder.Close(context.Background(), memory); err != nil {
+			log.Printf("history: %v", err)
+		}
+	}()
+	mon.Record = func(check int64, at time.Time, ms float64, ok bool) { recorder.Add(db.CheckSeries(check), at, ms, ok) }
 	if err := api.Reload(ctx, database, mon); err != nil {
 		return err
 	}
 	h := hub.New(store, database.LookupToken, names, time.Now, mon)
+	h.Dictated = api.Dictated(database)
+	h.Record = func(agent, name string, at time.Time, v float64) {
+		recorder.Add(db.AgentSeries(agent, name), at, v, true)
+	}
 	notifier, err := notify.New(ctx, notify.Options{DB: database, Now: time.Now,
 		Snapshot: func() monitor.Snapshot { return mon.Snapshot(h.Capable()) }})
-	if err != nil {
-		return err
-	}
-	checker, err := updates.New(ctx, updates.Options{DB: database, Now: time.Now,
-		Installed: version.Version, Changelog: updates.Changelog()})
 	if err != nil {
 		return err
 	}
@@ -171,7 +234,7 @@ func run(ctx context.Context, o options) error {
 		log.Print("the admin panel is not built into this binary: run npm --prefix web run build, then build again")
 		panel = nil
 	}
-	webServer := newWebServer(api.New(api.Options{Updates: checker, Notify: notifier, DB: database, Auth: admin, Hub: h, Store: store, Monitor: mon,
+	webServer := newWebServer(api.New(api.Options{Backups: backups, History: recorder, Changelog: updates.Changelog(), Notify: notifier, DB: database, Auth: admin, Hub: h, Store: store, Monitor: mon,
 		Server: server, Fingerprint: fingerprint, Static: panel, TrustedProxies: proxies}))
 
 	fmt.Println("certificate fingerprint:", fingerprint)
@@ -191,7 +254,9 @@ func run(ctx context.Context, o options) error {
 	working, stop := context.WithCancel(ctx)
 	var jobs sync.WaitGroup
 	jobs.Go(func() { notifier.Run(working) })
-	jobs.Go(func() { checker.Run(working) })
+	jobs.Go(func() { recorder.Run(working) })
+	jobs.Go(func() { housekeep(working, database, admin, backups) })
+	jobs.Go(func() { tracker.Run(working, func() monitor.Snapshot { return mon.Snapshot(h.Capable()) }) })
 	defer func() {
 		stop()
 		jobs.Wait()

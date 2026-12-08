@@ -52,7 +52,7 @@ func (d *DB) BindTelegram(ctx context.Context, t Telegram, sent map[int64]int64)
 		if _, err := tx.ExecContext(ctx, saveTelegram, value); err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, `DELETE FROM notified`); err != nil {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM notified; DELETE FROM cards`); err != nil {
 			return err
 		}
 		for service, status := range sent {

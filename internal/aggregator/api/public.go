@@ -2,7 +2,9 @@ package api
 
 import (
 	"net/http"
+	"time"
 
+	"github.com/Vide0Master/viy/internal/aggregator/db"
 	"github.com/Vide0Master/viy/internal/aggregator/monitor"
 	"github.com/Vide0Master/viy/internal/status"
 )
@@ -13,6 +15,9 @@ type publicPage struct {
 	Banner   string         `json:"banner"`
 	Statuses []publicStatus `json:"statuses"`
 	Groups   []publicGroup  `json:"groups"`
+	// Incidents are the unresolved ones; Maintenance is going on or to come.
+	Incidents   []publicIncident    `json:"incidents"`
+	Maintenance []publicMaintenance `json:"maintenance"`
 }
 
 type publicStatus struct {
@@ -25,20 +30,42 @@ type publicStatus struct {
 }
 
 type publicGroup struct {
-	Name     string          `json:"name"` // "" holds the services outside any group
+	ID   int64  `json:"id"`   // 0 holds the services outside any group
+	Name string `json:"name"` // "" for those
+	// Open is how the group is first shown; Worst is the status its heading shows
+	// while shut, -1 when all of it is under maintenance.
+	Open     bool            `json:"open"`
+	Worst    int64           `json:"worst"`
 	Services []publicService `json:"services"`
 }
 
 type publicService struct {
-	Name   string `json:"name"`
-	Status int64  `json:"status"`
+	ID   int64  `json:"id"`
+	View string `json:"view"`
+	publicName
+	Logo        string `json:"logo,omitempty"`
+	LogoDark    string `json:"logoDark,omitempty"`
+	Status      int64  `json:"status"`
+	Maintenance bool   `json:"maintenance,omitempty"`
 }
+
+// publicName is a service's name with its translations.
+type publicName struct {
+	Name         string            `json:"name"`
+	Translations map[string]string `json:"translations,omitempty"`
+}
+
+func nameOf(s db.Service) publicName { return publicName{s.Name, s.Translations} }
 
 func publicView(s monitor.Snapshot) publicPage {
 	var nodata int64
+	maintained := int64(db.UnderMaintenance)
 	for _, d := range s.Defs {
-		if d.Builtin == "nodata" {
+		switch d.Builtin {
+		case "nodata":
 			nodata = d.ID
+		case "maintenance":
+			maintained = d.ID
 		}
 	}
 	used := map[int64]bool{nodata: true}
@@ -49,7 +76,10 @@ func publicView(s monitor.Snapshot) publicPage {
 			id = nodata
 		}
 		used[id] = true
-		services[state.Service.Group] = append(services[state.Service.Group], publicService{state.Service.Name, id})
+		if state.Maintenance {
+			used[maintained] = true
+		}
+		services[state.Service.Group] = append(services[state.Service.Group], publicService{state.ID, state.Service.View, nameOf(state.Service), state.Service.Logo, state.Service.LogoDark, id, state.Maintenance})
 	}
 	page := publicPage{Banner: s.Banner, Statuses: []publicStatus{}, Groups: []publicGroup{}}
 	for _, d := range s.Defs {
@@ -57,14 +87,37 @@ func publicView(s monitor.Snapshot) publicPage {
 			page.Statuses = append(page.Statuses, statusView(d))
 		}
 	}
-	add := func(id int64, name string) {
-		if list := services[id]; len(list) > 0 {
-			page.Groups = append(page.Groups, publicGroup{name, list})
-		}
+	// The definitions stand in priority order: the earlier a status, the worse.
+	rank := map[int64]int{}
+	for i, d := range s.Defs {
+		rank[d.ID] = i
 	}
-	add(0, "")
+	add := func(g db.Group) {
+		list := services[g.ID]
+		if len(list) == 0 {
+			return
+		}
+		worst := int64(db.UnderMaintenance)
+		for _, x := range list {
+			if !x.Maintenance && (worst == db.UnderMaintenance || rank[x.Status] < rank[worst]) {
+				worst = x.Status
+			}
+		}
+		open := g.Display != "collapsed"
+		if g.Display == "worse" {
+			// A threshold that was deleted meanwhile leaves the group open.
+			limit, known := rank[g.WorseThan]
+			open = !known || worst != db.UnderMaintenance && worst != nodata && rank[worst] < limit
+		}
+		// All of it under maintenance: the heading says so with that status.
+		if worst == db.UnderMaintenance {
+			worst = maintained
+		}
+		page.Groups = append(page.Groups, publicGroup{g.ID, g.Name, open, worst, list})
+	}
+	add(db.Group{})
 	for _, g := range s.Groups {
-		add(g.ID, g.Name)
+		add(g)
 	}
 	return page
 }
@@ -75,7 +128,18 @@ func statusView(d status.Status) publicStatus {
 
 func (o Options) snapshot() monitor.Snapshot { return o.Monitor.Snapshot(o.Hub.Capable()) }
 
-func (o Options) public(w http.ResponseWriter, _ *http.Request) {
+func (o Options) public(w http.ResponseWriter, r *http.Request) {
+	s := o.snapshot()
+	page := publicView(s)
+	var err error
+	if page.Incidents, err = o.incidents(r.Context(), s, func(i db.Incident) bool { return !resolved(i) }); err != nil {
+		writeError(w, err)
+		return
+	}
+	if page.Maintenance, err = o.announced(r.Context(), s, time.Now()); err != nil {
+		writeError(w, err)
+		return
+	}
 	w.Header().Set("Cache-Control", "no-store")
-	writeJSON(w, http.StatusOK, publicView(o.snapshot()))
+	writeJSON(w, http.StatusOK, page)
 }

@@ -1,6 +1,7 @@
 package notify
 
 import (
+	"cmp"
 	"slices"
 	"time"
 
@@ -11,9 +12,15 @@ import (
 var icons = map[status.Effect]string{status.OK: "🟩", status.Degraded: "⚠️", status.Outage: "‼️"}
 
 var builtinNames = map[string]map[string]string{
-	"en": {"down": "Down", "slow": "Slow", "up": "Operational", "nodata": "No data"},
-	"uk": {"down": "Не працює", "slow": "Повільно", "up": "Працює", "nodata": "Немає даних"},
-	"ru": {"down": "Не работает", "slow": "Медленно", "up": "Работает", "nodata": "Нет данных"},
+	"en": {"down": "Down", "slow": "Slow", "expiring": "Certificate expires soon", "up": "Operational", "nodata": "No data"},
+	"uk": {"down": "Не працює", "slow": "Повільно", "expiring": "Сертифікат скоро закінчується", "up": "Працює", "nodata": "Немає даних"},
+	"ru": {"down": "Не работает", "slow": "Медленно", "expiring": "Сертификат скоро истекает", "up": "Работает", "nodata": "Нет данных"},
+}
+
+var recoveredMarks = map[string]string{
+	"en": " → ✅ recovered after %d min",
+	"uk": " → ✅ відновлено через %d хв",
+	"ru": " → ✅ восстановлено через %d мин",
 }
 
 // definition finds a status by ID; 0, or one that is gone, is "no data".
@@ -42,7 +49,7 @@ func text(s monitor.Snapshot, service monitor.ServiceState, language string) str
 	if icon == "" {
 		icon = "❓"
 	}
-	title := service.Service.Name
+	title := cmp.Or(service.Service.Translations[language], service.Service.Name)
 	for _, g := range s.Groups {
 		if g.ID == service.Service.Group {
 			title = g.Name + " / " + title
@@ -51,11 +58,17 @@ func text(s monitor.Snapshot, service monitor.ServiceState, language string) str
 	return icon + " " + title + " — " + name
 }
 
+// silent services are not told about: nothing watches them, or announced work
+// or an incident holds their status, and the admin says what happens there.
+func silent(s monitor.ServiceState) bool {
+	return len(s.Checks) == 0 && s.Source != "manual" || s.Maintenance || s.Source == "incident"
+}
+
 // seed is what a newly bound chat is taken to know.
 func seed(s monitor.Snapshot) map[int64]int64 {
 	out := map[int64]int64{}
 	for _, service := range s.Services {
-		if len(service.Checks) == 0 || service.Status == 0 {
+		if silent(service) || service.Status == 0 {
 			continue
 		}
 		if definition(s.Defs, service.Status).Effect == status.OK && !service.Settled {
@@ -67,12 +80,13 @@ func seed(s monitor.Snapshot) map[int64]int64 {
 }
 
 // next compares the page with what the chat knows. quiet is to be remembered
-// without a word; due is the first change to tell now. noData keeps since when
+// without a word; due are the changes to tell now. noData keeps since when
 // each service has had none.
-func next(s monitor.Snapshot, sent map[int64]int64, noData map[int64]time.Time, now time.Time) (quiet map[int64]int64, due *monitor.ServiceState) {
+func next(s monitor.Snapshot, sent map[int64]int64, noData map[int64]time.Time, now time.Time) (quiet map[int64]int64, due []monitor.ServiceState) {
 	quiet = map[int64]int64{}
 	for _, service := range s.Services {
-		if len(service.Checks) == 0 {
+		if silent(service) {
+			delete(noData, service.ID)
 			continue
 		}
 		last, known := sent[service.ID]
@@ -102,8 +116,8 @@ func next(s monitor.Snapshot, sent map[int64]int64, noData map[int64]time.Time, 
 			}
 			report = now.Sub(since) > service.NoDataGrace
 		}
-		if report && due == nil {
-			due = &service
+		if report {
+			due = append(due, service)
 		}
 	}
 	return quiet, due

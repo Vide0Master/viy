@@ -5,12 +5,13 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"net"
 	"net/http"
+	"strconv"
 
 	"github.com/Vide0Master/viy/internal/aggregator/auth"
 	"github.com/Vide0Master/viy/internal/aggregator/db"
 	"github.com/Vide0Master/viy/internal/aggregator/notify"
-	"github.com/Vide0Master/viy/internal/aggregator/updates"
 	"github.com/Vide0Master/viy/internal/version"
 )
 
@@ -28,6 +29,7 @@ var errorCodes = []struct {
 	{auth.ErrWrongSecret, 401, "wrong_secret"},
 	{auth.ErrNotSetUp, 401, "wrong_credentials"},
 	{auth.ErrThrottled, 429, "throttled"},
+	{auth.ErrBadReset, 401, "bad_reset"},
 	{auth.ErrBadEmail, 400, "bad_email"},
 	{auth.ErrPasswordLength, 400, "password_length"},
 	{auth.ErrAlreadySetUp, 409, "already_set_up"},
@@ -35,8 +37,6 @@ var errorCodes = []struct {
 	{db.ErrExists, 409, "exists"},
 	{db.ErrNotFound, 404, "not_found"},
 	{db.ErrBuiltin, 409, "builtin"},
-	{updates.ErrOff, 409, "checks_off"},
-	{updates.ErrLocal, 409, "local_build"},
 	{notify.ErrBadToken, 400, "bad_token"},
 	{notify.ErrNoToken, 409, "no_token"},
 	{notify.ErrNoChat, 409, "no_chat"},
@@ -102,7 +102,7 @@ func (o Options) setCookie(w http.ResponseWriter, r *http.Request, value string,
 func (o Options) admin(mux *http.ServeMux, changes *changer) {
 	mux.HandleFunc("GET /api/state", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]any{"needsSetup": o.Auth.SetupSecret() != "", "loggedIn": o.loggedIn(r),
-			"canLogin": o.canLogin(r), "version": version.Version})
+			"canLogin": o.canLogin(r), "canReset": o.canReset(r), "version": version.Version})
 	})
 	enter := func(action func(*http.Request, credentials) (string, error)) http.HandlerFunc {
 		return func(w http.ResponseWriter, r *http.Request) {
@@ -143,6 +143,12 @@ func (o Options) admin(mux *http.ServeMux, changes *changer) {
 		if !ok {
 			return
 		}
+		// Read first: after the agent exists its key must not be lost to an error.
+		server, _, err := o.agentAddress(r.Context())
+		if err != nil {
+			writeError(w, err)
+			return
+		}
 		token, err := o.DB.CreateAgent(r.Context(), c.Name)
 		if err != nil {
 			writeError(w, err)
@@ -151,7 +157,30 @@ func (o Options) admin(mux *http.ServeMux, changes *changer) {
 		o.Hub.Add(c.Name)
 		w.Header().Set("Cache-Control", "no-store")
 		writeJSON(w, http.StatusCreated, map[string]string{"name": c.Name, "token": token,
-			"config": fmt.Sprintf("server: %s\ntoken: %s\nfingerprint: %s\n", o.Server, token, o.Fingerprint)})
+			"config": fmt.Sprintf("server: %s\ntoken: %s\nfingerprint: %s\n", server, token, o.Fingerprint)})
+	}))
+	mux.Handle("GET /api/connection", o.protect(func(w http.ResponseWriter, r *http.Request) {
+		address, port, err := o.agentAddress(r.Context())
+		if err != nil {
+			writeError(w, err)
+			return
+		}
+		_, inner, _ := net.SplitHostPort(o.Server) // checked at start
+		n, _ := strconv.Atoi(inner)
+		writeJSON(w, http.StatusOK, map[string]any{"address": address, "inner": n, "port": port})
+	}))
+	mux.Handle("PUT /api/connection", o.protect(func(w http.ResponseWriter, r *http.Request) {
+		var body struct {
+			Port int `json:"port"`
+		}
+		if !decode(w, r, maxBody, &body) {
+			return
+		}
+		if err := o.DB.SaveAgentPort(r.Context(), body.Port); err != nil {
+			writeError(w, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
 	}))
 	mux.Handle("DELETE /api/agents/{agent}", o.protect(func(w http.ResponseWriter, r *http.Request) {
 		name := r.PathValue("agent")
@@ -164,4 +193,14 @@ func (o Options) admin(mux *http.ServeMux, changes *changer) {
 			return nil
 		}))
 	}))
+}
+
+// agentAddress is what a new agent is told to connect to, and the port set in its place.
+func (o Options) agentAddress(ctx context.Context) (string, int, error) {
+	port, err := o.DB.AgentPort(ctx)
+	if err != nil || port == 0 {
+		return o.Server, port, err
+	}
+	host, _, err := net.SplitHostPort(o.Server)
+	return net.JoinHostPort(host, strconv.Itoa(port)), port, err
 }

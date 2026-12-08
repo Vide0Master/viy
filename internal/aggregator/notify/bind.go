@@ -144,7 +144,7 @@ func (n *Notifier) Test(ctx context.Context) error {
 
 // send delivers a message that is not a status change.
 func (n *Notifier) send(ctx context.Context, t db.Telegram, gen int, text string) error {
-	err := n.client(t).sendMessage(ctx, t.ChatID, t.ThreadID, text)
+	_, err := n.client(t).sendMessage(ctx, t.ChatID, t.ThreadID, text)
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	switch {

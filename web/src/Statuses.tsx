@@ -1,7 +1,11 @@
-import { useState, type FormEvent } from 'react'
+import { ColorField, NumberField } from './Controls'
+import { useState, type FormEvent, type ReactNode } from 'react'
 import { ApiError, errorCode, request, type Effect, type ErrorCode, type Kind, type Status } from './api'
-import { Arrows, ConfirmButton, swapped, type Act } from './Groups'
-import { languages, type Language } from './i18n'
+import { SortableList, useDragItem } from './Drag'
+import { ConfirmButton, type Act } from './Groups'
+import { GearIcon } from './Icons'
+import { languages, type Language, type Strings } from './i18n'
+import { LocalizedInput } from './LocalizedInput'
 import { newStatus } from './rules'
 import { icons, StatusBadge, StatusIcon, statusName } from './StatusBadge'
 
@@ -18,41 +22,53 @@ export function Statuses({ language, statuses, act, onSaved }: Props) {
       onSaved={() => { setOpen(undefined); onSaved() }} />
   )
 
+  const row = (s: Status, handle?: ReactNode) => (
+    <>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        {handle}
+        <span className="min-w-0 flex-1"><StatusBadge status={s} language={language} /></span>
+        <button className="button-quiet ml-auto" aria-expanded={open === s.id} aria-label={`${t.settings}: ${statusName(s, language)}`}
+          onClick={() => setOpen(open === s.id ? undefined : s.id)}><GearIcon /></button>
+      </div>
+      {open === s.id && (
+        <>
+          {editor(s)}
+          {s.builtin !== 'down' && s.builtin !== 'up' && s.builtin !== 'nodata' && s.builtin !== 'maintenance' && (
+            <div className="flex flex-wrap">
+              <ConfirmButton t={t} label={t.remove} question={t.removeStatus}
+                onYes={() => { setOpen(undefined); void act(() => request('DELETE', `/api/statuses/${s.id}`)) }} />
+            </div>
+          )}
+        </>
+      )}
+    </>
+  )
+  const nodata = statuses.find((s) => s.builtin === 'nodata')
+
   return (
     <section className="flex flex-col gap-3">
       <h2 className="text-lg font-semibold">{t.statuses}</h2>
       <p className="text-sm text-slate-500">{t.statusHint}</p>
-      <ul className="divide-y divide-slate-200 rounded-md border border-slate-200">
-        {statuses.map((s, i) => (
-          <li key={s.id} className="flex flex-col gap-3 px-4 py-3">
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-              <span className="min-w-0 flex-1"><StatusBadge status={s} language={language} /></span>
-              <span className="ml-auto flex gap-1">
-                {s.builtin !== 'nodata' && (
-                  <Arrows t={t} name={statusName(s, language)} first={i === 0} last={i === ranked.length - 1}
-                    onMove={(by) => void act(() => request('POST', '/api/order/statuses', { ids: swapped(ranked, i, i + by) }))} />
-                )}
-                <button className="button-quiet" aria-expanded={open === s.id} aria-label={`${t.settings}: ${statusName(s, language)}`}
-                  onClick={() => setOpen(open === s.id ? undefined : s.id)}>⚙</button>
-              </span>
-            </div>
-            {open === s.id && (
-              <>
-                {editor(s)}
-                {s.builtin !== 'down' && s.builtin !== 'up' && s.builtin !== 'nodata' && (
-                  <div className="flex flex-wrap">
-                    <ConfirmButton t={t} label={t.remove} question={t.removeStatus}
-                      onYes={() => { setOpen(undefined); void act(() => request('DELETE', `/api/statuses/${s.id}`)) }} />
-                  </div>
-                )}
-              </>
-            )}
-          </li>
-        ))}
-      </ul>
+      <SortableList t={t} ids={ranked} className="card divide-y divide-slate-200"
+        onOrder={(ids) => act(() => request('POST', '/api/order/statuses', { ids }))}>
+        {(ids) => (
+          <>
+            {ids.map((id) => {
+              const s = statuses.find((x) => x.id === id)
+              return s && <StatusRow key={id} t={t} status={s} name={statusName(s, language)}>{(handle) => row(s, handle)}</StatusRow>
+            })}
+            {nodata && <li className="flex flex-col gap-3 px-3 py-3">{row(nodata)}</li>}
+          </>
+        )}
+      </SortableList>
       {open === 0 ? editor(newStatus) : <button className="button-quiet self-start" onClick={() => setOpen(0)}>{t.addStatus}</button>}
     </section>
   )
+}
+
+function StatusRow({ t, status, name, children }: { t: Strings; status: Status; name: string; children: (handle: ReactNode) => ReactNode }) {
+  const { setNodeRef, style, lifted, handle } = useDragItem(t, status.id, name)
+  return <li ref={setNodeRef} style={style} className={`flex flex-col gap-3 px-3 py-3 ${lifted}`}>{children(handle)}</li>
 }
 
 function StatusEditor({ language, status, onClose, onSaved }: { language: Language; status: Status; onClose: () => void; onSaved: () => void }) {
@@ -85,30 +101,19 @@ function StatusEditor({ language, status, onClose, onSaved }: { language: Langua
   const label = 'flex min-w-0 flex-col gap-1 text-sm font-medium'
 
   return (
-    <form onSubmit={save} noValidate className="flex flex-col gap-3 rounded-md bg-slate-50 p-3">
-      <label className={label}>
-        {t.serviceName}
-        <input className="input font-normal" value={draft.name} maxLength={80} onChange={(e) => set({ name: e.target.value })}
-          placeholder={draft.builtin ? t.statusNames[draft.builtin] : ''} />
-        {draft.builtin && <span className="font-normal text-slate-500">{t.builtinNameHint}</span>}
+    <form onSubmit={save} noValidate className="card appear flex flex-col gap-3 p-4">
+      <div className="flex flex-col gap-1">
+        <LocalizedInput t={t} label={t.serviceName} value={draft.name} translations={draft.translations}
+          placeholder={draft.builtin ? t.statusNames[draft.builtin] : ''} onChange={set} />
+        {draft.builtin && <span className="text-sm text-slate-500">{t.builtinNameHint}</span>}
         {hint('name')}
-      </label>
-      <details open={error?.field === 'translations' || undefined}>
-        <summary className="cursor-pointer text-sm font-medium">{t.translations}</summary>
-        {([['en', 'English'], ['uk', 'Українська'], ['ru', 'Русский']] as const).map(([code, name]) => (
-          <label key={code} className={`${label} mt-2`}>
-            {name}
-            <input className="input font-normal" value={draft.translations?.[code] ?? ''} maxLength={80}
-              onChange={(e) => set({ translations: { ...draft.translations, [code]: e.target.value } })} />
-          </label>
-        ))}
         {hint('translations')}
-      </details>
+      </div>
       <fieldset className="flex flex-col gap-1">
         <legend className="text-sm font-medium">{t.icon}</legend>
         <div className="flex flex-wrap gap-1">
           {Object.keys(icons).map((icon) => (
-            <label key={icon} className="cursor-pointer rounded-md border border-slate-300 bg-white p-1.5 has-checked:border-blue-600 has-checked:outline-2 has-checked:outline-blue-600">
+            <label key={icon} className="cursor-pointer rounded-xl border border-slate-300 bg-card p-1.5 has-checked:border-accent-ink has-checked:outline-2 has-checked:outline-accent-ink">
               <input type="radio" className="sr-only" aria-label={icon} checked={draft.icon === icon} onChange={() => set({ icon })} />
               <StatusIcon icon={icon} color={draft.color} />
             </label>
@@ -116,12 +121,12 @@ function StatusEditor({ language, status, onClose, onSaved }: { language: Langua
         </div>
         {hint('icon')}
       </fieldset>
-      <label className={label}>
+      <div className={label}>
         {t.color}
-        <input type="color" className="h-10 w-20 cursor-pointer" value={draft.color} onChange={(e) => set({ color: e.target.value })} />
+        <ColorField label={t.color} value={draft.color} onChange={(color) => set({ color })} />
         {hint('color')}
-      </label>
-      {draft.builtin !== 'nodata' && (
+      </div>
+      {draft.builtin !== 'nodata' && draft.builtin !== 'maintenance' && (
         <>
           <label className={label}>
             {t.effect}
@@ -133,13 +138,19 @@ function StatusEditor({ language, status, onClose, onSaved }: { language: Langua
           <label className={label}>
             {t.condition}
             <select className="input font-normal" value={draft.condition.kind} onChange={(e) => setCondition({ kind: e.target.value as Kind })}>
-              {(['success', 'failure', 'slower', 'code'] as const).map((v) => <option key={v} value={v}>{t.kinds[v]}</option>)}
+              {(['success', 'failure', 'slower', 'code', 'expiring'] as const).map((v) => <option key={v} value={v}>{t.kinds[v]}</option>)}
             </select>
           </label>
           {draft.condition.kind === 'slower' && (
             <label className={label}>
               {t.slowerThan}
-              <input type="number" className="input font-normal" value={draft.condition.ms || ''} onChange={(e) => setCondition({ ms: Number(e.target.value) })} />
+              <NumberField className="font-normal" value={draft.condition.ms || ''} onChange={(e) => setCondition({ ms: Number(e.target.value) })} />
+            </label>
+          )}
+          {draft.condition.kind === 'expiring' && (
+            <label className={label}>
+              {t.days}
+              <NumberField className="font-normal" value={draft.condition.days || ''} placeholder="14" onChange={(e) => setCondition({ days: Number(e.target.value) })} />
             </label>
           )}
           {draft.condition.kind === 'code' && (
@@ -150,7 +161,7 @@ function StatusEditor({ language, status, onClose, onSaved }: { language: Langua
           )}
           <label className={label}>
             {t.times}
-            <input type="number" className="input font-normal" value={draft.condition.count || ''} onChange={(e) => setCondition({ count: Number(e.target.value) })} />
+            <NumberField className="font-normal" value={draft.condition.count || ''} onChange={(e) => setCondition({ count: Number(e.target.value) })} />
             {hint('condition')}
           </label>
         </>

@@ -1,20 +1,242 @@
 @import "tailwindcss";
 
-body {
-  @apply bg-white text-slate-800 antialiased;
+/* The accent is the administrator's; theme.ts sets it for the theme being shown. */
+@theme {
+  --color-page: #f1f2f6;
+  --color-card: #ffffff;
+  --color-accent: #1447e6;
+  --color-on-accent: #ffffff;
+  --color-accent-ink: #1447e6;
+  --color-slate-200: #d2dae6;
+  --color-slate-300: #b4c0d1;
+  /* Captions are small and grey: a size up and a shade darker than the stock ones, to be read with ease. */
+  --text-xs: 0.8125rem;
+  --color-slate-500: #4b5a70;
 }
 
+body {
+  @apply bg-page text-slate-800 antialiased;
+}
+/* Something for the glass to show through: a wash of the accent, standing still while the page scrolls. */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(60rem 36rem at 0% -10%, color-mix(in srgb, var(--color-accent) 24%, transparent), transparent 70%),
+    radial-gradient(50rem 34rem at 110% 10%, color-mix(in srgb, var(--color-accent) 14%, transparent), transparent 70%);
+}
+
+/* The dark theme turns the pale shades over. Shades that also fill the status
+   banner (600 and up) stay, and only the text that uses them is lightened. */
+html.dark {
+  color-scheme: dark;
+  --color-page: #0b0f19;
+  --color-card: #161d2d;
+  --color-slate-50: #1d2538;
+  --color-slate-100: #273149;
+  --color-slate-200: #3a4761;
+  --color-slate-300: #56677f;
+  --color-slate-500: #b3c0d4;
+  --color-blue-50: #172554;
+  --color-blue-300: #1e40af;
+  --color-orange-50: #3b1a0a;
+  --color-orange-300: #9a3412;
+}
+html.dark body,
+html.dark .text-slate-800 { color: #e2e8f0; }
+html.dark .text-slate-600,
+html.dark .text-slate-700 { color: #cbd5e1; }
+html.dark .text-red-700 { color: #f87171; }
+html.dark .text-orange-700,
+html.dark .text-orange-800 { color: #fb923c; }
+html.dark .text-green-700 { color: #4ade80; }
+
+main a.underline { color: var(--color-accent-ink); }
+
+/* The gutter is kept even without a scrollbar, so nothing moves when one appears. */
+html { scrollbar-color: var(--color-accent) transparent; scrollbar-gutter: stable; }
+
 @layer components {
+  /* Data lies on solid cards; only what floats above the page is glass. */
+  .card, .panels > * {
+    @apply rounded-2xl bg-card shadow-sm ring-1 ring-slate-900/14;
+  }
+  .glass {
+    @apply bg-card/65 shadow-lg ring-1 shadow-slate-900/8 ring-slate-900/16 backdrop-blur-xl backdrop-saturate-180;
+  }
+  .panels > * {
+    @apply p-5;
+  }
   .input {
-    @apply w-full rounded-md border border-slate-300 px-3 py-2 focus:border-blue-600 focus:outline-2 focus:outline-blue-600;
+    @apply w-full rounded-xl border border-slate-300 bg-card px-3 py-2 focus:border-accent-ink focus:outline-2 focus:outline-accent-ink;
   }
   .button {
-    @apply cursor-pointer rounded-md bg-blue-700 px-4 py-2 font-medium text-white hover:bg-blue-800 disabled:cursor-default disabled:opacity-50;
+    @apply cursor-pointer rounded-full bg-accent px-5 py-2 font-medium text-on-accent transition hover:brightness-95 active:scale-97 disabled:cursor-default disabled:opacity-50;
   }
   .button-quiet {
-    @apply cursor-pointer rounded-md border border-slate-300 px-3 py-1.5 text-sm hover:bg-slate-50;
+    @apply cursor-pointer rounded-full bg-slate-500/10 px-3 py-1.5 text-sm transition hover:bg-slate-500/20 active:scale-97;
   }
   .button-danger {
-    @apply cursor-pointer rounded-md bg-red-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-red-700;
+    @apply cursor-pointer rounded-full bg-red-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-red-700;
+  }
+}
+
+/* Switches instead of tick boxes, and a slider of our own. */
+@layer base {
+  input[type='checkbox'] {
+    appearance: none; position: relative; flex: none; width: 2.5rem; height: 1.5rem; border-radius: 99px; cursor: pointer;
+    background: color-mix(in srgb, var(--color-slate-500) 30%, transparent);
+  }
+  input[type='checkbox']::after {
+    content: ''; position: absolute; top: 3px; left: 3px; width: calc(1.5rem - 6px); height: calc(1.5rem - 6px);
+    border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgb(0 0 0 / 0.35);
+  }
+  input[type='checkbox']:checked { background: var(--color-accent); }
+  input[type='checkbox']:checked::after { translate: 1rem; background: var(--color-on-accent); }
+  input[type='range'] {
+    appearance: none; height: 0.5rem; border-radius: 99px; cursor: pointer;
+    background: color-mix(in srgb, var(--color-slate-500) 30%, transparent);
+  }
+  input[type='range']::-webkit-slider-thumb {
+    appearance: none; width: 1.25rem; height: 1.25rem; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1px rgb(0 0 0 / 0.15), 0 2px 5px rgb(0 0 0 / 0.35);
+  }
+  input[type='range']::-moz-range-thumb {
+    width: 1.25rem; height: 1.25rem; border: 0; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1px rgb(0 0 0 / 0.15), 0 2px 5px rgb(0 0 0 / 0.35);
+  }
+  input[type='number'] { appearance: textfield; }
+  input[type='number']::-webkit-inner-spin-button { appearance: none; }
+  @media (prefers-reduced-motion: no-preference) {
+    input[type='checkbox'] { transition: background-color 0.2s; }
+    input[type='checkbox']::after { transition: translate 0.2s cubic-bezier(0.3, 1.4, 0.5, 1); }
+  }
+}
+
+/* The calendar and the colour picker, in the middle of the screen. */
+.picker {
+  position: fixed; inset: 0; margin: auto; height: fit-content; max-width: calc(100% - 1rem); max-height: calc(100% - 1rem); overflow: auto;
+  padding: 1rem; border: 0; border-radius: 1.5rem; background: var(--color-card); color: inherit; font-weight: 400;
+  box-shadow: 0 20px 50px rgb(15 23 42 / 0.3), 0 0 0 1px color-mix(in srgb, var(--color-slate-500) 25%, transparent);
+}
+.picker::backdrop { background: rgb(15 23 42 / 0.3); }
+
+/* Choosing a file. */
+dialog.full {
+  position: fixed; inset: 0; margin: 0; width: 100%; height: 100%; max-width: none; max-height: none; border: 0; padding: 1.5rem; color: inherit;
+  background: color-mix(in srgb, var(--color-page) 80%, transparent); backdrop-filter: blur(20px) saturate(180%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .picker, dialog.full {
+    opacity: 0; scale: 0.97;
+    transition: opacity 0.18s ease, scale 0.18s ease, translate 0.18s ease, display 0.18s allow-discrete, overlay 0.18s allow-discrete;
+  }
+  .picker:popover-open, dialog.full[open] {
+    opacity: 1; scale: 1; translate: 0;
+    @starting-style { opacity: 0; scale: 0.97; translate: 0; }
+  }
+}
+
+/* The light of a service's logo, from the left of its row. */
+.arted > :not(.art) { position: relative; }
+.art { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+ul:first-child > li:first-child > .art { border-radius: 1rem 1rem 0 0; }
+ul > li:last-child > .art { border-bottom-left-radius: 1rem; border-bottom-right-radius: 1rem; }
+.card > .art, .chip > .art { border-radius: inherit; }
+.art-haze { position: absolute; top: 50%; left: -5rem; translate: 0 -50%; width: 15rem; max-width: none; height: 15rem; filter: blur(38px) saturate(160%); opacity: 0.4; }
+@media (prefers-reduced-motion: no-preference) {
+  .art-haze { transition: opacity 0.3s; }
+}
+.arted:hover .art-haze { opacity: 0.6; }
+/* A caption lying on the light; unset, it keeps the grey around it. */
+.lit { color: var(--lit-light, inherit); }
+.arted:hover .lit { color: var(--lit-light-hover, inherit); }
+html.dark .lit { color: var(--lit-dark, inherit); }
+html.dark .arted:hover .lit { color: var(--lit-dark-hover, inherit); }
+
+progress { appearance: none; border: 0; border-radius: 99px; overflow: hidden; background: color-mix(in srgb, var(--color-slate-500) 25%, transparent); }
+progress::-webkit-progress-bar { background: transparent; }
+progress::-webkit-progress-value { background: var(--color-accent); }
+progress::-moz-progress-bar { background: var(--color-accent); }
+
+/* The logo made for the dark theme, where there is one. */
+.only-dark,
+html.dark .only-light { display: none; }
+html.dark .only-dark { display: block; }
+
+html.dark .card,
+html.dark .panels > *,
+html.dark .glass { --tw-ring-color: rgb(255 255 255 / 0.17); }
+
+/* What opens, arrives. */
+@media (prefers-reduced-motion: no-preference) {
+  .appear, dialog[open] {
+    transition: opacity 0.2s ease, translate 0.25s ease;
+    @starting-style { opacity: 0; translate: 0 -0.4rem; }
+  }
+  dialog[open] {
+    @starting-style { translate: 2rem 0; }
+  }
+}
+
+/* The card of a day: small under the pointer, large once clicked. */
+.day-pop { opacity: 0; visibility: hidden; transform: translateY(-4px); pointer-events: none; }
+.day-pop[data-open] { opacity: 1; visibility: visible; transform: none; }
+.day-pop.big { width: 300px; pointer-events: auto; }
+/* A flapping day has dozens of stretches; the small card names only the first. */
+.day-pop:not(.big) li:nth-child(n+7) { display: none; }
+.day-seg { width: 8px; height: 8px; border-radius: 4px; justify-self: center; align-self: center; }
+.big .day-items { min-height: 190px; max-height: 320px; overflow-y: auto; }
+.big .day-seg { width: 10px; height: auto; align-self: stretch; border-radius: 0; }
+.big li:first-child .day-seg { border-radius: 5px 5px 0 0; }
+.big li:last-child .day-seg { border-radius: 0 0 5px 5px; }
+.big li:only-child .day-seg { border-radius: 5px; }
+.big .day-text { padding: 3px 0 7px; white-space: normal; }
+.big li + li .day-text { border-top: 1px solid var(--color-slate-200); }
+@media (prefers-reduced-motion: no-preference) {
+  .day-pop { transition: opacity 0.16s ease, transform 0.16s ease, visibility 0.16s; }
+  .day-pop[data-slide] { transition: opacity 0.16s ease, transform 0.16s ease, visibility 0.16s, left 0.25s cubic-bezier(.2,.8,.2,1), translate 0.25s cubic-bezier(.2,.8,.2,1); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .glass { background-color: var(--color-card); backdrop-filter: none; }
+}
+
+/* The menus of the lists look like the rest of the page. Browsers without
+   customizable selects keep their own, which on a phone is the better one. */
+@supports (appearance: base-select) {
+  select,
+  ::picker(select) { appearance: base-select; }
+  select { min-height: 0; align-items: center; cursor: pointer; }
+  select::picker-icon { margin-inline-start: auto; font-size: 0.7em; opacity: 0.6; transition: rotate 0.2s; }
+  select:open::picker-icon { rotate: 180deg; }
+  ::picker(select) {
+    margin-block: 0.35rem;
+    padding: 0.3rem;
+    border: 1px solid color-mix(in srgb, var(--color-slate-500) 22%, transparent);
+    border-radius: 1rem;
+    background: color-mix(in srgb, var(--color-card) 88%, transparent);
+    backdrop-filter: blur(24px) saturate(180%);
+    box-shadow: 0 12px 32px rgb(15 23 42 / 0.18);
+    color: inherit;
+    font-size: 0.875rem;
+    font-weight: 400;
+  }
+  select option { gap: 0.5rem; padding: 0.45rem 0.7rem; border-radius: 0.7rem; background: transparent; cursor: pointer; }
+  select option:hover,
+  select option:focus-visible { background: color-mix(in srgb, var(--color-slate-500) 16%, transparent); outline: none; }
+  select option:checked { color: var(--color-accent-ink); font-weight: 600; }
+  select option::checkmark { order: 1; margin-inline-start: auto; }
+  @media (prefers-reduced-motion: no-preference) {
+    ::picker(select) {
+      opacity: 0;
+      translate: 0 -0.35rem;
+      transition: opacity 0.18s ease, translate 0.18s ease, display 0.18s allow-discrete, overlay 0.18s allow-discrete;
+    }
+    select:open::picker(select) {
+      opacity: 1;
+      translate: 0 0;
+      @starting-style { opacity: 0; translate: 0 -0.35rem; }
+    }
   }
 }

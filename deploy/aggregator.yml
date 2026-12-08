@@ -1,0 +1,32 @@
+# The aggregator alone. Copy to docker-compose.yml in the root of the clone,
+# fill in .env (see .env.example), then "sh scripts/update.sh".
+name: viy
+
+services:
+  aggregator:
+    build:
+      context: .
+      target: aggregator
+      args:
+        VERSION: ${VIY_VERSION:-dev}
+    # Owner of ./data on this server.
+    user: "${VIY_UID:?set VIY_UID in .env: the output of id -u}:${VIY_GID:?set VIY_GID in .env: the output of id -g}"
+    # Host network: the page stays on this machine's loopback, agents connect to 9443.
+    network_mode: host
+    restart: unless-stopped
+    # The log of the container: one file of 10 MB at most.
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "1"
+    command:
+      - --web=${VIY_WEB:-127.0.0.1:8080}
+      - --public-address=${VIY_PUBLIC_ADDRESS:?set VIY_PUBLIC_ADDRESS in .env, for example viy.example.com:9443}
+      - --trusted-proxy=${VIY_TRUSTED_PROXY:-127.0.0.1}
+    volumes:
+      - type: bind
+        source: ./data
+        target: /data
+        bind:
+          create_host_path: false

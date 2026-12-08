@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"slices"
 	"strconv"
 	"sync"
 
@@ -28,6 +29,16 @@ func Reload(ctx context.Context, d *db.DB, m *monitor.Monitor) error {
 	if err != nil {
 		return err
 	}
+	windows, err := d.Maintenances(ctx)
+	if err != nil {
+		return err
+	}
+	incidents, err := d.Incidents(ctx)
+	if err != nil {
+		return err
+	}
+	m.SetMaintenance(windows)
+	m.SetIncidents(incidents)
 	m.Load(defs, groups, services)
 	return nil
 }
@@ -59,6 +70,47 @@ func (c *changer) routes(mux *http.ServeMux) {
 	resource(c, mux, "statuses", func(id int64, v *status.Status) { v.ID = id }, c.DB.SaveStatus, c.DB.DeleteStatus)
 	resource(c, mux, "groups", func(id int64, v *db.Group) { v.ID = id }, c.DB.SaveGroup, c.DB.DeleteGroup)
 	resource(c, mux, "services", func(id int64, v *db.Service) { v.ID = id }, c.DB.SaveService, c.DB.DeleteService)
+	mux.Handle("PUT /api/services/{id}/manual", c.protect(func(w http.ResponseWriter, r *http.Request) {
+		id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+		if err != nil {
+			writeError(w, db.ErrNotFound)
+			return
+		}
+		var body struct {
+			Status    int64
+			UntilData bool
+		}
+		if !decode(w, r, maxConfigBody, &body) {
+			return
+		}
+		// While the checks say all is well, "until data returns" would end at once.
+		s := c.snapshot()
+		for _, x := range s.Services {
+			if x.ID == id && slices.ContainsFunc(s.Defs, func(d status.Status) bool { return d.ID == x.Auto && d.Effect == status.OK }) {
+				body.UntilData = false
+			}
+		}
+		c.finish(w, c.change(r.Context(), func(ctx context.Context) error {
+			return c.DB.SetManual(ctx, id, body.Status, body.UntilData)
+		}))
+	}))
+	mux.Handle("POST /api/services/{id}/move", c.protect(func(w http.ResponseWriter, r *http.Request) {
+		id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+		if err != nil {
+			writeError(w, db.ErrNotFound)
+			return
+		}
+		var body struct {
+			Group int64
+			IDs   []int64
+		}
+		if !decode(w, r, maxConfigBody, &body) {
+			return
+		}
+		c.finish(w, c.change(r.Context(), func(ctx context.Context) error {
+			return c.DB.MoveService(ctx, id, body.Group, body.IDs)
+		}))
+	}))
 	mux.Handle("POST /api/order/{kind}", c.protect(func(w http.ResponseWriter, r *http.Request) {
 		var body struct{ IDs []int64 }
 		if !decode(w, r, maxConfigBody, &body) {

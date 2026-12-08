@@ -29,6 +29,9 @@ type AgentStatus struct {
 	Modules                     []string
 	Online                      bool
 	LastSeen                    time.Time
+	// What the agent says it runs with; nil from agents that do not say.
+	Settings      *viyv1.Settings `json:"-"`
+	SettingsError string          `json:"-"`
 }
 
 type Update struct {
@@ -57,6 +60,10 @@ type Hub struct {
 	lookup  Lookup
 	now     func() time.Time
 	monitor Monitor // nil hands out no checks
+	// Record, if set before agents connect, takes every new metric.
+	Record func(agent, name string, at time.Time, v float64)
+	// Dictated, if set before agents connect, gives what the administrator set for an agent; nil is nothing.
+	Dictated func(ctx context.Context, agent string) *viyv1.Settings
 
 	mu      sync.Mutex
 	agents  map[string]*AgentStatus
@@ -118,7 +125,18 @@ func (h *Hub) Agents() []AgentStatus {
 	return out
 }
 
-// Refresh sends every connected agent its current check list.
+// Reported is what is known about one agent.
+func (h *Hub) Reported(name string) (AgentStatus, bool) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	a := h.agents[name]
+	if a == nil {
+		return AgentStatus{}, false
+	}
+	return *a, true
+}
+
+// Refresh sends every connected agent its current check list and settings.
 func (h *Hub) Refresh() {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -199,13 +217,14 @@ func (h *Hub) serve(s grpc.BidiStreamingServer[viyv1.AgentMessage, viyv1.ServerM
 	offset := h.now().Sub(time.UnixMilli(hello.UnixMs)).Round(time.Second)
 	if !h.touch(name, stream.revoked, func(a *AgentStatus) {
 		a.Hostname, a.OS, a.Version, a.Modules = hello.Hostname, hello.Os, hello.Version, hello.Modules
+		a.Settings, a.SettingsError = hello.State.GetSettings(), hello.State.GetError()
 	}) {
 		return errUnknownToken
 	}
 	if err := s.Send(&viyv1.ServerMessage{Msg: &viyv1.ServerMessage_Welcome{Welcome: &viyv1.Welcome{AgentName: name}}}); err != nil {
 		return err
 	}
-	if err := h.sendChecks(s, name); err != nil {
+	if err := h.sendOrders(s, name); err != nil {
 		return err
 	}
 
@@ -235,7 +254,7 @@ func (h *Hub) serve(s grpc.BidiStreamingServer[viyv1.AgentMessage, viyv1.ServerM
 		case <-stream.revoked:
 			return errUnknownToken
 		case <-stream.refresh:
-			if err := h.sendChecks(s, name); err != nil {
+			if err := h.sendOrders(s, name); err != nil {
 				return err
 			}
 			continue
@@ -247,7 +266,13 @@ func (h *Hub) serve(s grpc.BidiStreamingServer[viyv1.AgentMessage, viyv1.ServerM
 		if r.err != nil {
 			return r.err
 		}
-		if !h.touch(name, stream.revoked, nil) {
+		var update func(*AgentStatus)
+		if state := r.m.GetSettingsState(); state != nil {
+			update = func(a *AgentStatus) {
+				a.Settings, a.SettingsError, a.Modules = state.Settings, state.Error, state.Modules
+			}
+		}
+		if !h.touch(name, stream.revoked, update) {
 			return errUnknownToken
 		}
 		b := r.m.GetBatch()
@@ -261,6 +286,18 @@ func (h *Hub) serve(s grpc.BidiStreamingServer[viyv1.AgentMessage, viyv1.ServerM
 			return err
 		}
 	}
+}
+
+// sendOrders sends what the agent has to do: its checks, and the settings set for it or that there are none.
+func (h *Hub) sendOrders(s grpc.BidiStreamingServer[viyv1.AgentMessage, viyv1.ServerMessage], name string) error {
+	if err := h.sendChecks(s, name); err != nil || h.Dictated == nil {
+		return err
+	}
+	settings := h.Dictated(s.Context(), name)
+	if settings == nil {
+		settings = &viyv1.Settings{Released: true}
+	}
+	return s.Send(&viyv1.ServerMessage{Msg: &viyv1.ServerMessage_Settings{Settings: settings}})
 }
 
 func (h *Hub) sendChecks(s grpc.BidiStreamingServer[viyv1.AgentMessage, viyv1.ServerMessage], name string) error {
@@ -343,6 +380,9 @@ func (h *Hub) ingest(agent string, revoked chan struct{}, b *viyv1.MetricBatch, 
 		p := metrics.Point{T: time.UnixMilli(s.UnixMs).Add(offset).UTC().Truncate(time.Second), V: s.Value}
 		if !h.store.Add(agent, s.Name, p, now) {
 			continue
+		}
+		if h.Record != nil {
+			h.Record(agent, s.Name, p.T, p.V)
 		}
 		for ch := range h.subs {
 			select {

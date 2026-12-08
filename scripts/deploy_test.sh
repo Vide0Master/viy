@@ -6,22 +6,36 @@ fail() {
 	echo "deploy_test.sh: $*" >&2
 	exit 1
 }
-# A filled-in example would be accepted as is and written into every agent config.
-grep -qx 'VIY_PUBLIC_ADDRESS=' deploy/aggregator/.env.example ||
-	fail ".env.example must leave VIY_PUBLIC_ADDRESS empty, so Compose refuses an unedited copy"
-
-# Channel tags must move only after everything else a release needs has been built.
-publish=.github/workflows/publish.yml
-line() { grep -n -- "$1" "$publish" | head -n 1 | cut -d: -f1; }
-push=$(line 'docker/build-push-action@')
-for step in 'name: Archives' 'name: Changelog' 'name: Release notes'; do
-	[ "$(line "$step")" -lt "$push" ] || fail "\"$step\" must run before the images are pushed"
+# A filled-in example would be accepted as is.
+for key in VIY_UID VIY_GID VIY_PUBLIC_ADDRESS VIY_SERVER VIY_TOKEN VIY_FINGERPRINT; do
+	grep -qx "$key=" .env.example || fail ".env.example must leave $key empty"
 done
 
-# The changelog is embedded into the aggregator, so it must exist before anything is built.
-changelog=internal/aggregator/updates/changelog/CHANGELOG.md
-[ "$(line 'name: Changelog')" -lt "$(line 'name: Archives')" ] || fail '"name: Changelog" must run before "name: Archives"'
-grep -q -- "OUTPUT: $changelog" "$publish" || fail "git-cliff must write $changelog"
-grep -q -- "cp $changelog dist/" "$publish" || fail "the release must still carry CHANGELOG.md"
-git check-ignore -q "$changelog" || fail "$changelog is generated and must be ignored by git"
+# Each template is copied to docker-compose.yml in the root and builds from there.
+for compose in deploy/aggregator.yml deploy/agent.yml deploy/all.yml; do
+	if grep -q 'image:' "$compose"; then fail "$compose must build from the clone, not name an image"; fi
+	builds=$(grep -cx '      context: \.' "$compose") || fail "$compose does not build from the repository root"
+	[ "$(grep -cF 'VERSION: ${VIY_VERSION:-dev}' "$compose")" -eq "$builds" ] || fail "every build in $compose needs the version"
+	[ "$(grep -cx '        max-size: 10m' "$compose")" -eq "$builds" ] || fail "every service in $compose must limit its log to 10 MB"
+done
+for compose in deploy/aggregator.yml deploy/all.yml; do
+	grep -qF 'source: ./data' "$compose" || fail "$compose must keep the data in ./data"
+done
+
+# Filled-in copies and the data stay out of git and out of the build context.
+for compose in deploy/agent.yml deploy/all.yml; do
+	grep -qF 'source: ./agent-data' "$compose" || fail "$compose must keep the agent settings in ./agent-data"
+done
+
+for path in docker-compose.yml .env data/viy.db agent-data/agent.yaml; do
+	git check-ignore -q "$path" || fail "$path is not ignored by git"
+done
+if git check-ignore -q .env.example; then fail ".env.example is ignored"; fi
+for dir in data agent-data; do
+	grep -qx "$dir" .dockerignore || fail "$dir must stay out of the build context"
+done
+
+# The changelog is written by hand and embedded into the aggregator.
+[ -f CHANGELOG.md ] || fail "CHANGELOG.md is missing"
+grep -qx 'COPY CHANGELOG.md internal/aggregator/updates/changelog/' Dockerfile || fail "the image must embed CHANGELOG.md"
 echo ok
