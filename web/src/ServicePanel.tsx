@@ -95,9 +95,15 @@ export function ServicePanel({ language, service, config, agents, live, onClose,
   )
 
   const hidden = config.statuses.filter((s) => s.internal)
-  const summary = (c: Check) => {
-    const last = live.find((s) => s.id === c.id)?.last
-    return last ? (last.ok ? t.passed : t.failed) : t.noResult
+  // What a row shows of its check: its status, or already the failure that has not yet repeated enough to be one.
+  const seen = (c: Check) => {
+    const state = live.find((s) => s.id === c.id)
+    if (!state?.last) return undefined
+    const status = config.statuses.find((s) => s.id === state.status)
+    if (status && status.effect !== 'ok') return { status, trouble: true }
+    if (state.last.ok) return { status: status ?? config.statuses.find((s) => s.builtin === 'nodata'), trouble: false }
+    const down = config.statuses.find((s) => s.builtin === 'down')
+    return { status: down && { ...down, name: t.failed, translations: undefined }, trouble: true }
   }
 
   return (
@@ -146,15 +152,19 @@ export function ServicePanel({ language, service, config, agents, live, onClose,
                   {hint('rule')}
                 </div>
               )}
-              {draft.checks.map((c, i) => (
-                <section key={c.id ?? `new-${i}`} className="min-w-0 flex-none rounded-xl border border-slate-200">
+              {draft.checks.map((c, i) => {
+                const now = seen(c)
+                const color = now?.trouble ? now.status?.color : undefined
+                return (
+                <section key={c.id ?? `new-${i}`} className="min-w-0 flex-none rounded-xl border border-slate-200"
+                  style={color ? { borderColor: `${color}99`, backgroundImage: `linear-gradient(100deg, ${color}2e, ${color}0a)` } : undefined}>
                   <button type="button" className="flex w-full cursor-pointer items-center gap-2 p-3 text-left" aria-expanded={shown === i}
                     onClick={() => setShown(shown === i ? -1 : i)}>
                     <ChevronIcon open={shown === i} />
                     <span className="font-semibold uppercase">{c.type}</span>
                     <span className="min-w-0 flex-1 truncate font-mono text-sm">{c.target}</span>
                     {c.internal && <span className="rounded-full bg-slate-500/15 px-2 py-0.5 text-xs">{t.visibility.internal}</span>}
-                    <span className="text-sm text-slate-500">{summary(c)}</span>
+                    {now ? <span className="flex-none text-sm"><StatusBadge status={now.status} language={language} /></span> : <span className="text-sm text-slate-500">{t.noResult}</span>}
                   </button>
                   {shown === i && (
                     <div className="flex min-w-0 flex-col gap-3 border-t border-slate-200 p-3">
@@ -165,7 +175,8 @@ export function ServicePanel({ language, service, config, agents, live, onClose,
                     </div>
                   )}
                 </section>
-              ))}
+                )
+              })}
               {hint('checks')}
               <button type="button" className="button-quiet self-start"
                 onClick={() => { setShown(draft.checks.length); set({ checks: [...draft.checks, newCheck(agents[0]?.Name)] }) }}>{t.addCheck}</button>
