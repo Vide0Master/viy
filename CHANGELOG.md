@@ -2,6 +2,14 @@
 
 Written by hand: what an owner of a running Viy would notice. Newest first.
 
+## 0.2.3 — 2026-12-09
+
+- The incidents tab is rebuilt: incidents, maintenance and templates apart, forms in a window, an incident's updates as a line of stages, finished ones folded to one row.
+- Templates for incidents and maintenance fill the form of a new one.
+- Incidents have a new first stage, "Reported", for a trouble someone told of before anyone has looked into it. A new incident starts there.
+- The text of an incident's update is corrected with a pencil after it.
+- Endless text is refused or cut where it was still taken: check addresses, a DNS server, an aggregator address, lists of response codes, and what an agent says about itself and its failures.
+
 ## 0.2.2 — 2026-12-09
 
 - Groups on the main page open and fold smoothly.

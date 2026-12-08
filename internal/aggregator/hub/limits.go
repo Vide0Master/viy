@@ -12,6 +12,8 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/peer"
 	"google.golang.org/grpc/status"
+
+	viyv1 "github.com/Vide0Master/viy/gen/viy/v1"
 )
 
 const (
@@ -27,6 +29,40 @@ var (
 	errFlood   = status.Error(codes.ResourceExhausted, "too many messages; this key is put aside for a while")
 	errAddress = status.Error(codes.PermissionDenied, "this key is bound to another address")
 )
+
+// An agent's words are shown to people, so none of them is endless.
+func cut(s string, runes int) string {
+	n := 0
+	for i := range s {
+		if n == runes {
+			return s[:i]
+		}
+		n++
+	}
+	return s
+}
+
+func cutModules(list []string) []string {
+	list = list[:min(len(list), 8)]
+	for i := range list {
+		list[i] = cut(list[i], 32)
+	}
+	return list
+}
+
+func cutState(state *viyv1.SettingsState) {
+	if state == nil {
+		return
+	}
+	state.Error, state.Modules = cut(state.Error, 500), cutModules(state.Modules)
+	if s := state.Settings; s != nil {
+		s.Server, s.Fingerprint = cut(s.Server, 260), cut(s.Fingerprint, 100)
+		s.DockerExclude = s.DockerExclude[:min(len(s.DockerExclude), 100)]
+		for i := range s.DockerExclude {
+			s.DockerExclude[i] = cut(s.DockerExclude[i], 128)
+		}
+	}
+}
 
 type bucket struct {
 	left float64

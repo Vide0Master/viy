@@ -20,15 +20,15 @@ type words struct {
 var languages = map[string]words{
 	"en": {"incident", "maintenance", "Confirm", "Confirm that you want to follow it by mail.", "If you did not ask for this, ignore the letter: nothing more will come.",
 		"Open the status page", "Unsubscribe", "You get this because you follow this event.", "Starts", "Until", "until finished",
-		map[string]string{"investigating": "Investigating", "identified": "Cause found", "monitoring": "Monitoring", "resolved": "Resolved",
+		map[string]string{"reported": "Reported", "investigating": "Investigating", "identified": "Cause found", "monitoring": "Monitoring", "resolved": "Resolved",
 			"started": "Work has started", "moved": "The time has changed", "message": "News", "finished": "Work is finished", "cancelled": "Cancelled"}},
 	"uk": {"інцидент", "обслуговування", "Підтвердити", "Підтвердіть, що хочете стежити за цим поштою.", "Якщо ви цього не просили, не зважайте на лист: більше нічого не надійде.",
 		"Відкрити сторінку стану", "Відписатися", "Ви отримали цей лист, бо стежите за цією подією.", "Початок", "До", "до завершення",
-		map[string]string{"investigating": "Розслідуємо", "identified": "Причину знайдено", "monitoring": "Спостерігаємо", "resolved": "Вирішено",
+		map[string]string{"reported": "Повідомлено", "investigating": "Розслідуємо", "identified": "Причину знайдено", "monitoring": "Спостерігаємо", "resolved": "Вирішено",
 			"started": "Роботи почалися", "moved": "Терміни змінилися", "message": "Повідомлення", "finished": "Роботи завершено", "cancelled": "Скасовано"}},
 	"ru": {"инцидент", "техобслуживание", "Подтвердить", "Подтвердите, что хотите следить за этим по почте.", "Если вы этого не просили, не обращайте внимания на письмо: больше ничего не придёт.",
 		"Открыть страницу статуса", "Отписаться", "Вы получили это письмо, потому что следите за этим событием.", "Начало", "До", "до завершения",
-		map[string]string{"investigating": "Расследуем", "identified": "Причина найдена", "monitoring": "Наблюдаем", "resolved": "Решён",
+		map[string]string{"reported": "Сообщено", "investigating": "Расследуем", "identified": "Причина найдена", "monitoring": "Наблюдаем", "resolved": "Решён",
 			"started": "Работы начались", "moved": "Сроки изменились", "message": "Сообщение", "finished": "Работы завершены", "cancelled": "Отменено"}},
 }
 
@@ -41,7 +41,7 @@ func spoken(language string) words {
 
 // The colour of the mark beside a heading.
 var marks = map[string]template.CSS{
-	"investigating": "#ea580c", "identified": "#ea580c", "monitoring": "#2563eb", "resolved": "#16a34a",
+	"reported": "#ea580c", "investigating": "#ea580c", "identified": "#ea580c", "monitoring": "#2563eb", "resolved": "#16a34a",
 	"started": "#2563eb", "moved": "#ea580c", "message": "#2563eb", "finished": "#16a34a", "cancelled": "#64748b",
 }
 

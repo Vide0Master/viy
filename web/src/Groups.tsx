@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useState, type FormEvent, type ReactNode } from 'react'
 import { ApiError, errorCode, request, type ErrorCode, type Group, type Status } from './api'
 import { languages, type Language, type Strings } from './i18n'
 import { statusName } from './StatusBadge'
@@ -6,8 +6,11 @@ import { statusName } from './StatusBadge'
 export type Act = (action: () => Promise<unknown>) => Promise<void>
 
 /** A delete button that asks first. */
-export function ConfirmButton({ t, label, question, onYes }: { t: Strings; label: string; question: string; onYes: () => void }) {
+export function ConfirmButton({ t, label, question, onYes, icon }: { t: Strings; label: string; question: string; onYes: () => void; icon?: ReactNode }) {
   const [asking, setAsking] = useState(false)
+  if (!asking && icon) return (
+    <button type="button" className="shrink-0 cursor-pointer rounded-full p-1.5 text-slate-500 transition hover:bg-red-600/12 hover:text-red-700" aria-label={label} title={label} onClick={() => setAsking(true)}>{icon}</button>
+  )
   if (!asking) return <button type="button" className={label === t.remove ? 'button-remove' : 'button-quiet'} onClick={() => setAsking(true)}>{label}</button>
   return (
     <span className="flex basis-full flex-wrap items-center gap-2">

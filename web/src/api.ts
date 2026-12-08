@@ -42,7 +42,7 @@ export type PublicPage = {
   subscriptions: boolean
   push?: string
 }
-export type Stage = 'investigating' | 'identified' | 'monitoring' | 'resolved'
+export type Stage = 'reported' | 'investigating' | 'identified' | 'monitoring' | 'resolved'
 export type IncidentUpdate = { id?: number; at: number; stage: Stage; text: string } // id only in the panel
 // A service an incident or maintenance names, with what draws its small card.
 export type Affecting = Named & { id: number; page?: boolean; to?: string; logo?: string; logoDark?: string }
@@ -52,7 +52,8 @@ export type PublicMaintenance = { id: number; title?: string; description: strin
 export type Affected = { id: number; status: number }
 export type Deadline = { at: number; message: string }
 export type Maintenance = { id: number; title: string; description: string; start: number; end: number; notice: number; deadlines: Deadline[]; finished: boolean; services: Affected[] }
-export type AdminIncidents = { incidents: { id: number; title: string; services: Affected[]; updates: IncidentUpdate[] }[]; maintenance: Maintenance[]; followers?: Record<string, number> }
+export type Template = { id: number; kind: 'incident' | 'maintenance'; title: string; services: Affected[]; stage?: Stage; text?: string; description?: string; duration?: number; notice?: number }
+export type AdminIncidents = { templates: Template[]; incidents: { id: number; title: string; services: Affected[]; updates: IncidentUpdate[] }[]; maintenance: Maintenance[]; followers?: Record<string, number> }
 export type Uptime = { uptime: number | null; days: DayTotals[] }
 export type PublicHistory = { pageDays: number; services: Record<string, Uptime>; statuses: StatusLook[] }
 export type PublicService = Uptime & Named & { incidents: PublicIncident[]; notices: PublicMaintenance[]; subscriptions: boolean; push?: string; logo?: string; logoDark?: string; status: number; statuses: StatusLook[]; points: Point[]; events: { at: number; status: number }[]; maintenance?: boolean }
