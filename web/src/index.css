@@ -7,6 +7,11 @@
   --color-accent: #1447e6;
   --color-on-accent: #ffffff;
   --color-accent-ink: #1447e6;
+  --color-slate-200: #d2dae6;
+  --color-slate-300: #b4c0d1;
+  /* Captions are small and grey: a size up and a shade darker than the stock ones, to be read with ease. */
+  --text-xs: 0.8125rem;
+  --color-slate-500: #4b5a70;
 }
 
 body {
@@ -32,9 +37,9 @@ html.dark {
   --color-card: #161d2d;
   --color-slate-50: #1d2538;
   --color-slate-100: #273149;
-  --color-slate-200: #2c374e;
-  --color-slate-300: #475569;
-  --color-slate-500: #94a3b8;
+  --color-slate-200: #3a4761;
+  --color-slate-300: #56677f;
+  --color-slate-500: #b3c0d4;
   --color-blue-50: #172554;
   --color-blue-300: #1e40af;
   --color-orange-50: #3b1a0a;
@@ -51,13 +56,16 @@ html.dark .text-green-700 { color: #4ade80; }
 
 main a.underline { color: var(--color-accent-ink); }
 
+/* The gutter is kept even without a scrollbar, so nothing moves when one appears. */
+html { scrollbar-color: var(--color-accent) transparent; scrollbar-gutter: stable; }
+
 @layer components {
   /* Data lies on solid cards; only what floats above the page is glass. */
   .card, .panels > * {
-    @apply rounded-2xl bg-card shadow-sm ring-1 ring-slate-900/6;
+    @apply rounded-2xl bg-card shadow-sm ring-1 ring-slate-900/14;
   }
   .glass {
-    @apply bg-card/65 shadow-lg ring-1 shadow-slate-900/8 ring-slate-900/8 backdrop-blur-xl backdrop-saturate-180;
+    @apply bg-card/65 shadow-lg ring-1 shadow-slate-900/8 ring-slate-900/16 backdrop-blur-xl backdrop-saturate-180;
   }
   .panels > * {
     @apply p-5;
@@ -130,33 +138,27 @@ dialog.full {
   }
 }
 
-/* A service's picture behind its row. */
+/* The light of a service's logo, from the left of its row. */
 .arted > :not(.art) { position: relative; }
-.arted:has(> .art) > :not(.art) { text-shadow: 0 0 8px var(--color-card); }
 .art { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 ul:first-child > li:first-child > .art { border-radius: 1rem 1rem 0 0; }
 ul > li:last-child > .art { border-bottom-left-radius: 1rem; border-bottom-right-radius: 1rem; }
-.card > .art { border-radius: inherit; }
-.art img { position: absolute; }
-.art-logo img { top: 50%; translate: 0 -50%; object-fit: contain; }
-.art-logo .art-haze { width: 15rem; max-width: none; height: 15rem; filter: blur(38px) saturate(160%); opacity: 0.5; }
-.art-logo .art-sharp { width: 4.125rem; height: 4.125rem; opacity: 0.5; }
-.art-logo.art-left .art-haze { left: -5rem; }
-.art-logo.art-left .art-sharp { left: 0.875rem; }
-.art-logo.art-right .art-haze { right: -5rem; }
-.art-logo.art-right .art-sharp { right: 0.875rem; }
-.art-banner img { object-fit: cover; }
-.art-banner .art-haze { top: -30px; left: -30px; width: calc(100% + 60px); max-width: none; height: calc(100% + 60px); filter: blur(30px); opacity: 0.28; }
-.art-banner .art-sharp { top: 0; width: 45%; height: 100%; opacity: 0.5; }
-.art-banner.art-left .art-sharp { left: 0; mask-image: linear-gradient(to right, #000 30%, transparent); }
-.art-banner.art-right .art-sharp { right: 0; mask-image: linear-gradient(to left, #000 30%, transparent); }
-.art-banner.art-center .art-sharp { left: 27.5%; mask-image: linear-gradient(to right, transparent, #000 30%, #000 70%, transparent); }
+.card > .art, .chip > .art { border-radius: inherit; }
+.art-haze { position: absolute; top: 50%; left: -5rem; translate: 0 -50%; width: 15rem; max-width: none; height: 15rem; filter: blur(38px) saturate(160%); opacity: 0.4; }
 @media (prefers-reduced-motion: no-preference) {
-  .art-sharp, .art-haze { transition: opacity 0.3s, scale 0.4s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  .art-haze { transition: opacity 0.3s; }
 }
-.arted:hover .art-sharp { opacity: 0.75; }
-.arted:hover .art-logo .art-sharp { scale: 1.08; }
-.arted:hover .art-logo .art-haze { opacity: 0.7; }
+.arted:hover .art-haze { opacity: 0.6; }
+/* A caption lying on the light; unset, it keeps the grey around it. */
+.lit { color: var(--lit-light, inherit); }
+.arted:hover .lit { color: var(--lit-light-hover, inherit); }
+html.dark .lit { color: var(--lit-dark, inherit); }
+html.dark .arted:hover .lit { color: var(--lit-dark-hover, inherit); }
+
+progress { appearance: none; border: 0; border-radius: 99px; overflow: hidden; background: color-mix(in srgb, var(--color-slate-500) 25%, transparent); }
+progress::-webkit-progress-bar { background: transparent; }
+progress::-webkit-progress-value { background: var(--color-accent); }
+progress::-moz-progress-bar { background: var(--color-accent); }
 
 /* The logo made for the dark theme, where there is one. */
 .only-dark,
@@ -165,7 +167,7 @@ html.dark .only-dark { display: block; }
 
 html.dark .card,
 html.dark .panels > *,
-html.dark .glass { --tw-ring-color: rgb(255 255 255 / 0.08); }
+html.dark .glass { --tw-ring-color: rgb(255 255 255 / 0.17); }
 
 /* What opens, arrives. */
 @media (prefers-reduced-motion: no-preference) {
@@ -194,6 +196,7 @@ html.dark .glass { --tw-ring-color: rgb(255 255 255 / 0.08); }
 .big li + li .day-text { border-top: 1px solid var(--color-slate-200); }
 @media (prefers-reduced-motion: no-preference) {
   .day-pop { transition: opacity 0.16s ease, transform 0.16s ease, visibility 0.16s; }
+  .day-pop[data-slide] { transition: opacity 0.16s ease, transform 0.16s ease, visibility 0.16s, left 0.25s cubic-bezier(.2,.8,.2,1), translate 0.25s cubic-bezier(.2,.8,.2,1); }
 }
 @media (prefers-reduced-transparency: reduce) {
   .glass { background-color: var(--color-card); backdrop-filter: none; }

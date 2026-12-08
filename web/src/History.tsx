@@ -6,7 +6,7 @@ import { Chart, SpanPicker, type Span } from './Chart'
 import { DayBars } from './DayBars'
 import { IncidentCard } from './Incidents'
 import { languages, type Language } from './i18n'
-import { ServiceArt } from './ServiceArt'
+import { ServiceGlow, ServiceName } from './ServiceArt'
 import { groupByDay, type Point, named } from './rules'
 import { maintenanceLook, StatusBadge, statusName } from './StatusBadge'
 
@@ -59,8 +59,8 @@ export function ServicePage({ language }: { language: Language }) {
       {data && (
         <>
           <div className="card arted relative flex flex-wrap items-center gap-3 px-4 py-4">
-            <ServiceArt service={{ ...data, id: Number(id) }} />
-            <h1 className="min-w-0 flex-1 text-xl font-semibold break-words">{named(data, language)}</h1>
+            <ServiceGlow service={{ ...data, id: Number(id) }} />
+            <h1 className="min-w-0 flex-1 text-xl font-semibold break-words"><ServiceName service={{ ...data, id: Number(id) }}>{named(data, language)}</ServiceName></h1>
             <StatusBadge status={look(data.status)} language={language} />
           </div>
           <Chart t={t} locale={language} points={data.points} span={span} unit={t.ms} label={t.history.responseTime} />
@@ -133,7 +133,7 @@ export function ServiceHistoryPage({ id, language, onSessionLost }: { id: string
       <SpanPicker t={t} value={span} onChange={setSpan} />
       {data && (
         <>
-          <h1 className="text-xl font-semibold break-words">{named(data, language)}</h1>
+          <h1 className="text-xl font-semibold break-words"><ServiceName service={{ ...data, id: Number(id) }}>{named(data, language)}</ServiceName></h1>
           <DayBars language={language} statuses={data.statuses} days={data.days} uptime={data.uptime} />
           {data.checks.map((c) => (
             <Chart key={c.id} t={t} locale={language} points={c.points} span={span} unit={t.ms} label={`${c.type.toUpperCase()} ${c.target} · ${c.agent || t.noAgent}`} />

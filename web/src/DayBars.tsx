@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent, type PointerEvent } from 'react'
 import { flushSync } from 'react-dom'
 import type { StatusLook } from './api'
 import { share } from './Chart'
 import { languages, type Language } from './i18n'
-import { daySpans, dayUptime, type DayTotals, type Part } from './rules'
+import { daySpans, dayUptime, dayWorst, lift, spanUptime, type DayTotals, type Part } from './rules'
 import { maintenanceLook, statusName } from './StatusBadge'
 
 const unknown = 'var(--color-slate-200)'
@@ -36,17 +36,34 @@ function morph(pop: HTMLElement, change: () => void) {
   pop.animate([{ width: `${was.w}px`, height: `${was.h}px` }, { width: `${now.w}px`, height: `${now.h}px` }], ease)
 }
 
+const narrow = matchMedia('(max-width: 639px)')
+const watchNarrow = (changed: () => void) => {
+  narrow.addEventListener('change', changed)
+  return () => narrow.removeEventListener('change', changed)
+}
+
+type Props = { language: Language; statuses: StatusLook[]; days: DayTotals[]; uptime: number | null }
+
+/** On a phone three months of bars are too thin to touch, so it gets one. */
+export function DayBars({ days, uptime, ...rest }: Props) {
+  const short = useSyncExternalStore(watchNarrow, () => narrow.matches) && days.length > 30
+  const shown = short ? days.slice(-30) : days
+  return <Bars key={shown.length} {...rest} days={shown} uptime={short ? spanUptime(shown) : uptime} />
+}
+
 /**
- * One bar per day, its colours running top to bottom through the day. A card says when each lasted for the
+ * One bar per day, in the colour of the worst status it saw. A card says when each lasted for the
  * bar under the pointer or picked by the arrow keys; a click or Enter grows it to say what happened.
  */
-export function DayBars({ language, statuses, days, uptime }: { language: Language; statuses: StatusLook[]; days: DayTotals[]; uptime: number | null }) {
+function Bars({ language, statuses, days, uptime }: Props) {
   const t = languages[language]
   const h = t.history
   // The day stays chosen while its card fades out.
   const [at, setAt] = useState<number>()
   const [view, setView] = useState<'hidden' | 'small' | 'big'>('hidden')
   const [above, setAbove] = useState(false)
+  // An open card slides to the next bar; one that opens appears in place.
+  const [slide, setSlide] = useState(false)
   const root = useRef<HTMLDivElement>(null)
   const pop = useRef<HTMLDivElement>(null)
   const day = at === undefined ? undefined : days[at]
@@ -60,12 +77,21 @@ export function DayBars({ language, statuses, days, uptime }: { language: Langua
     // The side is picked at once so that the large card will fit there too.
     const box = root.current!.getBoundingClientRect()
     setAbove(innerHeight - box.bottom <= 360 && box.top >= 360)
+    setSlide(view !== 'hidden')
     setAt(i)
     setView('small')
   }
   const grow = (i: number) => {
     flushSync(() => show(i))
     morph(pop.current!, () => setView('big'))
+  }
+  // The large card stays large on its way, and flows into its new size.
+  const move = (i: number) => {
+    const node = pop.current!
+    const was = { width: `${node.offsetWidth}px`, height: `${node.offsetHeight}px` }
+    flushSync(() => { setSlide(true); setAt(i) })
+    if (!node.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    node.animate([was, { width: `${node.offsetWidth}px`, height: `${node.offsetHeight}px` }], ease)
   }
   const close = () => setView('hidden')
   const hover = (e: PointerEvent<HTMLDivElement>) => { if (!big) show(indexAt(e)) }
@@ -79,7 +105,7 @@ export function DayBars({ language, statuses, days, uptime }: { language: Langua
     if (!by) return
     e.preventDefault()
     const next = Math.max(0, Math.min(days.length - 1, (view === 'hidden' ? days.length : at!) + by))
-    if (big) grow(next)
+    if (big) move(next)
     else show(next)
   }
 
@@ -96,24 +122,23 @@ export function DayBars({ language, statuses, days, uptime }: { language: Langua
   }, [big])
 
   const look = (id: number) => (id === maintenanceLook.id ? maintenanceLook : statuses.find((s) => s.id === id))
-  const color = (p: Part) => look(p.status)?.color ?? unknown
+  const color = (id: number) => look(id)?.color ?? unknown
   const name = (p: Part) => { const s = look(p.status); return s ? statusName(s, language) : t.statusNames.nodata }
 
   return (
     <div className="flex flex-col gap-1">
       <div ref={root} className="relative">
         <div role="group" tabIndex={0} aria-label={`${days.length} ${h.days}. ${h.uptime}: ${share(uptime) || h.noData}`} className="flex h-8 cursor-pointer touch-pan-y gap-px rounded-sm"
-          onPointerMove={hover} onPointerDown={hover} onClick={(e) => { const i = indexAt(e); if (big && i === at) close(); else grow(i) }}
+          onPointerMove={hover} onPointerDown={hover} onClick={(e) => { const i = indexAt(e); if (!big) grow(i); else if (i === at) close(); else move(i) }}
           onKeyDown={key} onBlur={() => { if (!big) close() }}
           // A finger leaves as soon as it lifts; its card stays until something else is touched.
           onPointerLeave={(e) => { if (e.pointerType === 'mouse' && !big) close() }}>
           {days.map((d, i) => (
-            <span key={d.date} className={`flex min-w-0 flex-1 flex-col overflow-hidden rounded-sm bg-slate-200 transition ${i === at && view !== 'hidden' ? 'scale-y-125' : ''}`}>
-              {daySpans(d.parts).map((p) => <i key={p.from} className="min-h-[3px]" style={{ flex: `${p.to - p.from} 0 0`, background: color(p) }} />)}
-            </span>
+            <span key={d.date} className="min-w-0 flex-1 rounded-sm motion-safe:transition-[scale] motion-safe:duration-[60ms] motion-safe:ease-out"
+              style={{ background: color(dayWorst(d.parts, statuses)), scale: view === 'hidden' || at === undefined ? undefined : `1 ${lift(i - at)}` }} />
           ))}
         </div>
-        <div ref={pop} role="status" data-open={view === 'hidden' ? undefined : true}
+        <div ref={pop} role="status" data-open={view === 'hidden' ? undefined : true} data-slide={slide || undefined}
           className={`day-pop glass absolute z-20 w-max max-w-full overflow-hidden rounded-2xl bg-card/90 px-3.5 py-2.5 text-sm ${big ? 'big' : ''} ${above ? 'bottom-full mb-2.5' : 'top-full mt-2.5'}`}
           // The card slides from hanging right of the first bar to left of the last, so it never leaves the row.
           style={day && { left: `${((at! + 0.5) / days.length) * 100}%`, translate: `-${((at! + 0.5) / days.length) * 100}%` }}>
@@ -121,7 +146,7 @@ export function DayBars({ language, statuses, days, uptime }: { language: Langua
         </div>
       </div>
       <div className="flex justify-between text-xs text-slate-500">
-        <span>{days.length} {h.days}</span>
+        <span className="lit">{days.length} {h.days}</span>
         <span>{uptime === null ? h.noData : `${h.uptime} ${share(uptime)}`}</span>
       </div>
     </div>
@@ -129,7 +154,7 @@ export function DayBars({ language, statuses, days, uptime }: { language: Langua
 }
 
 function DayCard({ language, day, big, color, name, look, onClose }: {
-  language: Language; day: DayTotals; big: boolean; color: (p: Part) => string; name: (p: Part) => string; look: (id: number) => StatusLook | undefined; onClose: () => void
+  language: Language; day: DayTotals; big: boolean; color: (id: number) => string; name: (p: Part) => string; look: (id: number) => StatusLook | undefined; onClose: () => void
 }) {
   const t = languages[language]
   const h = t.history
@@ -158,7 +183,7 @@ function DayCard({ language, day, big, color, name, look, onClose }: {
       <ul className="day-items flex flex-col">
         {parts.map((p, i) => (
           <li key={p.from} className="grid grid-cols-[10px_1fr] gap-x-2.5" style={{ flex: `${p.to - p.from} 0 auto` }}>
-            <span aria-hidden="true" className="day-seg" style={{ background: color(p) }} />
+            <span aria-hidden="true" className="day-seg" style={{ background: color(p.status) }} />
             <div className="day-text whitespace-nowrap tabular-nums">
               <div className={big ? 'font-semibold' : ''}>
                 {p.from === 0 && p.to >= 86400 ? h.allDay : `${clock(p.from)} – ${clock(p.to)}`}

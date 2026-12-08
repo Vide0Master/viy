@@ -104,7 +104,7 @@ A service's name can have its own text for English, Ukrainian and Russian (the s
 
 They are off. To turn them on for an agent in Docker: set `VIY_DOCKER=true` and `VIY_DOCKER_GID` in `.env` (or allow Docker in the agent's settings at `/admin`), and uncomment the two lines in `docker-compose.yml` that add the group and mount the socket. Whoever can use that socket controls the whole server; the agent only reads container state.
 
-A service can have a picture behind its row: a logo (square) or a banner (4:1), on the left or right, a banner also in the centre, with an optional variant for the dark theme. Set it in the settings of the service.
+A service can have a logo (square) before its name, with an optional variant for the dark theme; its colours light the row from the left. Set it in the settings of the service.
 
 ## Appearance
 
@@ -114,7 +114,7 @@ Behind a reverse proxy, allow request bodies of 64 MB (`client_max_body_size` in
 
 ## History
 
-Visitors see uptime bars for 30, 60 or 90 days (chosen under "History" at `/admin`) and, per service, a graph of the response time for 5 minutes to 90 days. A service can be set to show its status only. Every result is kept for 5 minutes, one point a minute for an hour, and one point an hour for as many days as set there. Once an hour everything older than that is deleted: the hours, the status changes (the last one of each service before that edge stays), resolved incidents with their updates, ended maintenance and the copies made before a restore. Open incidents stay until resolved. The finer points live in memory and are saved to `data/history.gob` on a normal stop. After a restart services show "No data" until new results arrive. Uptime is the share of known time a service was not down; days are counted in UTC. Each bar is coloured by the statuses of its day; point at it for the times, click it (or press Enter) for what happened.
+Visitors see uptime bars for 30, 60 or 90 days (chosen under "History" at `/admin`; a phone shows 30) and, per service, a graph of the response time for 5 minutes to 90 days. A service can be set to show its status only. Every result is kept for 5 minutes, one point a minute for an hour, and one point an hour for as many days as set there. Once an hour everything older than that is deleted: the hours, the status changes (the last one of each service before that edge stays), resolved incidents with their updates, ended maintenance and the copies made before a restore. Open incidents stay until resolved. The finer points live in memory and are saved to `data/history.gob` on a normal stop. After a restart services show "No data" until new results arrive. Uptime is the share of known time a service was not down; days are counted in UTC. Each bar has the colour of the worst status of its day (worst by the order on the "Statuses" tab; maintenance shows only on a day with nothing else); point at it for the times, click it (or press Enter) for what happened.
 
 `/events` lists past status changes and resolved incidents.
 
@@ -122,7 +122,7 @@ Visitors see uptime bars for 30, 60 or 90 days (chosen under "History" at `/admi
 
 An incident has a title, affected services and a series of updates; its latest update gives the stage. Unresolved incidents are shown under the banner. For each service choose the status it shows until the incident is resolved, or leave it "By checks".
 
-Maintenance has a description, a start, services with a status each ("On maintenance" unless you choose another) and deadlines. The page shows the first deadline; once it passes, the next one with its message; after the last one the maintenance ends. Without deadlines it lasts until you press "Finish now". Maintenance does not count against uptime; a status set by an incident or by hand does.
+Maintenance has a description, a start, services with a status each ("On maintenance" unless you choose another) and deadlines. The page shows the first deadline; once it passes, the next one with its message; after the last one the maintenance ends. Without deadlines it lasts until you press "Finish now". "Show on the main page" holds the announcement back until a chosen time before the start. The main page counts what is going on in its status banner and shows the cards below the services. Maintenance does not count against uptime; a status set by an incident or by hand does.
 
 While an incident or maintenance holds a status, Telegram says nothing about the service; what is still broken afterwards is reported then. If several apply, an incident wins over maintenance (the worst of several incidents), and both win over a status set by hand. Titles and texts are shown to visitors as typed, in one language. The text of an incident update and of a deadline message also appears in the history of the day.
 

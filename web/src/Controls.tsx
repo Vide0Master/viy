@@ -8,7 +8,7 @@ export function Segmented<T extends string>({ label, value, options, onChange }:
     <div role="group" aria-label={label} className="inline-flex max-w-full flex-wrap self-start rounded-3xl bg-slate-500/12 p-0.5">
       {options.map(([v, text]) => (
         <button key={v} type="button" aria-pressed={v === value} onClick={() => onChange(v)}
-          className="cursor-pointer rounded-3xl px-3.5 py-1.5 text-sm transition aria-pressed:bg-card aria-pressed:font-semibold aria-pressed:shadow">{text}</button>
+          className="cursor-pointer rounded-3xl px-3.5 py-1.5 text-sm transition aria-pressed:bg-card aria-pressed:font-semibold aria-pressed:shadow aria-pressed:ring-1 aria-pressed:ring-slate-300">{text}</button>
       ))}
     </div>
   )

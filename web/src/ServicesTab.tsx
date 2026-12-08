@@ -9,7 +9,7 @@ import { dragAccessibility, useDragItem, useDragSensors } from './Drag'
 import { GroupPanel, type Act } from './Groups'
 import { ChevronIcon, GearIcon } from './Icons'
 import { languages, type Language } from './i18n'
-import { ServiceArt } from './ServiceArt'
+import { ServiceGlow, ServiceName } from './ServiceArt'
 import { flat, moveService, named, placeOf, reordered, type Shelf } from './rules'
 import { StatusBadge, statusName } from './StatusBadge'
 
@@ -188,10 +188,10 @@ function ServiceRow({ language, service, status, state, statuses, act, onEdit }:
   const { setNodeRef, style, lifted, handle } = useDragItem(t, `s:${service.id}`, named(service, language))
   return (
     <li ref={setNodeRef} style={style} className={`${row} ${lifted}`}>
-      <ServiceArt service={service} />
+      <ServiceGlow service={service} />
       {handle}
       <div className="min-w-0 flex-1">
-        <Link className="font-medium break-words hover:underline" to={`/admin/services/${service.id}`}>{named(service, language)}</Link>
+        <Link className="font-medium break-words hover:underline" to={`/admin/services/${service.id}`}><ServiceName service={service}>{named(service, language)}</ServiceName></Link>
         {service.checks.some((c) => !c.agent) && <div className="text-sm text-orange-700">{t.noAgentMark}</div>}
         {state?.source && <div className="text-sm text-slate-500">{t.manual.sources[state.source]}</div>}
       </div>

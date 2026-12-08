@@ -2,9 +2,18 @@
 
 Written by hand: what an owner of a running Viy would notice. Newest first.
 
-## Unreleased
+## 0.1.0 — 2026-12-08
 
-- A service's picture lies behind its row, as a logo or a banner, on the left, right or (a banner) in the centre. Pictures uploaded earlier stay as logos on the left.
+- Active incidents and maintenance are counted in the status banner; their cards moved below the services.
+- Maintenance can be announced on the main page only a chosen time before it starts.
+- The chosen period of a graph stands out.
+- Small grey captions are larger and easier to read, and the one lying on the light of a logo turns dark or white where grey would be lost.
+- On a phone the uptime bars show the last 30 days, and a long title no longer pushes the header buttons to a second line.
+- A service's logo stands before its name and lights its row from the left. Incidents and maintenance show their services as small cards with the logos, count how long an incident lasts and how long until maintenance starts or ends. The page is a little wider. Row banners are gone; a picture uploaded earlier is a logo.
+- Outlines of cards and lines between rows are easier to see in both themes.
+- A day bar is one colour, that of the worst status of the day; its card still tells the day by the hour.
+- Day bars rise in a spike around the one pointed at, and the card of a day slides from bar to bar.
+- Scrollbars take the accent colour, and the page no longer shifts when one appears.
 - Choosing a file (pictures and the configuration) takes the whole screen, and the file can be dropped on it.
 - Switches instead of tick boxes, and own number fields, sliders, colour picker and calendar.
 - Fixed: a new service picture reaches the public page at once.

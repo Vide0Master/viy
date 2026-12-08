@@ -1,4 +1,5 @@
 import { useState, type PointerEvent } from 'react'
+import { Segmented } from './Controls'
 import type { Strings } from './i18n'
 import { niceTop, segments, stepOf, type Point } from './rules'
 
@@ -6,14 +7,7 @@ export const spans = ['5m', '1h', '24h', '7d', '30d', '90d'] as const
 export type Span = (typeof spans)[number]
 
 export function SpanPicker({ t, value, onChange }: { t: Strings; value: Span; onChange: (s: Span) => void }) {
-  return (
-    <div role="group" aria-label={t.history.period} className="flex flex-wrap gap-1">
-      {spans.map((s) => (
-        <button key={s} type="button" aria-pressed={s === value} onClick={() => onChange(s)}
-          className={`button-quiet ${s === value ? 'border-accent-ink bg-slate-100 font-semibold' : ''}`}>{t.history.spans[s]}</button>
-      ))}
-    </div>
-  )
+  return <Segmented label={t.history.period} value={value} options={spans.map((s) => [s, t.history.spans[s]])} onChange={onChange} />
 }
 
 export const share = (uptime: number | null) => (uptime === null ? '' : `${(Math.floor(uptime * 100) / 100).toFixed(2)}%`)

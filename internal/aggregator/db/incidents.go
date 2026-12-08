@@ -44,7 +44,9 @@ type Maintenance struct {
 	Start       int64  `json:"start"` // unix seconds
 	// End is the first second after it: the last deadline, or when it was
 	// finished by hand. 0 goes on until finished. It is never taken from a client.
-	End       int64      `json:"end"`
+	End int64 `json:"end"`
+	// Notice is how many seconds before its start the work is announced; 0 is at once.
+	Notice    int64      `json:"notice"`
 	Deadlines []Deadline `json:"deadlines"` // in order; each one missed gives way to the next
 	Finished  bool       `json:"finished"`
 	Services  []Affected `json:"services"`
@@ -210,6 +212,8 @@ func (d *DB) SaveMaintenance(ctx context.Context, m *Maintenance) error {
 		return Invalid{"description"}
 	case m.Start <= 0:
 		return Invalid{"start"}
+	case m.Notice < 0:
+		return Invalid{"notice"}
 	case len(m.Deadlines) > maxDeadlines:
 		return Invalid{"deadlines"}
 	case len(m.Services) == 0:
@@ -232,12 +236,12 @@ func (d *DB) SaveMaintenance(ctx context.Context, m *Maintenance) error {
 	return d.tx(ctx, func(tx *sql.Tx) error {
 		if m.ID != 0 {
 			// One finished by hand stays finished when edited.
-			if err := affected(tx.ExecContext(ctx, `UPDATE maintenance SET description = ?, starts_at = ?, deadlines = ?,
-				ends_at = CASE WHEN finished THEN ends_at ELSE ? END WHERE id = ?`, description, m.Start, text, m.End, m.ID)); err != nil {
+			if err := affected(tx.ExecContext(ctx, `UPDATE maintenance SET description = ?, starts_at = ?, notice = ?, deadlines = ?,
+				ends_at = CASE WHEN finished THEN ends_at ELSE ? END WHERE id = ?`, description, m.Start, m.Notice, text, m.End, m.ID)); err != nil {
 				return err
 			}
 		} else {
-			res, err := tx.ExecContext(ctx, `INSERT INTO maintenance (description, starts_at, deadlines, ends_at) VALUES (?, ?, ?, ?)`, description, m.Start, text, m.End)
+			res, err := tx.ExecContext(ctx, `INSERT INTO maintenance (description, starts_at, notice, deadlines, ends_at) VALUES (?, ?, ?, ?, ?)`, description, m.Start, m.Notice, text, m.End)
 			if err != nil {
 				return err
 			}
@@ -268,7 +272,7 @@ func (d *DB) Maintenances(ctx context.Context) ([]Maintenance, error) {
 	err = each(ctx, d.SQL, func(r *sql.Rows) error {
 		var m Maintenance
 		var deadlines string
-		if err := r.Scan(&m.ID, &m.Description, &m.Start, &m.End, &deadlines, &m.Finished); err != nil {
+		if err := r.Scan(&m.ID, &m.Description, &m.Start, &m.End, &deadlines, &m.Finished, &m.Notice); err != nil {
 			return err
 		}
 		m.Services = append([]Affected{}, services[m.ID]...)
@@ -281,6 +285,6 @@ func (d *DB) Maintenances(ctx context.Context) ([]Maintenance, error) {
 		}
 		out = append(out, m)
 		return nil
-	}, `SELECT id, description, starts_at, ends_at, deadlines, finished FROM maintenance ORDER BY starts_at, id`)
+	}, `SELECT id, description, starts_at, ends_at, deadlines, finished, notice FROM maintenance ORDER BY starts_at, id`)
 	return out, err
 }

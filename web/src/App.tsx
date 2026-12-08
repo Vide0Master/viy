@@ -21,7 +21,7 @@ function savedLanguage(): Language {
 function Picker({ icon: Shape, label, value, options, onChange }:
   { icon: Icon; label: string; value: string; options: (readonly [string, string])[]; onChange: (value: string) => void }) {
   return (
-    <span title={label} className="relative grid size-11 place-items-center rounded-full bg-slate-500/10 transition focus-within:outline-2 focus-within:outline-accent-ink hover:bg-slate-500/20">
+    <span title={label} className="relative grid size-11 flex-none place-items-center rounded-full bg-slate-500/10 transition focus-within:outline-2 focus-within:outline-accent-ink hover:bg-slate-500/20">
       <Shape aria-hidden="true" className="size-5" />
       <select aria-label={label} className="absolute inset-0 size-full cursor-pointer appearance-none overflow-hidden p-0 opacity-0" value={value} onChange={(e) => onChange(e.target.value)}>
         {options.map(([v, text]) => <option key={v} value={v} className="bg-card text-slate-800">{text}</option>)}
@@ -94,11 +94,11 @@ export function App() {
   }
 
   return (
-    <div className={`mx-auto px-4 py-6 ${atAdmin && session?.loggedIn ? 'max-w-5xl' : 'max-w-3xl'}`}>
-      <header className="glass sticky top-3 z-20 mb-6 flex min-h-15 flex-wrap items-center gap-3 rounded-full py-2 pr-2 pl-5">
-        {logo && <img src={imageUrl('logo', logo)} alt={look!.hideTitle ? title : ''} className={`h-10 max-w-48 object-contain ${logoDark ? 'only-light' : ''}`} />}
-        {logo && logoDark && <img src={imageUrl('logoDark', logoDark)} alt={look!.hideTitle ? title : ''} className="only-dark h-10 max-w-48 object-contain" />}
-        {!(look?.hideTitle && logo) && <span className="min-w-0 text-xl font-bold break-words">{title}</span>}
+    <div className={`mx-auto px-4 py-6 ${atAdmin && session?.loggedIn ? 'max-w-6xl' : 'max-w-4xl'}`}>
+      <header className="glass sticky top-3 z-20 mb-6 flex min-h-15 items-center gap-3 rounded-full py-2 pr-2 pl-5">
+        {logo && <img src={imageUrl('logo', logo)} alt={look!.hideTitle ? title : ''} className={`h-10 max-w-48 min-w-0 object-contain ${logoDark ? 'only-light' : ''}`} />}
+        {logo && logoDark && <img src={imageUrl('logoDark', logoDark)} alt={look!.hideTitle ? title : ''} className="only-dark h-10 max-w-48 min-w-0 object-contain" />}
+        {!(look?.hideTitle && logo) && <span className="min-w-0 text-lg leading-tight font-bold break-words sm:text-xl">{title}</span>}
         <span className="flex-1" />
         <Picker icon={IconSunMoon} label={t.theme} value={theme} onChange={(v) => setTheme(v as Theme)} options={themes.map((x) => [x, t.themes[x]])} />
         <Picker icon={IconWorld} label={t.language} value={language} onChange={(v) => setLanguage(v as Language)}

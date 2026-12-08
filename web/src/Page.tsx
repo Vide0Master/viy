@@ -17,7 +17,7 @@ import { newCheck, ServicePanel } from './ServicePanel'
 import { StatusBadge, StatusIcon } from './StatusBadge'
 import { Statuses } from './Statuses'
 import { VersionSection } from './Updates'
-import { ServiceArt } from './ServiceArt'
+import { ServiceGlow, ServiceName } from './ServiceArt'
 import { adminPlace, adminTabs, named } from './rules'
 
 const bannerLook: Record<Banner, { icon: string; color: string }> = {
@@ -26,12 +26,13 @@ const bannerLook: Record<Banner, { icon: string; color: string }> = {
 }
 
 // A tint and an icon carry the colour; the words stay in the colour of the text.
-function BannerBar({ banner, language }: { banner: Banner; language: Language }) {
+function BannerBar({ banner, language, events = 0 }: { banner: Banner; language: Language; events?: number }) {
   const { icon, color } = bannerLook[banner]
   return (
-    <div className="card flex items-center gap-4 px-5 py-4 text-xl font-semibold" style={{ backgroundImage: `linear-gradient(100deg, ${color}2e, ${color}0a)` }}>
+    <div className="card flex flex-wrap items-center gap-4 px-5 py-4 text-xl font-semibold" style={{ backgroundImage: `linear-gradient(100deg, ${color}2e, ${color}0a)` }}>
       <span className="grid size-11 flex-none place-items-center rounded-full" style={{ background: `${color}26` }}><StatusIcon icon={icon} color={color} /></span>
-      <span className="min-w-0 break-words">{languages[language].banners[banner]}</span>
+      <span className="min-w-0 flex-1 break-words">{languages[language].banners[banner]}</span>
+      {events > 0 && <a href="#events" className="button-quiet font-medium whitespace-nowrap">{languages[language].incidents.events}: {events} ↓</a>}
     </div>
   )
 }
@@ -70,12 +71,13 @@ export function PublicView({ language }: { language: Language }) {
   }, [])
 
   if (!page) return <p role={failed ? 'alert' : undefined}>{failed ? t.errors.network : t.loading}</p>
+  // A resolved incident is still told about below, but is no longer an event.
+  const events = page.incidents.filter((i) => i.updates[0].stage !== 'resolved').length + page.maintenance.length
   return (
     <div className="flex flex-col gap-6">
       {failed && <p role="alert" className="rounded-xl border border-orange-300 bg-orange-50 px-4 py-2">{t.stale}</p>}
       {/* With nothing to watch there is nothing to report. */}
-      {page.groups.length > 0 && <BannerBar banner={page.banner} language={language} />}
-      <Notices language={language} incidents={page.incidents} maintenance={page.maintenance} />
+      {page.groups.length > 0 && <BannerBar banner={page.banner} language={language} events={events} />}
       {page.groups.length === 0 && <p className="text-slate-500">{t.noServices}</p>}
       {page.groups.map((g) => {
         const shown = !g.name || (chosen[g.id] ?? g.open)
@@ -98,10 +100,10 @@ export function PublicView({ language }: { language: Language }) {
                   const days = past?.services[s.id]
                   return (
                     <li key={s.id} className={row}>
-                      <ServiceArt service={s} />
+                      <ServiceGlow service={s} />
                       {s.view === 'history'
-                        ? <Link className="min-w-0 flex-1 font-medium break-words hover:underline" to={`/services/${s.id}`}>{named(s, language)}</Link>
-                        : <span className="min-w-0 flex-1 font-medium break-words">{named(s, language)}</span>}
+                        ? <Link className="min-w-0 flex-1 font-medium break-words hover:underline" to={`/services/${s.id}`}><ServiceName service={s}>{named(s, language)}</ServiceName></Link>
+                        : <span className="min-w-0 flex-1 font-medium break-words"><ServiceName service={s}>{named(s, language)}</ServiceName></span>}
                       <StatusBadge status={page.statuses.find((x) => x.id === s.status)} language={language} />
                       {s.view === 'history' && days && <div className="basis-full"><DayBars language={language} statuses={past.statuses} days={days.days} uptime={days.uptime} /></div>}
                     </li>
@@ -112,6 +114,11 @@ export function PublicView({ language }: { language: Language }) {
           </section>
         )
       })}
+      {page.incidents.length + page.maintenance.length > 0 && (
+        <div id="events" className="flex scroll-mt-24 flex-col gap-6">
+          <Notices language={language} incidents={page.incidents} maintenance={page.maintenance} />
+        </div>
+      )}
       {page.groups.length > 0 && <Link className="self-start text-sm underline" to="/events">{t.history.past}</Link>}
     </div>
   )

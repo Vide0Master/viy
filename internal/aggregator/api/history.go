@@ -23,8 +23,6 @@ type publicDetail struct {
 	publicName
 	Logo     string          `json:"logo,omitempty"`
 	LogoDark string          `json:"logoDark,omitempty"`
-	Art      string          `json:"art"`
-	Side     string          `json:"side"`
 	Status   int64           `json:"status"`
 	Statuses []publicStatus  `json:"statuses"`
 	Points   []history.Point `json:"points"`
@@ -197,7 +195,7 @@ func (o Options) publicService(w http.ResponseWriter, r *http.Request) {
 		writeError(w, err)
 		return
 	}
-	out := publicDetail{publicName: nameOf(service.Service), Logo: service.Service.Logo, LogoDark: service.Service.LogoDark, Art: service.Service.Art, Side: service.Service.Side, Status: service.Status, Maintenance: service.Maintenance,
+	out := publicDetail{publicName: nameOf(service.Service), Logo: service.Service.Logo, LogoDark: service.Service.LogoDark, Status: service.Status, Maintenance: service.Maintenance,
 		Points: history.Combine(all), Events: []publicEvent{}, serviceHistory: bars(events[service.ID], settings.PageDays, now)}
 	used := map[int64]bool{service.Status: true}
 	list := events[service.ID]

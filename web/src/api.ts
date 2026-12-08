@@ -28,22 +28,24 @@ export type Banner = 'ok' | 'degraded' | 'partial' | 'major' | 'nodata' | 'maint
 export type PublicPage = {
   banner: Banner
   statuses: StatusLook[]
-  groups: { id: number; open: boolean; worst: number; name: string; services: { id: number; view: Service['view']; name: string; translations?: Record<string, string>; logo?: string; logoDark?: string; art?: Service['art']; side?: Service['side']; status: number; maintenance?: boolean }[] }[]
+  groups: { id: number; open: boolean; worst: number; name: string; services: { id: number; view: Service['view']; name: string; translations?: Record<string, string>; logo?: string; logoDark?: string; status: number; maintenance?: boolean }[] }[]
   incidents: PublicIncident[]
   maintenance: PublicMaintenance[]
 }
 export type Stage = 'investigating' | 'identified' | 'monitoring' | 'resolved'
 export type IncidentUpdate = { at: number; stage: Stage; text: string }
-export type PublicIncident = { id: number; title: string; services: Named[]; updates: IncidentUpdate[] }
+// A service an incident or maintenance names, with what draws its small card.
+export type Affecting = Named & { id: number; logo?: string; logoDark?: string }
+export type PublicIncident = { id: number; title: string; services: Affecting[]; updates: IncidentUpdate[] }
 // end is the deadline being waited for; 0 means the work lasts until finished by hand.
-export type PublicMaintenance = { id: number; description: string; start: number; end: number; message?: string; extended?: boolean; services: Named[] }
+export type PublicMaintenance = { id: number; description: string; start: number; end: number; message?: string; extended?: boolean; services: Affecting[] }
 export type Affected = { id: number; status: number }
 export type Deadline = { at: number; message: string }
-export type Maintenance = { id: number; description: string; start: number; end: number; deadlines: Deadline[]; finished: boolean; services: Affected[] }
+export type Maintenance = { id: number; description: string; start: number; end: number; notice: number; deadlines: Deadline[]; finished: boolean; services: Affected[] }
 export type AdminIncidents = { incidents: { id: number; title: string; services: Affected[]; updates: IncidentUpdate[] }[]; maintenance: Maintenance[] }
 export type Uptime = { uptime: number | null; days: DayTotals[] }
 export type PublicHistory = { pageDays: number; services: Record<string, Uptime>; statuses: StatusLook[] }
-export type PublicService = Uptime & Named & { logo?: string; logoDark?: string; art?: Service['art']; side?: Service['side']; status: number; statuses: StatusLook[]; points: Point[]; events: { at: number; status: number }[]; maintenance?: boolean }
+export type PublicService = Uptime & Named & { logo?: string; logoDark?: string; status: number; statuses: StatusLook[]; points: Point[]; events: { at: number; status: number }[]; maintenance?: boolean }
 export type ServiceHistory = Uptime & Named & { statuses: StatusLook[]; checks: { id: number; type: string; target: string; agent: string; points: Point[] }[] }
 export type PastEvents = { incidents: PublicIncident[]; statuses: StatusLook[]; events: (Named & { at: number; service: number; status: number })[] }
 export type HistorySettings = { days: number; pageDays: number }
@@ -62,7 +64,7 @@ export type Check = {
   resolver: string
 }
 export type Container = { state: string; restarts: number; cpuPercent: number; memoryBytes: number }
-export type Service = Named & { id: number; logo?: string; logoDark?: string; art?: 'logo' | 'banner'; side?: 'left' | 'center' | 'right'; group: number; rule: 'all' | 'any'; view: 'history' | 'status'; checks: Check[]; manual?: number; manualUntilData?: boolean }
+export type Service = Named & { id: number; logo?: string; logoDark?: string; group: number; rule: 'all' | 'any'; view: 'history' | 'status'; checks: Check[]; manual?: number; manualUntilData?: boolean }
 export type Group = { id: number; name: string; display: 'expanded' | 'collapsed' | 'worse'; worseThan: number }
 export type Config = { statuses: Status[]; groups: Group[]; services: Service[] }
 export type Observation = { at: string; ok: boolean; latencyNs: number; code?: number; error?: string; certExpires?: string; container?: Container }

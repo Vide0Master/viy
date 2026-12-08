@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { dayUptime, named, contrast, darkPage, outputSize, themeColors, flat, moveService, placeOf, reordered, adminPlace, pending, words, fromLocalInput, toLocalInput, bindCommand, buildOf, compareUrl, daySpans, hexToHsl, hslToHex, monthDays, daysLeft, memorySize, groupByDay, differs, niceTop, segments, stepOf, newStatus, parseNotes, passwordMayTravel, readComparison, screen } from './rules.ts'
+import { captionColor, spanUptime, dayWorst, duration, lift, dayUptime, named, contrast, darkPage, outputSize, themeColors, flat, moveService, placeOf, reordered, adminPlace, pending, words, fromLocalInput, toLocalInput, bindCommand, buildOf, compareUrl, daySpans, hexToHsl, hslToHex, monthDays, daysLeft, memorySize, groupByDay, differs, niceTop, segments, stepOf, newStatus, parseNotes, passwordMayTravel, readComparison, screen } from './rules.ts'
 
 // "/" is what a guest sees, signed in or not; the password form and the controls exist only at "/admin".
 test('which screen an address shows', () => {
@@ -213,4 +213,52 @@ test('a month of the calendar starts on Monday', () => {
   assert.deepEqual(monthDays(2026, 11).slice(0, 3), [0, 1, 2])
   assert.equal(monthDays(2026, 11).at(-1), 31)
   assert.deepEqual([monthDays(2027, 1)[0], monthDays(2027, 1).length], [1, 28])
+})
+
+test('bars rise in a spike around the one pointed at', () => {
+  const heights = [0, 1, 2, 3, 4, 5, 6, 7, 8].map(lift)
+  assert.equal(heights[0], 1.55)
+  const drops = heights.slice(1, 8).map((h, i) => heights[i] - h)
+  // Steep at the tip, smoothing out towards the foot.
+  assert.ok(drops.every((d, i) => d > 0 && (i === 0 || d < drops[i - 1])))
+  assert.deepEqual(heights.slice(7), [1, 1])
+  assert.equal(lift(-2), lift(2))
+})
+
+test('a duration is told in its two largest parts', () => {
+  const units = ['d', 'h', 'm']
+  const minute = 60000
+  assert.equal(duration(0, units), '1 m')
+  assert.equal(duration(59 * minute, units), '59 m')
+  assert.equal(duration(125 * minute, units), '2 h 5 m')
+  assert.equal(duration(120 * minute, units), '2 h')
+  assert.equal(duration((24 * 60 + 3 * 60 + 7) * minute, units), '1 d 3 h')
+})
+
+test('the uptime of several days weighs each by what is known of it', () => {
+  const day = (up, down, degraded = 0) => ({ date: '2026-12-01', up, degraded, down })
+  assert.equal(spanUptime([day(0, 0)]), null)
+  assert.equal(spanUptime([day(86400, 0), day(0, 0), day(0, 3600, 3600)]), (100 * 90000) / 93600)
+})
+
+test('a day bar takes the worst status of its day', () => {
+  // As the server lists them: the order is the order of severity.
+  const statuses = [{ id: 1 }, { id: 2 }, { id: 4 }, { id: 5, builtin: 'nodata' }, { id: 6, builtin: 'maintenance' }]
+  const day = (...ids) => ids.map((status, i) => ({ from: i, to: i + 1, status }))
+  assert.equal(dayWorst(day(4, 1, 2), statuses), 1)
+  assert.equal(dayWorst(day(0, 5, 4), statuses), 4)
+  assert.equal(dayWorst(day(6, 4), statuses), 4)
+  assert.equal(dayWorst(day(0, -1), statuses), -1)
+  assert.equal(dayWorst(day(6), statuses), 6)
+  assert.equal(dayWorst(day(0, 5), statuses), 0)
+  assert.equal(dayWorst(undefined, statuses), 0)
+})
+
+test('a caption leaves its grey only where the light of a logo drowns it', () => {
+  assert.equal(captionColor([255, 255, 255, 1], false, 0.6), '')
+  assert.equal(captionColor([0, 0, 0, 1], false, 0.6), '#ffffff')
+  assert.equal(captionColor([255, 255, 255, 1], true, 0.6), '#0f172a')
+  assert.equal(captionColor([0, 0, 0, 1], true, 0.6), '')
+  // A picture that is mostly empty casts little light.
+  assert.equal(captionColor([0, 0, 0, 0.1], false, 0.6), '')
 })

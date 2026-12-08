@@ -268,3 +268,41 @@ export function monthDays(year: number, month: number): number[] {
   const days = new Date(year, month + 1, 0).getDate()
   return [...Array<number>(blanks).fill(0), ...Array.from({ length: days }, (_, i) => i + 1)]
 }
+
+/** How much a day bar stretches, `distance` bars from the one pointed at: a spike with smooth feet. */
+export function lift(distance: number): number {
+  return 1 + 0.55 * (1 - Math.min(Math.abs(distance) / 7, 1)) ** 2.5
+}
+
+/** How long, in its two largest parts, at least a minute: "1 d 3 h". */
+export function duration(ms: number, [day, hour, minute]: string[]): string {
+  const total = Math.max(1, Math.round(ms / 60000))
+  const parts: [number, string][] = [[Math.floor(total / 1440), day], [Math.floor(total / 60) % 24, hour], [total % 60, minute]]
+  const first = parts.findIndex(([n]) => n > 0)
+  return parts.slice(first, first + 2).filter(([n]) => n > 0).map(([n, unit]) => `${n} ${unit}`).join(' ')
+}
+
+/**
+ * The one status a day's bar shows: the first in the list, which runs from the worst. Maintenance shows
+ * only on a day with nothing else known; 0 is a day with nothing known at all.
+ */
+export function dayWorst(parts: Part[] = [], statuses: { id: number; builtin?: string }[]): number {
+  const has = (id: number) => parts.some((p) => p.status === id)
+  const worst = statuses.find((s) => s.builtin !== 'nodata' && s.builtin !== 'maintenance' && has(s.id))
+  return (worst ?? statuses.find((s) => s.builtin === 'maintenance' && has(s.id)))?.id ?? (has(-1) ? -1 : 0)
+}
+
+/** The uptime of several days together, counted as the server counts it. */
+export const spanUptime = (days: DayTotals[]) => dayUptime(days.reduce(
+  (all, d) => ({ date: '', up: all.up + d.up, degraded: all.degraded + d.degraded, down: all.down + d.down }), { date: '', up: 0, degraded: 0, down: 0 }))
+
+/**
+ * The colour of a caption that lies on the light of a logo, '' where the usual grey reads well. The logo is its
+ * average colour and how much of it is opaque; strength is that of the light.
+ */
+export function captionColor([r, g, b, opaque]: number[], dark: boolean, strength: number): string {
+  const card = dark ? [22, 29, 45] : [255, 255, 255]
+  const under = '#' + [r, g, b].map((v, i) => Math.round(card[i] + (v - card[i]) * strength * opaque).toString(16).padStart(2, '0')).join('')
+  if (contrast(dark ? '#b3c0d4' : '#4b5a70', under) >= 4.5) return ''
+  return contrast('#ffffff', under) > contrast('#0f172a', under) ? '#ffffff' : '#0f172a'
+}

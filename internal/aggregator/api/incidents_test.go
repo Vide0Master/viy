@@ -24,7 +24,7 @@ func TestIncidentsAndMaintenanceForVisitors(t *testing.T) {
 	e.expect(t, "GET", "/api/incidents", "", 200, `"description":"moving"`)
 
 	page := e.expect(t, "GET", "/api/public", "", 200, `"banner":"maintenance"`)
-	for _, want := range []string{`"title":"Broken disk"`, `"stage":"investigating"`, `"services":[{"name":"site history"}]`, `"description":"moving"`, `"maintenance":true`} {
+	for _, want := range []string{`"title":"Broken disk"`, `"stage":"investigating"`, `"services":[{"id":1,"name":"site history"}]`, `"description":"moving"`, `"maintenance":true`} {
 		if !strings.Contains(page, want) {
 			t.Fatal(want, page)
 		}
@@ -56,4 +56,23 @@ func TestIncidentsAndMaintenanceForVisitors(t *testing.T) {
 		{"POST", "/api/incidents/1/updates"}, {"DELETE", "/api/incidents/1"}, {"POST", "/api/maintenance"}, {"DELETE", "/api/maintenance/2"}} {
 		e.expect(t, p[0], p[1], "{}", 401, "")
 	}
+}
+
+func TestMaintenanceWarnsOnlyAsLongBeforeAsAsked(t *testing.T) {
+	e := setup(t)
+	e.register(t)
+	open, _ := e.watched(t, "history")
+	now := time.Now().Unix()
+	plan := func(description string, notice int64) string {
+		return fmt.Sprintf(`{"description":%q,"start":%d,"notice":%d,"services":[{"id":%d}],"deadlines":[]}`, description, now+7200, notice, open)
+	}
+	e.expect(t, "POST", "/api/maintenance", plan("always", 0), 201, "")
+	e.expect(t, "POST", "/api/maintenance", plan("soon", 86400), 201, "")
+	e.expect(t, "POST", "/api/maintenance", plan("later", 3600), 201, "")
+	e.expect(t, "POST", "/api/maintenance", plan("bad", -1), 400, "notice")
+	page := e.expect(t, "GET", "/api/public", "", 200, `"always"`)
+	if !strings.Contains(page, `"soon"`) || strings.Contains(page, `"later"`) {
+		t.Fatal(page)
+	}
+	e.expect(t, "GET", "/api/incidents", "", 200, `"notice":3600`)
 }

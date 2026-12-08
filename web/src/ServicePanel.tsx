@@ -104,21 +104,8 @@ export function ServicePanel({ language, service, config, agents, live, onClose,
           {hint('name')}
           {hint('translations')}
         </div>
-        <div className="flex flex-col gap-2">
-          <span className="text-sm font-medium">{t.art.title}</span>
-          <div className="flex flex-wrap gap-2">
-            <Segmented label={t.art.title} value={draft.art ?? 'logo'} options={[['logo', t.art.logo], ['banner', t.art.banner]]}
-              onChange={(art) => set({ art, side: art === 'logo' && draft.side === 'center' ? 'left' : draft.side })} />
-            <Segmented label={t.art.side} value={draft.side ?? 'left'}
-              options={draft.art === 'banner' ? [['left', t.art.left], ['center', t.art.center], ['right', t.art.right]] : [['left', t.art.left], ['right', t.art.right]]}
-              onChange={(side) => set({ side })} />
-          </div>
-          {hint('art')}
-          {hint('side')}
-        </div>
-        {stored && ([['service', t.art.picture], ['serviceDark', t.art.pictureDark]] as const).map(([prefix, label]) => (
-          <ImageField key={prefix} language={language} kind={`${prefix}-${stored.id}`} label={label}
-            version={prefix === 'service' ? stored.logo : stored.logoDark} aspects={draft.art === 'banner' ? [4] : [1]} longest={draft.art === 'banner' ? 1600 : 512} onSaved={onChanged} />
+        {stored && ([['service', t.art.logo, stored.logo], ['serviceDark', t.art.logoDark, stored.logoDark]] as const).map(([prefix, label, version]) => (
+          <ImageField key={prefix} language={language} kind={`${prefix}-${stored.id}`} label={label} version={version} aspects={[1]} longest={512} onSaved={onChanged} />
         ))}
         {field(t.group, 'group', (
           <select className="input" value={draft.group} onChange={(e) => set({ group: Number(e.target.value) })}>
