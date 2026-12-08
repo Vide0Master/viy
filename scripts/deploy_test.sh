@@ -35,6 +35,9 @@ for dir in data agent-data; do
 	grep -qx "$dir" .dockerignore || fail "$dir must stay out of the build context"
 done
 
+# A change to any other script must not rebuild the programs.
+if grep -qx 'COPY scripts scripts' Dockerfile; then fail "the image must copy only the scripts it runs"; fi
+
 # The changelog is written by hand and embedded into the aggregator.
 [ -f CHANGELOG.md ] || fail "CHANGELOG.md is missing"
 grep -qx 'COPY CHANGELOG.md internal/aggregator/updates/changelog/' Dockerfile || fail "the image must embed CHANGELOG.md"
