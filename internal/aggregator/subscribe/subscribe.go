@@ -1,4 +1,5 @@
-// Package subscribe writes to those who follow an incident or a maintenance.
+// Package subscribe writes to those who follow an incident or a maintenance,
+// by mail or through their browser.
 //
 // There is no queue of letters: each follower keeps what they have been told,
 // and every pass sends the next thing that differs from it.
@@ -8,6 +9,8 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/base64"
+	"encoding/json"
+	"errors"
 	"log"
 	"slices"
 	"time"
@@ -26,6 +29,7 @@ type Options struct {
 	Now func() time.Time
 	// Send is the outside world; nil is the real one.
 	Send func(ctx context.Context, m db.Mail, l mailer.Letter) error
+	Push func(ctx context.Context, keys db.Push, to Device, message []byte) error
 }
 
 type Service struct{ o Options }
@@ -36,6 +40,9 @@ func New(o Options) *Service {
 	}
 	if o.Send == nil {
 		o.Send = mailer.SendLetter
+	}
+	if o.Push == nil {
+		o.Push = sendPush(outside)
 	}
 	return &Service{o}
 }
@@ -186,7 +193,12 @@ func next(e events, f db.Subscriber, now int64) (n *news, gone bool) {
 // Step writes at most one letter to each follower who is owed one.
 func (s *Service) Step(ctx context.Context) error {
 	settings, err := s.o.DB.Mail(ctx)
-	if err != nil || settings.Server == "" || !settings.Subscriptions {
+	if err != nil {
+		return err
+	}
+	push, err := s.o.DB.Push(ctx)
+	mail := settings.Server != "" && settings.Subscriptions
+	if err != nil || !mail && !push.Enabled {
 		return err
 	}
 	now := s.o.Now()
@@ -206,11 +218,14 @@ func (s *Service) Step(ctx context.Context) error {
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
+		if f.Push == "" && !mail || f.Push != "" && !push.Enabled {
+			continue
+		}
 		n, gone := next(e, f, now.Unix())
 		if gone {
 			err = s.o.DB.Forget(ctx, f.ID)
 		} else if n != nil {
-			err = s.tell(ctx, settings, look, f, n)
+			err = s.tell(ctx, settings, push, look, f, n)
 		}
 		if err != nil {
 			return err
@@ -219,14 +234,30 @@ func (s *Service) Step(ctx context.Context) error {
 	return nil
 }
 
-func (s *Service) tell(ctx context.Context, m db.Mail, look db.Appearance, f db.Subscriber, n *news) error {
-	letter, err := newsLetter(m, look, f, n)
-	if err != nil {
-		return err
+func (s *Service) tell(ctx context.Context, m db.Mail, keys db.Push, look db.Appearance, f db.Subscriber, n *news) error {
+	var send func() error
+	if f.Push == "" {
+		letter, err := newsLetter(m, look, f, n)
+		if err != nil {
+			return err
+		}
+		send = func() error { return s.o.Send(ctx, m, letter) }
+	} else {
+		to := Device{Endpoint: f.Email}
+		if err := json.Unmarshal([]byte(f.Push), &to.Keys); err != nil {
+			return err
+		}
+		message, err := pushMessage(look, f, n)
+		if err != nil {
+			return err
+		}
+		send = func() error { return s.o.Push(ctx, keys, to, message) }
 	}
-	if err := s.o.Send(ctx, m, letter); err != nil {
+	if err := send(); errors.Is(err, ErrGone) {
+		return s.o.DB.Forget(ctx, f.ID)
+	} else if err != nil {
 		// The address stays out of the log.
-		log.Printf("subscriptions: a letter about %s %d did not leave: %v", f.Kind, f.Event, err)
+		log.Printf("subscriptions: news of %s %d did not leave: %v", f.Kind, f.Event, err)
 		if f.Tries+1 < maxTries {
 			return s.o.DB.Retry(ctx, f.ID, s.o.Now().Add(time.Minute<<f.Tries))
 		}
@@ -235,6 +266,37 @@ func (s *Service) tell(ctx context.Context, m db.Mail, look db.Appearance, f db.
 		return s.o.DB.Forget(ctx, f.ID)
 	}
 	return s.o.DB.Heard(ctx, f.ID, n.told)
+}
+
+func newToken() (string, error) {
+	secret := make([]byte, 24)
+	_, err := rand.Read(secret)
+	return base64.RawURLEncoding.EncodeToString(secret), err
+}
+
+// AskPush records a browser's wish to follow; the caller has checked the device.
+func (s *Service) AskPush(ctx context.Context, kind string, id int64, language string, to Device) error {
+	push, err := s.o.DB.Push(ctx)
+	if err != nil {
+		return err
+	}
+	e, err := s.events(ctx)
+	if err != nil {
+		return err
+	}
+	told, ok := open(e, kind, id, s.o.Now().Unix())
+	if !ok || !push.Enabled {
+		return db.ErrNotFound
+	}
+	keys, err := json.Marshal(to.Keys)
+	if err != nil {
+		return err
+	}
+	token, err := newToken()
+	if err != nil {
+		return err
+	}
+	return s.o.DB.SubscribePush(ctx, db.Subscriber{Kind: kind, Event: id, Email: to.Endpoint, Push: string(keys), Language: language, Told: told, Token: token}, s.o.Now().Unix())
 }
 
 // Ask records a wish to follow and sends the letter that confirms it. It is
@@ -253,11 +315,11 @@ func (s *Service) Ask(ctx context.Context, kind string, id int64, email, languag
 	if !ok || settings.Server == "" || !settings.Subscriptions {
 		return db.ErrNotFound
 	}
-	secret := make([]byte, 24)
-	if _, err := rand.Read(secret); err != nil {
+	token, err := newToken()
+	if err != nil {
 		return err
 	}
-	f := db.Subscriber{Kind: kind, Event: id, Email: email, Language: language, Told: told, Token: base64.RawURLEncoding.EncodeToString(secret)}
+	f := db.Subscriber{Kind: kind, Event: id, Email: email, Language: language, Told: told, Token: token}
 	send, err := s.o.DB.Subscribe(ctx, &f, s.o.Now())
 	if err != nil || !send {
 		return err

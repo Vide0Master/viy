@@ -323,3 +323,17 @@ export function captionColor([r, g, b, opaque]: number[], dark: boolean, strengt
 
 /** The same values as the lines of .env that Docker takes: "server: x" becomes "VIY_SERVER=x". */
 export const envOf = (config: string) => config.replace(/^(\w+): /gm, (_, key: string) => `VIY_${key.toUpperCase()}=`)
+
+/**
+ * How the move between two addresses is shown: into the panel and out of it sideways, between its
+ * tabs, a service's plate to its page and back, anything else by fading. "" is not shown at all.
+ */
+export function transitionKind(from: string, to: string): '' | 'in' | 'out' | 'tab' | 'plate' | 'fade' {
+  const panel = (p: string) => p === '/admin' || p.startsWith('/admin/')
+  const service = (p: string) => /^\/services\/\d+$/.test(p)
+  // "/admin" only passes on to its first tab.
+  if (from === to || from === '/admin') return ''
+  if (panel(from) !== panel(to)) return panel(to) ? 'in' : 'out'
+  if (panel(to)) return 'tab'
+  return (from === '/' && service(to)) || (to === '/' && service(from)) ? 'plate' : 'fade'
+}

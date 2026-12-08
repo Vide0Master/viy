@@ -2,6 +2,18 @@
 
 Written by hand: what an owner of a running Viy would notice. Newest first.
 
+## 0.2.1 — 2026-12-09
+
+- Incidents and maintenance can also be followed through browser notifications, which need HTTPS. Off until turned on in the Notifications tab.
+- Following by mail opens a small window, which can remember the address on the device.
+- A "Privacy" page forgets the remembered address and turns browser notifications off.
+- A service's own page is laid out in cards: the days under its name, its open incidents and announced maintenance, the period picker with the graph, and status changes by day with how long each lasted.
+- The cards of services under an incident or maintenance open the service's page, in the panel its history there.
+- In the panel the history of a service and of an agent is laid out in the same cards, and the status banner stands only on the "Services" tab.
+- A signed-in administrator has a header button to the panel and back to the public page.
+- Moving between pages and between light and dark is animated lightly. Nothing moves where the system asks for less motion.
+- The corners of the logo in the header are rounded.
+
 ## 0.2.0 — 2026-12-08
 
 - Visitors can follow an incident or a maintenance by mail: they confirm from the letter, get every update, and their address is deleted when it ends. Off until turned on under "Mail".

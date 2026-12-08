@@ -1,4 +1,4 @@
-import { useState, type PointerEvent } from 'react'
+import { useState, type PointerEvent, type ReactNode } from 'react'
 import { Segmented } from './Controls'
 import type { Strings } from './i18n'
 import { niceTop, segments, stepOf, type Point } from './rules'
@@ -17,11 +17,19 @@ const height = 160
 const left = 48
 
 /** A line of averages over a band from minimum to maximum; failures are marks on the floor. */
-export function Chart({ t, locale, points, span, unit, top: fixed, label }:
-  { t: Strings; locale: string; points: Point[]; span: Span; unit: string; top?: number; label: string }) {
+export function Chart({ t, locale, points, span, unit, top: fixed, label, head }:
+  { t: Strings; locale: string; points: Point[]; span: Span; unit: string; top?: number; label: string; head?: ReactNode }) {
   const h = t.history
   const [hover, setHover] = useState<number>()
-  if (points.length === 0) return <p className="text-sm text-slate-500">{h.noData}</p>
+  // What stands at the other side of the title stays even with nothing to draw.
+  const title = (
+    <figcaption className="flex flex-wrap items-center justify-between gap-2">
+      <span className="text-sm font-medium break-all">{label}</span>
+      {head}
+    </figcaption>
+  )
+  const nothing = points.length === 0 ? h.noData : points.every((p) => p.n === 0) ? `${h.noAnswers} ${h.failures}: ${points.reduce((n, p) => n + p.fails, 0)}` : ''
+  if (nothing) return <figure className="flex min-w-0 flex-col gap-3">{title}<p className="text-sm text-slate-500">{nothing}</p></figure>
   const length = { '5m': 300, '1h': 3600, '24h': 86400, '7d': 7 * 86400, '30d': 30 * 86400, '90d': 90 * 86400 }[span] * 1000
   const end = Math.max(Date.now(), points[points.length - 1].t)
   const x = (time: number) => left + ((time - (end - length)) / length) * (width - left)
@@ -46,7 +54,7 @@ export function Chart({ t, locale, points, span, unit, top: fixed, label }:
 
   return (
     <figure className="flex min-w-0 flex-col gap-1">
-      <figcaption className="text-sm font-medium break-all">{label}</figcaption>
+      {title}
       <svg viewBox={`0 0 ${width} ${height + 4}`} className="w-full touch-pan-y" role="img" aria-label={`${label}. ${describe(shown)}`}
         onPointerMove={move} onPointerLeave={() => setHover(undefined)}>
         {[0, 0.5, 1].map((f) => (

@@ -32,11 +32,12 @@ export type PublicPage = {
   incidents: PublicIncident[]
   maintenance: PublicMaintenance[]
   subscriptions: boolean
+  push?: string
 }
 export type Stage = 'investigating' | 'identified' | 'monitoring' | 'resolved'
 export type IncidentUpdate = { at: number; stage: Stage; text: string }
 // A service an incident or maintenance names, with what draws its small card.
-export type Affecting = Named & { id: number; logo?: string; logoDark?: string }
+export type Affecting = Named & { id: number; page?: boolean; to?: string; logo?: string; logoDark?: string }
 export type PublicIncident = { id: number; title: string; services: Affecting[]; updates: IncidentUpdate[] }
 // end is the deadline being waited for; 0 means the work lasts until finished by hand.
 export type PublicMaintenance = { id: number; title?: string; description: string; start: number; end: number; message?: string; extended?: boolean; services: Affecting[] }
@@ -46,7 +47,7 @@ export type Maintenance = { id: number; title: string; description: string; star
 export type AdminIncidents = { incidents: { id: number; title: string; services: Affected[]; updates: IncidentUpdate[] }[]; maintenance: Maintenance[]; followers?: Record<string, number> }
 export type Uptime = { uptime: number | null; days: DayTotals[] }
 export type PublicHistory = { pageDays: number; services: Record<string, Uptime>; statuses: StatusLook[] }
-export type PublicService = Uptime & Named & { logo?: string; logoDark?: string; status: number; statuses: StatusLook[]; points: Point[]; events: { at: number; status: number }[]; maintenance?: boolean }
+export type PublicService = Uptime & Named & { incidents: PublicIncident[]; notices: PublicMaintenance[]; subscriptions: boolean; push?: string; logo?: string; logoDark?: string; status: number; statuses: StatusLook[]; points: Point[]; events: { at: number; status: number }[]; maintenance?: boolean }
 export type ServiceHistory = Uptime & Named & { statuses: StatusLook[]; checks: { id: number; type: string; target: string; agent: string; points: Point[] }[] }
 export type PastEvents = { incidents: PublicIncident[]; statuses: StatusLook[]; events: (Named & { at: number; service: number; status: number })[] }
 export type HistorySettings = { days: number; pageDays: number }

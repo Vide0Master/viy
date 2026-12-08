@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { same, tabOf, envOf, captionColor, spanUptime, dayWorst, duration, lift, dayUptime, named, contrast, darkPage, outputSize, themeColors, flat, moveService, placeOf, reordered, adminPlace, pending, words, fromLocalInput, toLocalInput, bindCommand, buildOf, compareUrl, daySpans, hexToHsl, hslToHex, monthDays, daysLeft, memorySize, groupByDay, differs, niceTop, segments, stepOf, newStatus, parseNotes, passwordMayTravel, readComparison, screen } from './rules.ts'
+import { transitionKind, same, tabOf, envOf, captionColor, spanUptime, dayWorst, duration, lift, dayUptime, named, contrast, darkPage, outputSize, themeColors, flat, moveService, placeOf, reordered, adminPlace, pending, words, fromLocalInput, toLocalInput, bindCommand, buildOf, compareUrl, daySpans, hexToHsl, hslToHex, monthDays, daysLeft, memorySize, groupByDay, differs, niceTop, segments, stepOf, newStatus, parseNotes, passwordMayTravel, readComparison, screen } from './rules.ts'
 
 // "/" is what a guest sees, signed in or not; the password form and the controls exist only at "/admin".
 test('which screen an address shows', () => {
@@ -281,4 +281,10 @@ test('a form that says the same as before has nothing to save', () => {
   assert.equal(same(saved, { name: 'b', checks: saved.checks }), false)
   assert.equal(same(saved, { name: 'a', checks: [] }), false)
   assert.equal(same(saved, { name: 'a', checks: [{ id: 1, target: 'x', expectCode: 204 }] }), false)
+})
+
+test('each move between pages has its own way of showing', () => {
+  const kinds = [['/', '/admin', 'in'], ['/admin/agents', '/', 'out'], ['/admin/agents', '/admin/settings', 'tab'], ['/', '/services/4', 'plate'],
+    ['/services/4', '/', 'plate'], ['/', '/events', 'fade'], ['/admin', '/admin/services', ''], ['/', '/', '']]
+  for (const [from, to, kind] of kinds) assert.equal(transitionKind(from, to), kind, `${from} ${to}`)
 })

@@ -24,7 +24,7 @@ func TestIncidentsAndMaintenanceForVisitors(t *testing.T) {
 	e.expect(t, "GET", "/api/incidents", "", 200, `"description":"moving"`)
 
 	page := e.expect(t, "GET", "/api/public", "", 200, `"banner":"maintenance"`)
-	for _, want := range []string{`"title":"Broken disk"`, `"stage":"investigating"`, `"services":[{"id":1,"name":"site history"}]`, `"description":"moving"`, `"maintenance":true`} {
+	for _, want := range []string{`"title":"Broken disk"`, `"stage":"investigating"`, `"services":[{"id":1,"name":"site history","page":true}]`, `"description":"moving"`, `"maintenance":true`} {
 		if !strings.Contains(page, want) {
 			t.Fatal(want, page)
 		}
@@ -36,7 +36,9 @@ func TestIncidentsAndMaintenanceForVisitors(t *testing.T) {
 	if strings.Contains(page, "secret.internal") || strings.Contains(page, "alpha") {
 		t.Fatal(page)
 	}
-	e.expect(t, "GET", fmt.Sprintf("/api/public/services/%d?range=1h", open), "", 200, `"maintenance":true`)
+	for _, want := range []string{`"maintenance":true`, `"title":"Broken disk"`, `"description":"moving"`} {
+		e.expect(t, "GET", fmt.Sprintf("/api/public/services/%d?range=1h", open), "", 200, want)
+	}
 
 	e.expect(t, "POST", "/api/incidents/1/updates", `{"stage":"resolved","text":"mended"}`, 204, "")
 	if page = e.expect(t, "GET", "/api/public", "", 200, ""); strings.Contains(page, "Broken disk") {

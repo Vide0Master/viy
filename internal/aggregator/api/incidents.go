@@ -43,6 +43,7 @@ type publicAffected struct {
 	publicName
 	Logo     string `json:"logo,omitempty"`
 	LogoDark string `json:"logoDark,omitempty"`
+	Page     bool   `json:"page,omitempty"` // the service has a page of its own to go to
 }
 
 func affectedServices(s monitor.Snapshot, affected []db.Affected) []publicAffected {
@@ -50,7 +51,7 @@ func affectedServices(s monitor.Snapshot, affected []db.Affected) []publicAffect
 	for _, service := range s.Services {
 		if slices.ContainsFunc(affected, func(a db.Affected) bool { return a.ID == service.ID }) {
 			v := service.Service
-			out = append(out, publicAffected{service.ID, nameOf(v), v.Logo, v.LogoDark})
+			out = append(out, publicAffected{service.ID, nameOf(v), v.Logo, v.LogoDark, v.View == "history"})
 		}
 	}
 	return out

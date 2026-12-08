@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"net/http"
 	"time"
 
@@ -18,6 +19,8 @@ type publicPage struct {
 	// Incidents are the unresolved ones; Maintenance is going on or to come.
 	Incidents   []publicIncident    `json:"incidents"`
 	Maintenance []publicMaintenance `json:"maintenance"`
+	// Push is the key browsers subscribe with; "" means they may not.
+	Push string `json:"push,omitempty"`
 	// Subscriptions says they may be followed by mail.
 	Subscriptions bool `json:"subscriptions"`
 }
@@ -130,6 +133,21 @@ func statusView(d status.Status) publicStatus {
 
 func (o Options) snapshot() monitor.Snapshot { return o.Monitor.Snapshot(o.Hub.Capable()) }
 
+// followable says visitors may follow events by mail.
+func (o Options) followable(ctx context.Context) (bool, error) {
+	m, err := o.DB.Mail(ctx)
+	return m.Server != "" && m.Subscriptions, err
+}
+
+// pushKey is empty while browser notifications are off.
+func (o Options) pushKey(ctx context.Context) (string, error) {
+	p, err := o.DB.Push(ctx)
+	if !p.Enabled {
+		return "", err
+	}
+	return p.Public, err
+}
+
 func (o Options) public(w http.ResponseWriter, r *http.Request) {
 	s := o.snapshot()
 	page := publicView(s)
@@ -142,12 +160,14 @@ func (o Options) public(w http.ResponseWriter, r *http.Request) {
 		writeError(w, err)
 		return
 	}
-	mail, err := o.DB.Mail(r.Context())
-	if err != nil {
+	if page.Subscriptions, err = o.followable(r.Context()); err != nil {
 		writeError(w, err)
 		return
 	}
-	page.Subscriptions = mail.Server != "" && mail.Subscriptions
+	if page.Push, err = o.pushKey(r.Context()); err != nil {
+		writeError(w, err)
+		return
+	}
 	w.Header().Set("Cache-Control", "no-store")
 	writeJSON(w, http.StatusOK, page)
 }

@@ -59,6 +59,7 @@ var added = []struct{ table, column, definition string }{
 	{"maintenance", "finished", "INTEGER NOT NULL DEFAULT 0"},
 	{"maintenance", "notice", "INTEGER NOT NULL DEFAULT 0"},
 	{"maintenance", "title", "TEXT NOT NULL DEFAULT ''"},
+	{"subscribers", "push", "TEXT NOT NULL DEFAULT ''"},
 	{"services", "manual", "INTEGER NOT NULL DEFAULT 0"},
 	{"services", "manual_until_data", "INTEGER NOT NULL DEFAULT 0"},
 	{"events", "cause", "TEXT NOT NULL DEFAULT ''"},
