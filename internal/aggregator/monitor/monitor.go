@@ -304,6 +304,10 @@ func observation(at time.Time, res *viyv1.CheckResult) status.Observation {
 	return o
 }
 
+func (m *Monitor) fine(id int64) bool {
+	return slices.ContainsFunc(m.defs, func(d status.Status) bool { return d.ID == id && d.Effect == status.OK })
+}
+
 // graced adds the grace of one more silent check. A lost check settles "all" at
 // once; with "any" a collecting one may still answer.
 func graced(so, grace time.Duration, rule string) time.Duration {
@@ -361,7 +365,17 @@ func (m *Monitor) Snapshot(capable map[string]bool) Snapshot {
 		}
 		state.Status = status.Combine(s.Rule, m.defs, shown)
 		state.Full = status.Combine(s.Rule, m.defs, ids)
-		if state.Full != 0 && state.Status != 0 {
+		switch {
+		case state.Status == 0:
+			// Good news from internal checks alone says nothing about the service.
+			if m.fine(state.Full) {
+				state.Full = 0
+			}
+		case state.Full == 0:
+			if !m.fine(state.Status) {
+				state.Full = state.Status
+			}
+		default:
 			state.Full = status.Combine("all", m.defs, []int64{state.Full, state.Status})
 		}
 		if state.NoDataGrace == 0 {

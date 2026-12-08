@@ -88,3 +88,27 @@ func TestCollectingInternalCheckGetsItsTime(t *testing.T) {
 		t.Fatalf("status %d full %d grace %s", s.Status, s.Full, s.FullGrace)
 	}
 }
+
+// A silent internal check hides nothing visitors see.
+func TestSilentInternalCheckHidesNoPublicTrouble(t *testing.T) {
+	hidden := check(2, "alpha")
+	hidden.Internal = true
+	e := setup(check(1, "alpha"), hidden)
+	e.run(900, true, true, true)
+	e.both(t, slow, slow)
+}
+
+// Nor does a passing internal check stand in for a public one that fell silent.
+func TestPassingInternalCheckIsNoAnswerForThePublicOne(t *testing.T) {
+	hidden := check(2, "beta")
+	hidden.Internal = true
+	e := setup()
+	e.m.Load(defs(), nil, []db.Service{{ID: 10, Name: "s", Rule: "any", Checks: []db.Check{check(1, "alpha"), hidden}}})
+	r := e.result(true, 5)
+	r.Id = 2
+	e.m.Report("beta", []*viyv1.CheckResult{r}, 0)
+	s := e.m.Snapshot(map[string]bool{"beta": true}).Services[0]
+	if s.Status != 0 || s.Full != 0 {
+		t.Fatalf("status %d full %d", s.Status, s.Full)
+	}
+}
