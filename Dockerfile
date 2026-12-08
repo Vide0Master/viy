@@ -6,7 +6,7 @@ WORKDIR /src
 COPY web/package.json web/package-lock.json web/
 RUN npm --prefix web ci
 COPY web web
-COPY scripts scripts
+COPY scripts/licenses-web.sh scripts/
 RUN npm --prefix web run build && sh scripts/licenses-web.sh /out/licenses
 
 FROM --platform=$BUILDPLATFORM golang:1.27 AS source
@@ -16,13 +16,14 @@ RUN go mod download
 COPY cmd cmd
 COPY internal internal
 COPY gen gen
-COPY scripts scripts
+COPY scripts/licenses-go.sh scripts/
 
 # Apart from the aggregator, so that a server with only an agent never builds the page.
+# The version changes with every commit, so the compiler keeps its cache between builds.
 FROM source AS build-agent
 ARG TARGETOS TARGETARCH
 ARG VERSION=dev
-RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath \
+RUN --mount=type=cache,target=/root/.cache/go-build CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath \
       -ldflags "-s -w -X github.com/Vide0Master/viy/internal/version.Version=$VERSION" \
       -o /out/ ./cmd/agent \
  && sh scripts/licenses-go.sh /out/licenses ./cmd/agent
@@ -33,7 +34,7 @@ COPY web/embed.go web/
 COPY --from=web /src/web/dist web/dist
 ARG TARGETOS TARGETARCH
 ARG VERSION=dev
-RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath \
+RUN --mount=type=cache,target=/root/.cache/go-build CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath \
       -ldflags "-s -w -X github.com/Vide0Master/viy/internal/version.Version=$VERSION" \
       -o /out/ ./cmd/aggregator \
  && sh scripts/licenses-go.sh /out/licenses ./cmd/aggregator \

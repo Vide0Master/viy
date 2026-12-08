@@ -2,6 +2,10 @@
 
 Written by hand: what an owner of a running Viy would notice. Newest first.
 
+## 0.1.3 — 2026-12-08
+
+- Updating rebuilds only what changed: a new version alone now takes seconds to build.
+
 ## 0.1.2 — 2026-12-08
 
 - `sh viy.sh` sets Viy up and manages it: it asks what the server runs, fills in `.env`, creates the agent `Local` beside the aggregator without signing in, takes the pasted key on a server with only an agent, and later updates or changes the branch.
