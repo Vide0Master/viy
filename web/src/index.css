@@ -52,6 +52,7 @@ html.dark .text-slate-700 { color: #cbd5e1; }
 html.dark .text-red-700 { color: #f87171; }
 html.dark .text-orange-700,
 html.dark .text-orange-800 { color: #fb923c; }
+html.dark .text-yellow-700 { color: #facc15; }
 html.dark .text-green-700 { color: #4ade80; }
 
 main a.underline { color: var(--color-accent-ink); }
@@ -286,3 +287,14 @@ html[data-turn='theme']::view-transition-new(root) { animation: turn-come 300ms 
 /* A small card grows into the wide plate: the box changes size, what is in it is not stretched. */
 ::view-transition-group(plate) { overflow: hidden; border-radius: 1rem; }
 ::view-transition-old(plate), ::view-transition-new(plate) { height: 100%; width: 100%; object-fit: none; object-position: left top; }
+
+/* A group folds by shrinking its only row to nothing. It clips only meanwhile: the cards of days reach past it. */
+.fold { display: grid; grid-template-rows: 0fr; }
+.fold > div { overflow: hidden; }
+.fold[data-open] { grid-template-rows: 1fr; }
+.fold[data-open] > div { overflow: visible; }
+h2 + .fold ul > li:first-child > .art { border-top-left-radius: 0; border-top-right-radius: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .fold { transition: grid-template-rows 0.25s ease; }
+  .fold[data-open] > div { transition: overflow 0s 0.25s allow-discrete; }
+}

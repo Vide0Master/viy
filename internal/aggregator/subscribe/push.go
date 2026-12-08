@@ -10,6 +10,8 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
+	"slices"
+	"strings"
 	"syscall"
 	"time"
 
@@ -30,11 +32,19 @@ type Device struct {
 	} `json:"keys"`
 }
 
+// pushService says the host belongs to one of the browser makers' services:
+// Google, Mozilla, Apple or Microsoft.
+func pushService(host string) bool {
+	return host == "fcm.googleapis.com" || slices.ContainsFunc([]string{".push.services.mozilla.com", ".push.apple.com", ".notify.windows.com"},
+		func(domain string) bool { return strings.HasSuffix(host, domain) })
+}
+
 // Check accepts only what a browser would send: the visitor chooses the address
-// the server will call.
+// the server will call, so it has to be a push service's. Anybody's own server
+// could keep every other letter waiting.
 func (d Device) Check() error {
 	u, err := url.Parse(d.Endpoint)
-	if err != nil || len(d.Endpoint) > 1000 || u.Scheme != "https" || u.Hostname() == "" || u.User != nil || u.Port() != "" && u.Port() != "443" {
+	if err != nil || len(d.Endpoint) > 1000 || u.Scheme != "https" || !pushService(u.Hostname()) || u.User != nil || u.Port() != "" && u.Port() != "443" {
 		return db.Invalid{Field: "endpoint"}
 	}
 	point, err1 := base64.RawURLEncoding.DecodeString(d.Keys.P256dh)
@@ -55,7 +65,7 @@ func public(a netip.Addr) bool {
 
 // outside reaches only public addresses, whatever a name resolves to.
 var outside = &http.Client{
-	Timeout: 30 * time.Second,
+	Timeout: 10 * time.Second,
 	Transport: &http.Transport{DialContext: (&net.Dialer{Timeout: 10 * time.Second, Control: func(_, address string, _ syscall.RawConn) error {
 		a, err := netip.ParseAddrPort(address)
 		if err != nil || !public(a.Addr()) {

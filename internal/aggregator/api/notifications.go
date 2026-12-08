@@ -38,6 +38,15 @@ func (o Options) notifications(mux *http.ServeMux) {
 	route("POST /api/telegram/test", func(w http.ResponseWriter, r *http.Request) bool {
 		return done(w, o.Notify.Test(r.Context()))
 	})
+	route("POST /api/telegram/admin/bind", func(w http.ResponseWriter, _ *http.Request) bool {
+		return done(w, o.Notify.StartAdminBinding())
+	})
+	route("POST /api/telegram/admin/test", func(w http.ResponseWriter, r *http.Request) bool {
+		return done(w, o.Notify.TestAdmin(r.Context()))
+	})
+	route("DELETE /api/telegram/admin", func(w http.ResponseWriter, r *http.Request) bool {
+		return done(w, o.Notify.UnbindAdmin(r.Context()))
+	})
 	route("DELETE /api/telegram/chat", func(w http.ResponseWriter, r *http.Request) bool {
 		return done(w, o.Notify.Unbind(r.Context()))
 	})

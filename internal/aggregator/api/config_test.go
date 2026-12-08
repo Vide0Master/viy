@@ -120,10 +120,11 @@ type page struct {
 		Color   string
 	}
 	Groups []struct {
-		ID, Worst int64
-		Open      bool
-		Name      string
-		Services  []struct {
+		ID       int64
+		Banner   string
+		Open     bool
+		Name     string
+		Services []struct {
 			Name   string
 			Status int64
 		}

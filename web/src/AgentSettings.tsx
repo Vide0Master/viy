@@ -1,6 +1,6 @@
 import { NumberField } from './Controls'
 import { useCallback, useState, type FormEvent } from 'react'
-import { ApiError, errorCode, request, type AgentSettings, type AgentSettingsView } from './api'
+import { ApiError, errorCode, request, type Agent, type AgentSettings, type AgentSettingsView, type ErrorCode } from './api'
 import { usePolled } from './History'
 import type { Strings } from './i18n'
 import { pending, words } from './rules'
@@ -20,6 +20,7 @@ export function AgentSettingsPanel({ t, name }: { t: Strings; name: string }) {
   const start = view.dictated ?? view.reported
   return (
     <div className="flex basis-full flex-col gap-2 border-t border-slate-200 pt-3 text-sm">
+      <Address t={t} name={name} />
       {!start && <p className="text-slate-500">{a.unknown}</p>}
       {view.error && <p role="alert" className="break-words text-red-700">{a.agentError}: {view.error}</p>}
       {start && (
@@ -29,6 +30,39 @@ export function AgentSettingsPanel({ t, name }: { t: Strings; name: string }) {
           <Form t={t} path={path} start={start} dictated={!!view.dictated} onChanged={again} />
         </>
       )}
+    </div>
+  )
+}
+
+/** Where the agent connects from, and whether its key works from anywhere else. */
+function Address({ t, name }: { t: Strings; name: string }) {
+  const [round, setRound] = useState(0)
+  const found = usePolled<Agent[]>(`/api/agents?r=${round}`, 5).data?.find((x) => x.Name === name)
+  const [held, setHeld] = useState<Agent>()
+  if (found && found !== held) setHeld(found)
+  const [error, setError] = useState<ErrorCode>()
+  const address = held?.Bound || held?.IP
+  if (!address) return null
+
+  async function bind(value: string) {
+    setError(undefined)
+    try {
+      await request('PUT', `/api/agents/${encodeURIComponent(name)}/address`, { address: value })
+      setRound((n) => n + 1)
+    } catch (err) {
+      setError(errorCode(err))
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-1">
+      {held!.IP && <p className="break-all">{t.address.from} <code>{held!.IP}</code></p>}
+      <label className="flex items-center gap-2">
+        <input type="checkbox" checked={!!held!.Bound} onChange={(e) => void bind(e.target.checked ? held!.IP : '')} />
+        <span className="break-all">{t.address.only} <code>{address}</code></span>
+      </label>
+      <span className="text-slate-500">{t.address.hint}</span>
+      {error && <p role="alert" className="text-red-700">{t.errors[error]}</p>}
     </div>
   )
 }

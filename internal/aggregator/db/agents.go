@@ -7,7 +7,9 @@ import (
 	"database/sql"
 	"encoding/base64"
 	"errors"
+	"net/netip"
 	"regexp"
+	"strings"
 )
 
 var (
@@ -87,4 +89,26 @@ func (d *DB) Agents(ctx context.Context) ([]string, error) {
 		names = append(names, n)
 	}
 	return names, rows.Err()
+}
+
+// AgentAddress is the one address an agent's key is bound to; "" is any.
+func (d *DB) AgentAddress(ctx context.Context, name string) (string, error) {
+	var address string
+	err := d.SQL.QueryRowContext(ctx, `SELECT address FROM agents WHERE name = ? COLLATE BINARY`, name).Scan(&address)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", nil
+	}
+	return address, err
+}
+
+// SetAgentAddress binds an agent's key to an address; "" releases it.
+func (d *DB) SetAgentAddress(ctx context.Context, name, address string) error {
+	if address = strings.TrimSpace(address); address != "" {
+		a, err := netip.ParseAddr(address)
+		if err != nil || a.Zone() != "" {
+			return Invalid{"address"}
+		}
+		address = a.Unmap().String()
+	}
+	return affected(d.SQL.ExecContext(ctx, `UPDATE agents SET address = ? WHERE name = ? COLLATE BINARY`, address, name))
 }

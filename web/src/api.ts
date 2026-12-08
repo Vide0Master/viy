@@ -10,7 +10,15 @@ export type Agent = {
   Version: string
   Online: boolean
   LastSeen: string
+  IP: string
+  BlockedUntil: string // "0001…" when the key is not put aside
+  Bound?: string // only in GET /api/agents
 }
+
+export type IssueKind = 'agentOffline' | 'agentBlocked' | 'agentAddress' | 'agentSettings' | 'disk' | 'memory' | 'cpu' | 'agentVersion' | 'mail' | 'push' | 'telegram' | 'backup'
+export type Issue = { kind: IssueKind; subject?: string; detail?: string; since: string }
+export type Limits = { disk: number; memory: number; cpu: number }
+export type Issues = { issues: Issue[]; limits: Limits }
 
 export type Effect = 'ok' | 'degraded' | 'outage'
 export type Kind = 'success' | 'failure' | 'slower' | 'code' | 'expiring'
@@ -28,14 +36,14 @@ export type Banner = 'ok' | 'degraded' | 'partial' | 'major' | 'nodata' | 'maint
 export type PublicPage = {
   banner: Banner
   statuses: StatusLook[]
-  groups: { id: number; open: boolean; worst: number; name: string; services: { id: number; view: Service['view']; name: string; translations?: Record<string, string>; logo?: string; logoDark?: string; status: number; maintenance?: boolean }[] }[]
+  groups: { id: number; open: boolean; banner: Banner; name: string; services: { id: number; view: Service['view']; name: string; translations?: Record<string, string>; logo?: string; logoDark?: string; status: number; maintenance?: boolean }[] }[]
   incidents: PublicIncident[]
   maintenance: PublicMaintenance[]
   subscriptions: boolean
   push?: string
 }
 export type Stage = 'investigating' | 'identified' | 'monitoring' | 'resolved'
-export type IncidentUpdate = { at: number; stage: Stage; text: string }
+export type IncidentUpdate = { id?: number; at: number; stage: Stage; text: string } // id only in the panel
 // A service an incident or maintenance names, with what draws its small card.
 export type Affecting = Named & { id: number; page?: boolean; to?: string; logo?: string; logoDark?: string }
 export type PublicIncident = { id: number; title: string; services: Affecting[]; updates: IncidentUpdate[] }
@@ -53,7 +61,7 @@ export type PastEvents = { incidents: PublicIncident[]; statuses: StatusLook[]; 
 export type HistorySettings = { days: number; pageDays: number }
 export type Check = {
   id?: number
-  type: 'http' | 'tcp' | 'tls' | 'dns' | 'docker'
+  type: 'http' | 'tcp' | 'tls' | 'dns' | 'ping' | 'docker'
   target: string
   agent: string
   interval: number
@@ -78,6 +86,8 @@ export type Telegram = {
   hasToken: boolean
   bot: string
   chat: string
+  admin: string
+  forAdmin?: boolean
   language: 'en' | 'uk' | 'ru'
   code?: string
   codeExpires?: string

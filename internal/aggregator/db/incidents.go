@@ -32,7 +32,7 @@ type Affected struct {
 func (i Incident) Resolved() bool { return len(i.Updates) > 0 && i.Updates[0].Stage == "resolved" }
 
 type Update struct {
-	ID    int64  `json:"-"`
+	ID    int64  `json:"id"`
 	At    int64  `json:"at"` // unix seconds
 	Stage string `json:"stage"`
 	Text  string `json:"text"`
@@ -172,6 +172,16 @@ func (d *DB) SaveIncident(ctx context.Context, i *Incident) error {
 
 func (d *DB) AddUpdate(ctx context.Context, id int64, u Update) error {
 	return d.tx(ctx, func(tx *sql.Tx) error { return addUpdate(ctx, tx, id, u) })
+}
+
+// EditUpdate corrects the words of an update. When it was said and at what stage
+// stay, and followers are not written to again: a letter cannot be taken back.
+func (d *DB) EditUpdate(ctx context.Context, incident, update int64, text string) error {
+	text, ok := cleanText(text)
+	if !ok {
+		return Invalid{"text"}
+	}
+	return affected(d.SQL.ExecContext(ctx, `UPDATE incident_updates SET body = ? WHERE id = ? AND incident_id = ?`, text, update, incident))
 }
 
 func (d *DB) DeleteIncident(ctx context.Context, id int64) error {

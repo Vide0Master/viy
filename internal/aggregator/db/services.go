@@ -41,7 +41,7 @@ func (g *Group) shown() string {
 type Check struct {
 	ID       int64  `json:"id"`
 	Revision int64  `json:"revision"`
-	Type     string `json:"type"` // "http", "tcp", "tls", "dns" or "docker"
+	Type     string `json:"type"` // "http", "tcp", "tls", "dns", "ping" or "docker"
 	Target   string `json:"target"`
 	Agent    string `json:"agent"`    // "" is nobody
 	Interval int    `json:"interval"` // seconds

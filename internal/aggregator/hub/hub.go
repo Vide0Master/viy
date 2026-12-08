@@ -29,6 +29,10 @@ type AgentStatus struct {
 	Modules                     []string
 	Online                      bool
 	LastSeen                    time.Time
+	IP                          string    // where it last connected from
+	BlockedUntil                time.Time // set while a flooding key is put aside
+	Refused                     string    // another address than the key is bound to
+	RefusedAt                   time.Time
 	// What the agent says it runs with; nil from agents that do not say.
 	Settings      *viyv1.Settings `json:"-"`
 	SettingsError string          `json:"-"`
@@ -64,17 +68,22 @@ type Hub struct {
 	Record func(agent, name string, at time.Time, v float64)
 	// Dictated, if set before agents connect, gives what the administrator set for an agent; nil is nothing.
 	Dictated func(ctx context.Context, agent string) *viyv1.Settings
+	// Address, if set before agents connect, gives the one address a key is bound to; "" is any.
+	Address func(ctx context.Context, agent string) (string, error)
+	// Burst is how many messages a key may send at once.
+	Burst float64
 
 	mu      sync.Mutex
 	agents  map[string]*AgentStatus
 	subs    map[chan Update]struct{}
 	streams map[string]map[live]struct{}
+	buckets map[string]bucket
 }
 
 func New(store *metrics.Store, lookup Lookup, names []string, now func() time.Time, monitor Monitor) *Hub {
 	h := &Hub{store: store, lookup: lookup, now: now, monitor: monitor,
 		agents: map[string]*AgentStatus{}, subs: map[chan Update]struct{}{},
-		streams: map[string]map[live]struct{}{}}
+		streams: map[string]map[live]struct{}{}, buckets: map[string]bucket{}, Burst: burst}
 	for _, name := range names {
 		h.Add(name)
 	}
@@ -92,10 +101,8 @@ func (h *Hub) Add(name string) {
 func (h *Hub) Remove(name string) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	for s := range h.streams[name] {
-		close(s.revoked)
-	}
-	delete(h.streams, name)
+	h.kick(name)
+	delete(h.buckets, name)
 	delete(h.agents, name)
 	h.store.Forget(name)
 }
@@ -119,6 +126,9 @@ func (h *Hub) Agents() []AgentStatus {
 		s := *a
 		// A closed stream changes nothing by itself: only silence does.
 		s.Online = !s.LastSeen.IsZero() && now.Sub(s.LastSeen) < OfflineAfter
+		if !s.BlockedUntil.After(now) {
+			s.BlockedUntil = time.Time{}
+		}
 		out = append(out, s)
 	}
 	slices.SortFunc(out, func(a, b AgentStatus) int { return strings.Compare(a.Name, b.Name) })
@@ -186,6 +196,9 @@ func (h *Hub) Connect(s grpc.BidiStreamingServer[viyv1.AgentMessage, viyv1.Serve
 	if err != nil {
 		return err
 	}
+	if err := h.admit(s.Context(), name); err != nil {
+		return err
+	}
 	stream := h.register(name)
 	defer h.unregister(name, stream)
 	// Checked again now that Remove can reach this stream: a revocation in between is not missed.
@@ -199,6 +212,9 @@ func (h *Hub) Connect(s grpc.BidiStreamingServer[viyv1.AgentMessage, viyv1.Serve
 	case err := <-done:
 		return err
 	case <-stream.revoked:
+		if h.blocked(name) {
+			return errFlood
+		}
 		return errUnknownToken
 	}
 }
@@ -227,6 +243,10 @@ func (h *Hub) serve(s grpc.BidiStreamingServer[viyv1.AgentMessage, viyv1.ServerM
 	if err := h.sendOrders(s, name); err != nil {
 		return err
 	}
+	rate := h.rate(name)
+	if !h.allow(name, rate) {
+		return errFlood
+	}
 
 	type received struct {
 		m   *viyv1.AgentMessage
@@ -254,6 +274,7 @@ func (h *Hub) serve(s grpc.BidiStreamingServer[viyv1.AgentMessage, viyv1.ServerM
 		case <-stream.revoked:
 			return errUnknownToken
 		case <-stream.refresh:
+			rate = h.rate(name)
 			if err := h.sendOrders(s, name); err != nil {
 				return err
 			}
@@ -265,6 +286,9 @@ func (h *Hub) serve(s grpc.BidiStreamingServer[viyv1.AgentMessage, viyv1.ServerM
 		}
 		if r.err != nil {
 			return r.err
+		}
+		if !h.allow(name, rate) {
+			return errFlood
 		}
 		var update func(*AgentStatus)
 		if state := r.m.GetSettingsState(); state != nil {
@@ -377,6 +401,10 @@ func (h *Hub) ingest(agent string, revoked chan struct{}, b *viyv1.MetricBatch, 
 		h.monitor.Report(agent, b.Results, offset)
 	}
 	for _, s := range b.Samples {
+		// An agent measures these and nothing else; a stolen key may not invent series.
+		if !measured[s.Name] || s.Value < 0 || s.Value > 100 {
+			continue
+		}
 		p := metrics.Point{T: time.UnixMilli(s.UnixMs).Add(offset).UTC().Truncate(time.Second), V: s.Value}
 		if !h.store.Add(agent, s.Name, p, now) {
 			continue

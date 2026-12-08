@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { transitionKind, same, tabOf, envOf, captionColor, spanUptime, dayWorst, duration, lift, dayUptime, named, contrast, darkPage, outputSize, themeColors, flat, moveService, placeOf, reordered, adminPlace, pending, words, fromLocalInput, toLocalInput, bindCommand, buildOf, compareUrl, daySpans, hexToHsl, hslToHex, monthDays, daysLeft, memorySize, groupByDay, differs, niceTop, segments, stepOf, newStatus, parseNotes, passwordMayTravel, readComparison, screen } from './rules.ts'
+import { bySeverity, severity, issueText, transitionKind, same, tabOf, envOf, captionColor, spanUptime, dayWorst, duration, lift, dayUptime, named, contrast, darkPage, outputSize, themeColors, flat, moveService, placeOf, reordered, adminPlace, pending, words, fromLocalInput, toLocalInput, bindCommand, buildOf, compareUrl, daySpans, hexToHsl, hslToHex, monthDays, daysLeft, memorySize, groupByDay, differs, niceTop, segments, stepOf, newStatus, parseNotes, passwordMayTravel, readComparison, screen } from './rules.ts'
 
 // "/" is what a guest sees, signed in or not; the password form and the controls exist only at "/admin".
 test('which screen an address shows', () => {
@@ -139,6 +139,7 @@ test('which tab of the admin an address opens', () => {
   assert.deepEqual(adminPlace('nonsense'), { redirect: '/admin/services' })
   assert.deepEqual(adminPlace('statuses'), { tab: 'statuses', item: undefined })
   assert.deepEqual(adminPlace('Services', '4'), { tab: 'services', item: '4' })
+  assert.deepEqual(adminPlace('issues'), { tab: 'issues', item: undefined })
   assert.deepEqual(adminPlace('agents', 'vmde1'), { tab: 'agents', item: 'vmde1' })
   // Only services and agents have pages of their own.
   assert.deepEqual(adminPlace('settings', 'x'), { redirect: '/admin/settings' })
@@ -287,4 +288,16 @@ test('each move between pages has its own way of showing', () => {
   const kinds = [['/', '/admin', 'in'], ['/admin/agents', '/', 'out'], ['/admin/agents', '/admin/settings', 'tab'], ['/', '/services/4', 'plate'],
     ['/services/4', '/', 'plate'], ['/', '/events', 'fade'], ['/admin', '/admin/services', ''], ['/', '/', '']]
   for (const [from, to, kind] of kinds) assert.equal(transitionKind(from, to), kind, `${from} ${to}`)
+})
+
+test('an issue in words', () => {
+  assert.equal(issueText('{a}: the disk is {d} full', { subject: 'ps', detail: '93%' }), 'ps: the disk is 93% full')
+  assert.equal(issueText('Mail is not leaving: {d}', { detail: '$& {a}' }), 'Mail is not leaving: $& {a}')
+})
+
+test('how serious an issue is, and the worst coming first', () => {
+  const kinds = ['memory', 'mail', 'agentOffline'].map((kind) => ({ kind }))
+  assert.deepEqual(bySeverity(kinds).map((i) => i.kind), ['agentOffline', 'mail', 'memory'])
+  assert.equal(severity({ kind: 'disk', detail: '93%' }), 'warning')
+  assert.equal(severity({ kind: 'disk', detail: '95%' }), 'critical')
 })

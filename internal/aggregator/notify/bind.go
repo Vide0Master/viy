@@ -1,6 +1,7 @@
 package notify
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"errors"
@@ -33,6 +34,12 @@ var confirmations = map[string]string{
 	"ru": "✅ Вий будет сообщать здесь об изменениях статусов.",
 }
 
+var adminConfirmations = map[string]string{
+	"en": "✅ Viy will tell you here when something is wrong.",
+	"uk": "✅ Вій писатиме вам сюди, коли щось не гаразд.",
+	"ru": "✅ Вий будет писать вам сюда, когда что-то не так.",
+}
+
 var testMessages = map[string]string{
 	"en": "Test message from Viy.",
 	"uk": "Перевірочне повідомлення від Вія.",
@@ -45,6 +52,8 @@ type View struct {
 	Bot         string     `json:"bot"`
 	Chat        string     `json:"chat"` // "" is not bound
 	Language    string     `json:"language"`
+	Admin       string     `json:"admin"` // the administrator's own chat, "" is not bound
+	ForAdmin    bool       `json:"forAdmin,omitempty"`
 	Code        string     `json:"code,omitempty"`
 	CodeExpires *time.Time `json:"codeExpires,omitempty"`
 	LastError   string     `json:"lastError,omitempty"` // "conflict", or what went wrong
@@ -53,13 +62,16 @@ type View struct {
 func (n *Notifier) View() View {
 	n.mu.Lock()
 	defer n.mu.Unlock()
-	v := View{HasToken: n.t.Token != "", Bot: n.t.Bot, Language: n.t.Language, LastError: n.lastError}
+	v := View{HasToken: n.t.Token != "", Bot: n.t.Bot, Language: n.t.Language, LastError: cmp.Or(n.lastError, n.adminError)}
+	if n.t.AdminID != 0 {
+		v.Admin = n.t.Admin
+	}
 	if n.t.ChatID != 0 {
 		v.Chat = n.t.Chat
 	}
 	if n.waiting() {
 		expires := n.codeExpires
-		v.Code, v.CodeExpires = n.code, &expires
+		v.Code, v.CodeExpires, v.ForAdmin = n.code, &expires, n.forAdmin
 		if n.pollError != "" {
 			v.LastError = n.pollError
 		}
@@ -101,7 +113,9 @@ func (n *Notifier) DeleteToken(ctx context.Context) error {
 func (n *Notifier) Unbind(ctx context.Context) error {
 	n.mu.Lock()
 	defer n.mu.Unlock()
-	return n.bindLocked(ctx, db.Telegram{Token: n.t.Token, Bot: n.t.Bot, Language: n.t.Language}, nil)
+	t := n.t
+	t.ChatID, t.ThreadID, t.Chat = 0, 0, ""
+	return n.bindLocked(ctx, t, nil)
 }
 
 func (n *Notifier) SetLanguage(ctx context.Context, language string) error {
@@ -120,14 +134,55 @@ func (n *Notifier) SetLanguage(ctx context.Context, language string) error {
 }
 
 // StartBinding makes a new code to be sent to the bot as "/bind CODE".
-func (n *Notifier) StartBinding() error {
+func (n *Notifier) StartBinding() error { return n.startBinding(false) }
+
+// StartAdminBinding makes a code that is taken only in a private chat with the bot.
+func (n *Notifier) StartAdminBinding() error { return n.startBinding(true) }
+
+func (n *Notifier) startBinding(forAdmin bool) error {
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	if n.t.Token == "" {
 		return ErrNoToken
 	}
 	n.code, n.codeExpires = rand.Text()[:8], n.o.Now().Add(codeLife)
-	n.nextPoll, n.pollError = time.Time{}, ""
+	n.nextPoll, n.pollError, n.forAdmin = time.Time{}, "", forAdmin
+	return nil
+}
+
+func (n *Notifier) UnbindAdmin(ctx context.Context) error {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	return n.saveAdminLocked(ctx, 0, "")
+}
+
+// saveAdminLocked leaves alone what the status chat is taken to know.
+func (n *Notifier) saveAdminLocked(ctx context.Context, chat int64, name string) error {
+	t := n.t
+	t.AdminID, t.Admin = chat, name
+	if err := n.o.DB.SaveTelegram(ctx, t); err != nil {
+		return err
+	}
+	n.t, n.adminError = t, ""
+	return nil
+}
+
+// SendAdmin writes to the administrator's chat in the language it speaks.
+func (n *Notifier) SendAdmin(ctx context.Context, text func(language string) string) error {
+	n.mu.Lock()
+	t := n.t
+	n.mu.Unlock()
+	if t.AdminID == 0 {
+		return ErrNoChat
+	}
+	_, err := n.client(t).sendMessage(ctx, t.AdminID, 0, text(t.Language))
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	if err != nil {
+		n.adminError = err.Error()
+		return ErrTelegram
+	}
+	n.adminError = ""
 	return nil
 }
 
@@ -140,6 +195,11 @@ func (n *Notifier) Test(ctx context.Context) error {
 		return ErrNoChat
 	}
 	return n.send(ctx, t, gen, testMessages[t.Language])
+}
+
+// TestAdmin sends a test message to the administrator's chat.
+func (n *Notifier) TestAdmin(ctx context.Context) error {
+	return n.SendAdmin(ctx, func(language string) string { return testMessages[language] })
 }
 
 // send delivers a message that is not a status change.
@@ -163,7 +223,7 @@ func (n *Notifier) send(ctx context.Context, t db.Telegram, gen int, text string
 // poll reads messages to the bot while a code waits, and binds the chat that sends it.
 func (n *Notifier) poll(ctx context.Context) {
 	n.mu.Lock()
-	t, gen, code, offset := n.t, n.gen, n.code, n.offset
+	t, gen, code, offset, forAdmin := n.t, n.gen, n.code, n.offset, n.forAdmin
 	due := n.waiting() && !n.o.Now().Before(n.nextPoll)
 	n.mu.Unlock()
 	if !due {
@@ -174,7 +234,7 @@ func (n *Notifier) poll(ctx context.Context) {
 
 	n.mu.Lock()
 	// Anything may have changed while Telegram was answering.
-	if gen != n.gen || code != n.code {
+	if gen != n.gen || code != n.code || forAdmin != n.forAdmin {
 		n.mu.Unlock()
 		return
 	}
@@ -198,13 +258,27 @@ func (n *Notifier) poll(ctx context.Context) {
 		if m == nil {
 			m = u.ChannelPost
 		}
-		if m != nil && isBind(m.Text, t.Bot, code) {
+		if m != nil && isBind(m.Text, t.Bot, code) && (!forAdmin || m.Chat.Type == "private") {
 			found = m
 			break
 		}
 	}
 	if found == nil {
 		n.mu.Unlock()
+		return
+	}
+	if forAdmin {
+		err = n.saveAdminLocked(context.WithoutCancel(ctx), found.Chat.ID, title(found))
+		if err == nil {
+			n.code = ""
+		} else {
+			n.adminError = err.Error()
+		}
+		language := n.t.Language
+		n.mu.Unlock()
+		if err == nil {
+			_ = n.SendAdmin(ctx, func(string) string { return adminConfirmations[language] }) // a failure is shown on the page
+		}
 		return
 	}
 	t = n.t

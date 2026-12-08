@@ -37,10 +37,10 @@ type publicStatus struct {
 type publicGroup struct {
 	ID   int64  `json:"id"`   // 0 holds the services outside any group
 	Name string `json:"name"` // "" for those
-	// Open is how the group is first shown; Worst is the status its heading shows
-	// while shut, -1 when all of it is under maintenance.
+	// Open is how the group is first shown; Banner summarises it for the heading
+	// while shut, in the words of the page's own banner.
 	Open     bool            `json:"open"`
-	Worst    int64           `json:"worst"`
+	Banner   string          `json:"banner"`
 	Services []publicService `json:"services"`
 }
 
@@ -114,11 +114,17 @@ func publicView(s monitor.Snapshot) publicPage {
 			limit, known := rank[g.WorseThan]
 			open = !known || worst != db.UnderMaintenance && worst != nodata && rank[worst] < limit
 		}
-		// All of it under maintenance: the heading says so with that status.
-		if worst == db.UnderMaintenance {
-			worst = maintained
+		var working []int64
+		for _, x := range list {
+			if !x.Maintenance {
+				working = append(working, x.Status)
+			}
 		}
-		page.Groups = append(page.Groups, publicGroup{g.ID, g.Name, open, worst, list})
+		summary := "maintenance"
+		if len(working) > 0 {
+			summary = status.Banner(s.Defs, working)
+		}
+		page.Groups = append(page.Groups, publicGroup{g.ID, g.Name, open, summary, list})
 	}
 	add(db.Group{})
 	for _, g := range s.Groups {

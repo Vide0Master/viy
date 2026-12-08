@@ -87,6 +87,7 @@ func (o Options) mailRoutes(mux *http.ServeMux) {
 			writeJSON(w, http.StatusBadGateway, map[string]string{"error": "mail", "detail": err.Error()})
 			return
 		}
+		o.Issues.Report("mail", "", nil)
 		w.WriteHeader(http.StatusNoContent)
 	}))
 	mux.Handle("POST /api/mail/detect", o.protect(func(w http.ResponseWriter, r *http.Request) {
@@ -165,6 +166,7 @@ func (o Options) sendReset(m db.Mail, token, language string) {
 	if err == nil {
 		// The token rides after "#", which browsers do not send to servers or logs.
 		err = o.SendMail(ctx, m, to, text[0], fmt.Sprintf(text[1], m.PageURL+"/admin/reset#"+token))
+		o.Issues.Report("mail", "", err)
 	}
 	if err != nil {
 		log.Printf("password reset: %v", err)

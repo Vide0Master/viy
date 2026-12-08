@@ -167,7 +167,7 @@ func TestDisabledIgnoresList(t *testing.T) {
 
 func TestBufferResults(t *testing.T) {
 	b := NewBuffer(10)
-	b.Push([]*viyv1.Sample{{Name: "m"}})
+	b.Push([]*viyv1.Sample{{Name: "host.cpu.percent"}})
 	b.PushResult(&viyv1.CheckResult{Id: 1})
 	got := b.After(0)
 	if len(got) != 2 || got[1].Seq != 2 || len(got[1].Results) != 1 || len(got[1].Samples) != 0 {

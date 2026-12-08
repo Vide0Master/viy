@@ -17,6 +17,7 @@ import (
 	"github.com/Vide0Master/viy/internal/aggregator/db"
 	"github.com/Vide0Master/viy/internal/aggregator/history"
 	"github.com/Vide0Master/viy/internal/aggregator/hub"
+	"github.com/Vide0Master/viy/internal/aggregator/issues"
 	"github.com/Vide0Master/viy/internal/aggregator/mailer"
 	"github.com/Vide0Master/viy/internal/aggregator/metrics"
 	"github.com/Vide0Master/viy/internal/aggregator/monitor"
@@ -44,6 +45,8 @@ type Options struct {
 	// Server and Fingerprint go into the config shown for a new agent.
 	Server, Fingerprint string
 	Static              fs.FS // the built panel; nil serves nothing
+	// Issues is what is wrong now; nil knows of nothing.
+	Issues *issues.Board
 	// SendMail and DetectMail are the outside world; nil is the real one.
 	SendMail   func(ctx context.Context, m db.Mail, to, subject, body string) error
 	DetectMail func(ctx context.Context, email string) (mailer.Found, bool, error)
@@ -66,6 +69,7 @@ func New(o Options) http.Handler {
 	o.notifications(mux)
 	o.historyRoutes(mux)
 	o.mailRoutes(mux)
+	o.issueRoutes(mux)
 	o.agentSettingsRoutes(mux)
 	if o.Subscribe == nil {
 		o.Subscribe = subscribe.New(subscribe.Options{DB: o.DB})
@@ -77,9 +81,8 @@ func New(o Options) http.Handler {
 		writeJSON(w, http.StatusOK, map[string]string{"text": o.Changelog})
 	}))
 	mux.HandleFunc("GET /api/public", o.public)
-	mux.Handle("GET /api/agents", o.protect(func(w http.ResponseWriter, _ *http.Request) {
-		writeJSON(w, http.StatusOK, o.Hub.Agents())
-	}))
+	mux.Handle("GET /api/agents", o.protect(o.listAgents))
+	mux.Handle("PUT /api/agents/{agent}/address", o.protect(o.bindAgent))
 	mux.Handle("GET /api/agents/{agent}/metrics", o.protect(func(w http.ResponseWriter, r *http.Request) {
 		points := o.Store.Series(r.PathValue("agent"), r.URL.Query().Get("name"), time.Now())
 		if points == nil {

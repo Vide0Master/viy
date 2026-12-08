@@ -60,7 +60,7 @@ export function Agents({ t, locale, version, agents, services, onChanged }: Prop
                 <div className="text-sm text-slate-500">
                   {a.LastSeen.startsWith('0001')
                     ? t.never
-                    : `${a.Hostname} · ${a.OS} · ${t.lastSeen}: ${new Date(a.LastSeen).toLocaleString(locale)}`}
+                    : `${a.Hostname} · ${a.OS}${a.IP && ` · ${a.IP}`} · ${t.lastSeen}: ${new Date(a.LastSeen).toLocaleString(locale)}`}
                 </div>
                 {a.Version && (
                   <div className="text-sm break-all text-slate-500">
@@ -70,6 +70,7 @@ export function Agents({ t, locale, version, agents, services, onChanged }: Prop
                 )}
               </div>
               <span className={a.Online ? 'text-green-700' : 'text-orange-700'}>{a.Online ? t.online : t.offline}</span>
+              {!a.BlockedUntil.startsWith('0001') && <span className="text-sm text-red-700">{t.address.blocked} {new Date(a.BlockedUntil).toLocaleTimeString(locale)}</span>}
               {revoking === a.Name ? (
                 <span className="flex basis-full flex-wrap items-center justify-end gap-2">
                   <span className="text-sm">

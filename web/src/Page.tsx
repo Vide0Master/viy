@@ -2,8 +2,9 @@ import { IconArrowDown, IconHistory } from '@tabler/icons-react'
 import { useCallback, useEffect, useState, useLayoutEffect, useRef } from 'react'
 import { Link, Navigate, NavLink, useParams, useLocation } from 'react-router'
 import { Agents, ConnectionSection } from './Agents'
+import { IssuesSection } from './Issues'
 import { BackupSection } from './Backup'
-import { errorCode, request, type Agent, type Banner, type Config, type ErrorCode, type LiveState, type PublicHistory, type PublicPage, type Service, type Appearance } from './api'
+import { errorCode, request, type Agent, type Issues, type Banner, type Config, type ErrorCode, type LiveState, type PublicHistory, type PublicPage, type Service, type Appearance } from './api'
 import { AppearanceSection } from './Appearance'
 import { DayBars } from './DayBars'
 import { ChevronIcon } from './Icons'
@@ -83,20 +84,25 @@ export function PublicView({ language }: { language: Language }) {
       {page.groups.length === 0 && <p className="text-slate-500">{t.noServices}</p>}
       {page.groups.map((g) => {
         const shown = !g.name || (chosen[g.id] ?? g.open)
-        const worst = page.statuses.find((x) => x.id === g.worst)
+        const summary = bannerLook[g.banner]
         return (
           <section key={g.id} className="card">
             {g.name && (
               <h2 className={`text-lg font-semibold ${shown ? 'border-b border-slate-200' : ''}`}>
-                <button type="button" className="flex w-full cursor-pointer flex-wrap items-center gap-2 px-4 py-3.5 text-left" aria-expanded={shown}
+                <button type="button" className="flex w-full cursor-pointer items-center gap-2 overflow-hidden px-4 py-3.5 text-left" aria-expanded={shown}
                   onClick={() => setChosen((c) => ({ ...c, [g.id]: !shown }))}>
                   <ChevronIcon open={shown} />
                   <span className="min-w-0 flex-1 break-words">{g.name}</span>
-                  {!shown && <StatusBadge status={worst} language={language} />}
+                  {/* Leaves past the edge of the card as the list opens, and comes back as it folds. */}
+                  <span aria-hidden={shown} className={`flex flex-none items-center gap-1.5 text-sm font-medium motion-safe:transition-[translate,opacity] motion-safe:duration-250 ${shown ? 'translate-x-[calc(100%+1rem)] opacity-0' : ''}`}>
+                    <StatusIcon icon={summary.icon} color={summary.color} />{t.groupStates[g.banner]}
+                  </span>
                 </button>
               </h2>
             )}
-            {shown && (
+            {/* Kept in place while folded, so that it can open and close smoothly. */}
+            <div className="fold" data-open={shown || undefined} inert={!shown}>
+              <div className="min-h-0">
               <ul className={list}>
                 {g.services.map((s) => {
                   const days = past?.services[s.id]
@@ -112,7 +118,8 @@ export function PublicView({ language }: { language: Language }) {
                   )
                 })}
               </ul>
-            )}
+              </div>
+            </div>
           </section>
         )
       })}
@@ -130,7 +137,7 @@ const tabClass = ({ isActive }: { isActive: boolean }) =>
   `relative rounded-full px-3.5 py-2 text-sm font-medium whitespace-nowrap transition ${isActive ? 'text-on-accent' : 'hover:bg-slate-500/10'}`
 
 /** The tabs of the panel. The highlight is a layer of its own under the words, so only it travels. */
-function TabNav({ language }: { language: Language }) {
+function TabNav({ language, issues }: { language: Language; issues: number }) {
   const t = languages[language]
   const nav = useRef<HTMLElement>(null)
   const mark = useRef<HTMLSpanElement>(null)
@@ -150,11 +157,13 @@ function TabNav({ language }: { language: Language }) {
     const resized = new ResizeObserver(put)
     resized.observe(nav.current!)
     return () => resized.disconnect()
-  }, [pathname, language])
+  }, [pathname, language, issues])
   return (
     <nav ref={nav} aria-label={t.sections} className="glass relative flex flex-wrap gap-1 rounded-3xl p-1.5 md:sticky md:top-24 md:w-48 md:flex-none md:flex-col">
       <span ref={mark} aria-hidden="true" className="tab-mark absolute top-0 left-0 rounded-full bg-accent shadow-sm" />
-      {adminTabs.map((tab) => <NavLink key={tab} to={`/admin/${tab}`} className={tabClass}>{t.tabs[tab]}</NavLink>)}
+      {adminTabs.map((tab) => <NavLink key={tab} to={`/admin/${tab}`} className={tabClass}>{t.tabs[tab]}
+        {tab === 'issues' && issues > 0 && <span className="ml-2 inline-block min-w-5 rounded-full bg-orange-600 px-1.5 text-center text-xs text-white">{issues}</span>}
+      </NavLink>)}
     </nav>
   )
 }
@@ -169,6 +178,11 @@ export function AdminView({ language, version, onSessionLost, look, onLookSaved 
   const [editing, setEditing] = useState<Service>()
   const [error, setError] = useState<ErrorCode>()
   const [offline, setOffline] = useState(false)
+  const [round, setRound] = useState(0)
+  const wrong = usePolled<Issues>(`/api/issues?r=${round}`, 15).data
+  // The poll empties itself while it asks again; the number on the tab should not blink.
+  const [held, setHeld] = useState<Issues>()
+  if (wrong && wrong !== held) setHeld(wrong)
   const params = useParams()
   const place = adminPlace(params.tab, params.item)
   const at = 'tab' in place ? place.tab : undefined
@@ -227,7 +241,7 @@ export function AdminView({ language, version, onSessionLost, look, onLookSaved 
 
   return (
     <div className="flex flex-col gap-6 md:flex-row md:items-start">
-      <TabNav language={language} />
+      <TabNav language={language} issues={held?.issues.length ?? 0} />
       <div className="admin-content flex min-w-0 flex-1 flex-col gap-6">
         {offline && <p role="alert" className="rounded-xl border border-orange-300 bg-orange-50 px-4 py-2">{t.stale}</p>}
         {place.tab === 'services' && !place.item && config.services.length > 0 && <BannerBar banner={live.banner} language={language} />}
@@ -244,6 +258,9 @@ export function AdminView({ language, version, onSessionLost, look, onLookSaved 
         {place.tab === 'agents' && (place.item
           ? <AgentPage key={place.item} name={place.item} language={language} onSessionLost={onSessionLost} />
           : <Agents t={t} locale={language} version={version} agents={agents} services={config.services} onChanged={() => void reload()} />)}
+        {place.tab === 'issues' && (held
+          ? <IssuesSection language={language} data={held} onSaved={() => setRound((n) => n + 1)} />
+          : <p>{t.loading}</p>)}
         {place.tab === 'notifications' && (
           <div className="panels flex flex-col gap-4">
             <Notifications language={language} />
