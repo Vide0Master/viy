@@ -4,38 +4,65 @@ Self-hosted monitoring: a central aggregator, agents on your servers, and a publ
 
 ## Install
 
-You need a Linux server with Docker, its Compose plugin and git. Viy is built on the server from this repository.
+You need a Linux server with Docker, its Compose plugin and git. Viy is built on the server from this repository. Run the commands as the user that will own Viy's folders, one that may use Docker.
 
-    git clone https://github.com/Vide0Master/viy.git
-    cd viy
+The folder [deploy](deploy) has one compose file for each kind of server. Copy the one you need into the root of the clone as `docker-compose.yml`:
 
-Copy one compose file into the root, depending on what this server runs, and the example settings:
+| File | What the server runs |
+|------|----------------------|
+| [deploy/all.yml](deploy/all.yml) | the aggregator and an agent beside it: start here |
+| [deploy/aggregator.yml](deploy/aggregator.yml) | the aggregator alone |
+| [deploy/agent.yml](deploy/agent.yml) | an agent alone, on one more server |
 
-    cp deploy/all.yml docker-compose.yml           # aggregator and an agent beside it
-    cp deploy/aggregator.yml docker-compose.yml    # aggregator only
-    cp deploy/agent.yml docker-compose.yml         # agent only, for one more server
+## The main server
 
-    cp .env.example .env && chmod 600 .env
+1. Get the code. The branch `dev` is where these instructions apply; `release` is older.
 
-Fill in `.env` (its comments say what goes where), then:
+       git clone -b dev https://github.com/Vide0Master/viy.git
+       cd viy
+       cp deploy/all.yml docker-compose.yml    # or deploy/aggregator.yml
+       cp .env.example .env && chmod 600 .env
 
-    sh scripts/update.sh
+2. Fill in `.env`:
+   - `VIY_UID` and `VIY_GID`: the output of `id -u` and `id -g`;
+   - `VIY_PUBLIC_ADDRESS`: where other servers' agents will connect, for example `viy.example.com:9443`.
 
-## First sign-in
+3. Build and start:
 
-    docker compose logs aggregator    # shows the setup secret
+       sh scripts/update.sh
 
-The page listens on the server's loopback only. Run `ssh -L 8080:127.0.0.1:8080 you@server` on your computer, open http://localhost:8080/admin and register with the secret. `/` is what visitors see; everything is managed at `/admin`.
+4. Register. Take the setup secret from the log:
 
-## Agents
+       docker compose logs aggregator
 
-Press "Add agent" at `/admin` and copy the shown values into `.env` of the server that runs the agent, then run `sh scripts/update.sh` there. With `deploy/all.yml` the agent keeps restarting until its key is filled in. At the first start the agent writes `agent-data/agent.yaml`; after that change the file, or the agent's settings at `/admin`; new values in `.env` are ignored, so to give an agent a new key, edit `token` in that file or delete it and run `sh scripts/update.sh`.
+   The page listens on the server's loopback only. Run `ssh -L 8080:127.0.0.1:8080 you@server` on your computer, open http://localhost:8080/admin and register with the secret. `/` is what visitors see; everything is managed at `/admin`.
+
+5. With `deploy/all.yml`, give the agent on this server its key (until then it keeps restarting). Press "Add agent" at `/admin`, copy the values of `token:` and `fingerprint:` into `VIY_TOKEN` and `VIY_FINGERPRINT` in `.env`, and run `sh scripts/update.sh` again. Leave `VIY_SERVER` empty: this agent connects to `127.0.0.1:9443`.
+
+6. To make the page public, put [HTTPS](#https) in front of it. For agents on other servers, open TCP port 9443 in your firewall.
+
+## One more server
+
+1. Press "Add agent" on the main server's `/admin`. The key is shown only once.
+
+2. On the new server:
+
+       git clone -b dev https://github.com/Vide0Master/viy.git
+       cd viy
+       cp deploy/agent.yml docker-compose.yml
+       cp .env.example .env && chmod 600 .env
+
+3. Fill in `.env`: `VIY_UID`, `VIY_GID`, and `VIY_SERVER`, `VIY_TOKEN`, `VIY_FINGERPRINT` from the shown block.
+
+4. `sh scripts/update.sh`, then `docker compose logs agent` should say `connected to`. The agent needs no open incoming port.
+
+At the first start an agent writes `agent-data/agent.yaml`; after that change the file, or the agent's settings at `/admin`. New values in `.env` are ignored, so to give an agent a new key, edit `token` in that file or delete the file and run `sh scripts/update.sh`.
 
 ## Update
 
     sh scripts/update.sh
 
-It pulls your branch, rebuilds and restarts what changed. Update the aggregator first. To follow another branch: `git switch dev && sh scripts/update.sh`. Back up the folders `data` (database, certificate, daily database copies) and `agent-data` (the agent's key): see the [guide](docs/guide.md#backup-and-forgotten-password).
+It pulls your branch, rebuilds and restarts what changed. Update the aggregator first. A clone made from `release` moves over with `git switch dev && sh scripts/update.sh`. Back up the folders `data` (database, certificate, daily database copies) and `agent-data` (the agent's key): see the [guide](docs/guide.md#backup-and-forgotten-password).
 
 ## HTTPS
 
