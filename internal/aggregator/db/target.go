@@ -13,7 +13,12 @@ import (
 	"github.com/Vide0Master/viy/internal/wire"
 )
 
-const maxExpect = 200
+// Lengths of a URL and of host:port, a name being 253 at most.
+const (
+	maxExpect  = 200
+	maxURL     = 2000
+	maxAddress = 260
+)
 
 var (
 	dnsName = regexp.MustCompile(`^[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+)*\.?$`)
@@ -39,7 +44,7 @@ func checkTarget(c *Check) string {
 	switch c.Type {
 	case "http":
 		u, err := url.Parse(c.Target)
-		if err != nil || u.Scheme != "http" && u.Scheme != "https" || u.Hostname() == "" || strings.ContainsAny(c.Target, " \t\r\n") {
+		if err != nil || u.Scheme != "http" && u.Scheme != "https" || u.Hostname() == "" || len(c.Target) > maxURL || strings.ContainsAny(c.Target, " \t\r\n") {
 			return "target"
 		}
 	case "tcp", "tls":
@@ -52,6 +57,9 @@ func checkTarget(c *Check) string {
 		}
 		if !slices.Contains(records, c.Record) {
 			return "record"
+		}
+		if len(c.Resolver) > maxAddress {
+			return "resolver"
 		}
 		if c.Resolver != "" && !dnsName.MatchString(c.Resolver) && net.ParseIP(c.Resolver) == nil && !hostPort(c.Resolver) {
 			return "resolver"
@@ -76,5 +84,5 @@ func checkTarget(c *Check) string {
 func hostPort(s string) bool {
 	host, port, err := net.SplitHostPort(s)
 	n, errPort := strconv.Atoi(port)
-	return err == nil && errPort == nil && host != "" && n >= 1 && n <= 65535 && !strings.ContainsAny(s, " \t\r\n/")
+	return len(s) <= maxAddress && err == nil && errPort == nil && host != "" && n >= 1 && n <= 65535 && !strings.ContainsAny(s, " \t\r\n/")
 }

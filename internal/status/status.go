@@ -126,6 +126,9 @@ func (c Condition) Validate() error {
 // ParseCodes reads a list such as "403, 500-599" into inclusive ranges.
 func ParseCodes(s string) ([][2]int, error) {
 	bad := errors.New("codes must be numbers 100-599 or ranges, separated by commas")
+	if len(s) > 200 {
+		return nil, bad
+	}
 	var out [][2]int
 	for part := range strings.SplitSeq(s, ",") {
 		from, to, ranged := strings.Cut(strings.TrimSpace(part), "-")

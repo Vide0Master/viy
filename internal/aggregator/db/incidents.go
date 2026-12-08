@@ -10,7 +10,7 @@ import (
 
 const maxText = 2000
 
-var stages = []string{"investigating", "identified", "monitoring", "resolved"}
+var stages = []string{"reported", "investigating", "identified", "monitoring", "resolved"}
 
 // Incident is what the administrator tells about a problem.
 type Incident struct {

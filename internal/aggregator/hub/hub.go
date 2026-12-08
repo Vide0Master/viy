@@ -229,6 +229,9 @@ func (h *Hub) serve(s grpc.BidiStreamingServer[viyv1.AgentMessage, viyv1.ServerM
 	if hello == nil {
 		return status.Error(codes.InvalidArgument, "first message must be hello")
 	}
+	hello.Hostname, hello.Os, hello.Version = cut(hello.Hostname, 253), cut(hello.Os, 32), cut(hello.Version, 100)
+	hello.Modules = cutModules(hello.Modules)
+	cutState(hello.State)
 	// Sample times are shifted into the aggregator clock, in whole seconds so network delay never moves them.
 	offset := h.now().Sub(time.UnixMilli(hello.UnixMs)).Round(time.Second)
 	if !h.touch(name, stream.revoked, func(a *AgentStatus) {
@@ -292,6 +295,7 @@ func (h *Hub) serve(s grpc.BidiStreamingServer[viyv1.AgentMessage, viyv1.ServerM
 		}
 		var update func(*AgentStatus)
 		if state := r.m.GetSettingsState(); state != nil {
+			cutState(state)
 			update = func(a *AgentStatus) {
 				a.Settings, a.SettingsError, a.Modules = state.Settings, state.Error, state.Modules
 			}
@@ -302,6 +306,12 @@ func (h *Hub) serve(s grpc.BidiStreamingServer[viyv1.AgentMessage, viyv1.ServerM
 		b := r.m.GetBatch()
 		if b == nil {
 			continue
+		}
+		for _, res := range b.Results {
+			res.Error = cut(res.Error, 200)
+			if c := res.Container; c != nil {
+				c.State = cut(c.State, 32)
+			}
 		}
 		if !h.ingest(name, stream.revoked, b, offset) {
 			return errUnknownToken

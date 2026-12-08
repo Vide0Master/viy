@@ -43,7 +43,7 @@ export function CheckFields({ language, check: c, at, statuses, agents, seen, re
     ))}
     {field(t.target, `${at}.target`, (
       <>
-        <input className="input font-mono text-sm" value={c.target} onChange={(e) => set({ target: e.target.value })}
+        <input className="input font-mono text-sm" maxLength={2000} value={c.target} onChange={(e) => set({ target: e.target.value })}
           placeholder={placeholders[c.type]} />
         <span className="text-sm text-slate-500">{c.type === 'docker' ? t.dockerHint : c.type === 'ping' ? t.pingHint : t.targetHint}</span>
       </>
@@ -55,11 +55,11 @@ export function CheckFields({ language, check: c, at, statuses, agents, seen, re
             {records.map((r) => <option key={r} value={r}>{r}</option>)}
           </select>
         ))}
-        {field(t.expectValue, `${at}.expect`, <input className="input font-mono text-sm" value={c.expect} onChange={(e) => set({ expect: e.target.value })} />)}
-        {field(t.resolver, `${at}.resolver`, <input className="input font-mono text-sm" value={c.resolver} placeholder="1.1.1.1" onChange={(e) => set({ resolver: e.target.value })} />)}
+        {field(t.expectValue, `${at}.expect`, <input className="input font-mono text-sm" maxLength={200} value={c.expect} onChange={(e) => set({ expect: e.target.value })} />)}
+        {field(t.resolver, `${at}.resolver`, <input className="input font-mono text-sm" maxLength={260} value={c.resolver} placeholder="1.1.1.1" onChange={(e) => set({ resolver: e.target.value })} />)}
       </>
     )}
-    {c.type === 'tls' && field(t.expectBanner, `${at}.expect`, <input className="input font-mono text-sm" value={c.expect} onChange={(e) => set({ expect: e.target.value })} />)}
+    {c.type === 'tls' && field(t.expectBanner, `${at}.expect`, <input className="input font-mono text-sm" maxLength={200} value={c.expect} onChange={(e) => set({ expect: e.target.value })} />)}
     {field(t.agent, `${at}.agent`, (
       <select className="input" value={c.agent} onChange={(e) => set({ agent: e.target.value })}>
         <option value="">{t.noAgent}</option>
@@ -109,7 +109,7 @@ export function CheckFields({ language, check: c, at, statuses, agents, seen, re
               {s.condition.kind === 'code' && (
                 <label className="flex flex-col text-sm">
                   {t.codes}
-                  <input className="input" aria-label={`${label}: ${t.codes}`} value={own?.codes ?? ''}
+                  <input className="input" maxLength={200} aria-label={`${label}: ${t.codes}`} value={own?.codes ?? ''}
                     placeholder={s.condition.codes} onChange={(e) => setOverride(s.id, { codes: e.target.value })} />
                 </label>
               )}
