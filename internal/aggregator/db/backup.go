@@ -276,8 +276,8 @@ func restoreStatuses(ctx context.Context, tx *sql.Tx, current, file []status.Sta
 			if err != nil {
 				return nil, err
 			}
-			if _, err := tx.ExecContext(ctx, `UPDATE statuses SET name = ?, translations = ?, icon = ?, color = ?, effect = ?, condition = ?, position = ? WHERE id = ?`,
-				s.Name, translations, s.Icon, s.Color, s.Effect, condition, i, s.ID); err != nil {
+			if _, err := tx.ExecContext(ctx, `UPDATE statuses SET name = ?, translations = ?, icon = ?, color = ?, effect = ?, condition = ?, position = ?, internal = ? WHERE id = ?`,
+				s.Name, translations, s.Icon, s.Color, s.Effect, condition, i, s.Internal, s.ID); err != nil {
 				return nil, err
 			}
 		}

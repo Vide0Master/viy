@@ -75,11 +75,11 @@ func TestIncidentRefusals(t *testing.T) {
 		t.Fatal(err)
 	}
 	a := named(t, d, "a")
-	refused(d.SaveMaintenance(ctx, &Maintenance{Description: " ", Start: 1, Deadlines: []Deadline{{At: 2}}, Services: []Affected{{ID: a}}}), "description")
-	refused(d.SaveMaintenance(ctx, &Maintenance{Description: "d", Start: 2, Deadlines: []Deadline{{At: 2}}, Services: []Affected{{ID: a}}}), "deadlines")
-	refused(d.SaveMaintenance(ctx, &Maintenance{Description: "d", Deadlines: []Deadline{{At: 2}}, Services: []Affected{{ID: a}}}), "start")
-	refused(d.SaveMaintenance(ctx, &Maintenance{Description: "d", Start: 1}), "services")
-	if err := d.SaveMaintenance(ctx, &Maintenance{ID: 99, Description: "d", Start: 1, Deadlines: []Deadline{{At: 2}}, Services: []Affected{{ID: a}}}); !errors.Is(err, ErrNotFound) {
+	refused(d.SaveMaintenance(ctx, &Maintenance{Title: "t", Description: " ", Start: 1, Deadlines: []Deadline{{At: 2}}, Services: []Affected{{ID: a}}}), "description")
+	refused(d.SaveMaintenance(ctx, &Maintenance{Title: "t", Description: "d", Start: 2, Deadlines: []Deadline{{At: 2}}, Services: []Affected{{ID: a}}}), "deadlines")
+	refused(d.SaveMaintenance(ctx, &Maintenance{Title: "t", Description: "d", Deadlines: []Deadline{{At: 2}}, Services: []Affected{{ID: a}}}), "start")
+	refused(d.SaveMaintenance(ctx, &Maintenance{Title: "t", Description: "d", Start: 1}), "services")
+	if err := d.SaveMaintenance(ctx, &Maintenance{ID: 99, Title: "t", Description: "d", Start: 1, Deadlines: []Deadline{{At: 2}}, Services: []Affected{{ID: a}}}); !errors.Is(err, ErrNotFound) {
 		t.Fatal(err)
 	}
 }
@@ -87,7 +87,7 @@ func TestIncidentRefusals(t *testing.T) {
 func TestMaintenanceSaved(t *testing.T) {
 	d := temp(t)
 	a, b := named(t, d, "a"), named(t, d, "b")
-	m := Maintenance{Description: "disks", Start: 500, Deadlines: []Deadline{{At: 900}}, Services: []Affected{{ID: a}}}
+	m := Maintenance{Title: "t", Description: "disks", Start: 500, Deadlines: []Deadline{{At: 900}}, Services: []Affected{{ID: a}}}
 	if err := d.SaveMaintenance(ctx, &m); err != nil {
 		t.Fatal(err)
 	}

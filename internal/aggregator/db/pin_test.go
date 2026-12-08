@@ -40,7 +40,7 @@ func TestDeadlinesFinishingAndHandSetStatus(t *testing.T) {
 		t.Fatal(list)
 	}
 
-	m := Maintenance{Description: "d", Start: 100, Services: []Affected{{ID: s.ID, Status: id["slow"]}}}
+	m := Maintenance{Title: "t", Description: "d", Start: 100, Services: []Affected{{ID: s.ID, Status: id["slow"]}}}
 	m.Deadlines = []Deadline{{At: 300}, {At: 200}}
 	if err := d.SaveMaintenance(ctx, &m); !errors.As(err, &invalid) || invalid.Field != "deadlines" {
 		t.Fatal(err)

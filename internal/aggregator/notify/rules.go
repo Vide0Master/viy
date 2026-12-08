@@ -17,6 +17,9 @@ var builtinNames = map[string]map[string]string{
 	"ru": {"down": "Не работает", "slow": "Медленно", "expiring": "Сертификат скоро истекает", "up": "Работает", "nodata": "Нет данных"},
 }
 
+// internalMarks follow what visitors are not shown.
+var internalMarks = map[string]string{"en": " (internal)", "uk": " (внутрішнє)", "ru": " (внутреннее)"}
+
 var recoveredMarks = map[string]string{
 	"en": " → ✅ recovered after %d min",
 	"uk": " → ✅ відновлено через %d хв",
@@ -35,9 +38,9 @@ func definition(defs []status.Status, id int64) status.Status {
 	return defs[i]
 }
 
-// text carries only what the public page shows.
+// text carries no address and no error; it says when visitors do not see this.
 func text(s monitor.Snapshot, service monitor.ServiceState, language string) string {
-	d := definition(s.Defs, service.Status)
+	d := definition(s.Defs, service.Full)
 	name := d.Translations[language]
 	if name == "" {
 		name = d.Name
@@ -55,7 +58,11 @@ func text(s monitor.Snapshot, service monitor.ServiceState, language string) str
 			title = g.Name + " / " + title
 		}
 	}
-	return icon + " " + title + " — " + name
+	line := icon + " " + title + " — " + name
+	if service.Full != service.Status {
+		line += internalMarks[language]
+	}
+	return line
 }
 
 // silent services are not told about: nothing watches them, or announced work
@@ -68,13 +75,13 @@ func silent(s monitor.ServiceState) bool {
 func seed(s monitor.Snapshot) map[int64]int64 {
 	out := map[int64]int64{}
 	for _, service := range s.Services {
-		if silent(service) || service.Status == 0 {
+		if silent(service) || service.Full == 0 {
 			continue
 		}
-		if definition(s.Defs, service.Status).Effect == status.OK && !service.Settled {
+		if definition(s.Defs, service.Full).Effect == status.OK && !service.Settled {
 			continue
 		}
-		out[service.ID] = service.Status
+		out[service.ID] = service.Full
 	}
 	return out
 }
@@ -90,14 +97,14 @@ func next(s monitor.Snapshot, sent map[int64]int64, noData map[int64]time.Time, 
 			continue
 		}
 		last, known := sent[service.ID]
-		if service.Status != 0 || !known || last == 0 {
+		if service.Full != 0 || !known || last == 0 {
 			delete(noData, service.ID)
 		}
-		if known && last == service.Status {
+		if known && last == service.Full {
 			continue
 		}
 		report := false
-		switch effect := definition(s.Defs, service.Status).Effect; {
+		switch effect := definition(s.Defs, service.Full).Effect; {
 		case effect == status.Degraded || effect == status.Outage:
 			report = true
 		case effect == status.OK:
@@ -105,7 +112,7 @@ func next(s monitor.Snapshot, sent map[int64]int64, noData map[int64]time.Time, 
 				continue
 			}
 			if !known {
-				quiet[service.ID] = service.Status
+				quiet[service.ID] = service.Full
 				continue
 			}
 			report = true
@@ -114,7 +121,7 @@ func next(s monitor.Snapshot, sent map[int64]int64, noData map[int64]time.Time, 
 			if !counting {
 				since, noData[service.ID] = now, now
 			}
-			report = now.Sub(since) > service.NoDataGrace
+			report = now.Sub(since) > service.FullGrace
 		}
 		if report {
 			due = append(due, service)

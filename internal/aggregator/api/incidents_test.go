@@ -17,7 +17,7 @@ func TestIncidentsAndMaintenanceForVisitors(t *testing.T) {
 	e.expect(t, "POST", "/api/incidents", `{"title":"t","stage":"nope"}`, 400, `"stage"`)
 	now := time.Now().Unix()
 	window := func(from, to int64) string {
-		return fmt.Sprintf(`{"description":"moving","start":%d,"deadlines":[{"at":%d}],"services":[{"id":%d}]}`, from, to, open)
+		return fmt.Sprintf(`{"title":"Move","description":"moving","start":%d,"deadlines":[{"at":%d}],"services":[{"id":%d}]}`, from, to, open)
 	}
 	e.expect(t, "POST", "/api/maintenance", window(now-60, now+3600), 201, `"id":1`)
 	e.expect(t, "POST", "/api/maintenance", window(now-7200, now-3600), 201, `"id":2`)
@@ -64,7 +64,7 @@ func TestMaintenanceWarnsOnlyAsLongBeforeAsAsked(t *testing.T) {
 	open, _ := e.watched(t, "history")
 	now := time.Now().Unix()
 	plan := func(description string, notice int64) string {
-		return fmt.Sprintf(`{"description":%q,"start":%d,"notice":%d,"services":[{"id":%d}],"deadlines":[]}`, description, now+7200, notice, open)
+		return fmt.Sprintf(`{"title":"w","description":%q,"start":%d,"notice":%d,"services":[{"id":%d}],"deadlines":[]}`, description, now+7200, notice, open)
 	}
 	e.expect(t, "POST", "/api/maintenance", plan("always", 0), 201, "")
 	e.expect(t, "POST", "/api/maintenance", plan("soon", 86400), 201, "")

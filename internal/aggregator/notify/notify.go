@@ -161,7 +161,7 @@ func (n *Notifier) compare(ctx context.Context, gen int, s monitor.Snapshot, lan
 	}
 	var out []outgoing
 	for _, service := range due[:min(len(due), maxLines)] {
-		out = append(out, outgoing{service.ID, service.Status, definition(s.Defs, service.Status).Effect, text(s, service, language)})
+		out = append(out, outgoing{service.ID, service.Full, definition(s.Defs, service.Full).Effect, text(s, service, language)})
 	}
 	return out
 }

@@ -22,10 +22,12 @@ type Snapshot struct {
 }
 
 type ServiceState struct {
-	ID      int64        `json:"id"`
-	Service db.Service   `json:"-"`
-	Status  int64        `json:"status"` // 0 is no data
-	Checks  []CheckState `json:"checks"`
+	ID      int64      `json:"id"`
+	Service db.Service `json:"-"`
+	Status  int64      `json:"status"` // what visitors see; 0 is no data
+	// Full counts internal checks and statuses too; never better than Status.
+	Full   int64        `json:"full"`
+	Checks []CheckState `json:"checks"`
 	// Maintenance: announced work is going on, so nothing is to be told or counted.
 	Maintenance bool `json:"maintenance,omitempty"`
 	// Source says what holds Status instead of the checks: "incident",
@@ -39,6 +41,7 @@ type ServiceState struct {
 	Settled bool `json:"-"`
 	// NoDataGrace is how long "no data" may last before it is worth telling.
 	NoDataGrace time.Duration `json:"-"`
+	FullGrace   time.Duration `json:"-"` // the same for Full
 }
 
 type CheckState struct {
@@ -52,6 +55,7 @@ type run struct {
 	history []status.Observation // oldest first
 	sent    []int64              // the agent's own timestamps of history
 	state   int64
+	public  int64 // as state, without the internal statuses
 }
 
 // stale is how long after a result its check still counts as watched.
@@ -93,6 +97,7 @@ func (m *Monitor) Load(defs []status.Status, groups []db.Group, services []db.Se
 			} else if replay := edited || !maps.Equal(r.check.Overrides, c.Overrides); replay {
 				r.check = c
 				r.state = status.Replay(defs, c.Overrides, r.history)
+				r.public = status.Replay(status.Public(defs), c.Overrides, r.history)
 			}
 			runs[c.ID] = r
 		}
@@ -197,9 +202,12 @@ func (m *Monitor) release(now time.Time) (released []int64) {
 		}
 		var states []int64
 		for _, c := range s.Checks {
+			if c.Internal {
+				continue
+			}
 			var state int64
 			if r := m.runs[c.ID]; len(r.history) > 0 && now.Sub(r.history[len(r.history)-1].At) <= r.stale() {
-				state = r.state
+				state = r.public
 			}
 			states = append(states, state)
 		}
@@ -268,7 +276,7 @@ func (m *Monitor) Report(agent string, results []*viyv1.CheckResult, offset time
 				continue
 			}
 			if at.Sub(last) > r.stale() {
-				r.history, r.sent, r.state = nil, nil, 0
+				r.history, r.sent, r.state, r.public = nil, nil, 0, 0
 			}
 		}
 		r.history = append(r.history, observation(at, res))
@@ -280,6 +288,7 @@ func (m *Monitor) Report(agent string, results []*viyv1.CheckResult, offset time
 			r.history, r.sent = r.history[drop:], r.sent[drop:]
 		}
 		r.state = status.Evaluate(m.defs, r.check.Overrides, r.history, r.state)
+		r.public = status.Evaluate(status.Public(m.defs), r.check.Overrides, r.history, r.public)
 	}
 }
 
@@ -295,6 +304,22 @@ func observation(at time.Time, res *viyv1.CheckResult) status.Observation {
 	return o
 }
 
+func (m *Monitor) fine(id int64) bool {
+	return slices.ContainsFunc(m.defs, func(d status.Status) bool { return d.ID == id && d.Effect == status.OK })
+}
+
+// graced adds the grace of one more silent check. A lost check settles "all" at
+// once; with "any" a collecting one may still answer.
+func graced(so, grace time.Duration, rule string) time.Duration {
+	switch {
+	case so == 0:
+		return grace
+	case rule == "any":
+		return max(so, grace)
+	}
+	return min(so, grace)
+}
+
 // Snapshot is the page as of now. capable names the agents that are online and run checks.
 func (m *Monitor) Snapshot(capable map[string]bool) Snapshot {
 	now := m.now()
@@ -304,16 +329,17 @@ func (m *Monitor) Snapshot(capable map[string]bool) Snapshot {
 	var all []int64
 	for _, s := range m.services {
 		state := ServiceState{ID: s.ID, Service: s, Checks: []CheckState{}, Settled: true}
-		var ids []int64
+		var ids, shown []int64
 		last := map[int64]*status.Observation{} // by the status a check shows
 		for _, c := range s.Checks {
 			r := m.runs[c.ID]
 			cs := CheckState{ID: c.ID}
+			var public int64
 			if n := len(r.history); n > 0 {
 				last := r.history[n-1]
 				cs.Last = &last
 				if capable[c.Agent] && now.Sub(last.At) <= r.stale() {
-					cs.Status = r.state
+					cs.Status, public = r.state, r.public
 				}
 			}
 			need := status.MaxThreshold(m.defs, c.Overrides)
@@ -325,23 +351,38 @@ func (m *Monitor) Snapshot(capable map[string]bool) Snapshot {
 				if capable[c.Agent] {
 					grace += time.Duration(need*c.Interval+c.Timeout) * time.Second
 				}
-				// A lost check settles "all" at once; with "any" a collecting one may still answer.
-				switch {
-				case state.NoDataGrace == 0:
-					state.NoDataGrace = grace
-				case s.Rule == "any":
-					state.NoDataGrace = max(state.NoDataGrace, grace)
-				default:
-					state.NoDataGrace = min(state.NoDataGrace, grace)
+				state.FullGrace = graced(state.FullGrace, grace, s.Rule)
+				if !c.Internal {
+					state.NoDataGrace = graced(state.NoDataGrace, grace, s.Rule)
 				}
 			}
 			state.Checks = append(state.Checks, cs)
-			last[cs.Status] = cs.Last
 			ids = append(ids, cs.Status)
+			if !c.Internal {
+				last[public] = cs.Last
+				shown = append(shown, public)
+			}
 		}
-		state.Status = status.Combine(s.Rule, m.defs, ids)
+		state.Status = status.Combine(s.Rule, m.defs, shown)
+		state.Full = status.Combine(s.Rule, m.defs, ids)
+		switch {
+		case state.Status == 0:
+			// Good news from internal checks alone says nothing about the service.
+			if m.fine(state.Full) {
+				state.Full = 0
+			}
+		case state.Full == 0:
+			if !m.fine(state.Status) {
+				state.Full = state.Status
+			}
+		default:
+			state.Full = status.Combine("all", m.defs, []int64{state.Full, state.Status})
+		}
 		if state.NoDataGrace == 0 {
 			state.NoDataGrace = time.Minute
+		}
+		if state.FullGrace == 0 {
+			state.FullGrace = time.Minute
 		}
 		state.Auto = state.Status
 		m.pin(&state, s, now)
@@ -349,7 +390,7 @@ func (m *Monitor) Snapshot(capable map[string]bool) Snapshot {
 			state.Cause, state.Detail = m.why(state.Status, last[state.Status])
 		} else {
 			// What is set by hand needs no more results to be sure of.
-			state.Cause, state.Settled = state.Source, true
+			state.Cause, state.Settled, state.Full = state.Source, true, state.Status
 		}
 		out.Services = append(out.Services, state)
 		if !state.Maintenance {
