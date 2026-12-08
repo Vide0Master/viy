@@ -9,7 +9,8 @@ import { languages, type Language } from './i18n'
 import { ImageField } from './ImageField'
 import { LocalizedInput } from './LocalizedInput'
 import { leave } from './leave'
-import { tabOf } from './rules'
+import { named, tabOf } from './rules'
+import { ServiceName } from './ServiceArt'
 import { StatusBadge } from './StatusBadge'
 
 export const newCheck = (agent = ''): Check =>
@@ -105,7 +106,7 @@ export function ServicePanel({ language, service, config, agents, live, onClose,
       <form onSubmit={save} noValidate className="flex min-h-0 flex-1 flex-col">
         <div className="flex flex-col gap-3 border-b border-slate-200 p-4 sm:px-5">
           <div className="flex items-center gap-2">
-            <h2 className="min-w-0 flex-1 text-lg font-semibold break-words">{service.id ? service.name : t.newService}</h2>
+            <h2 className="min-w-0 flex-1 text-lg font-semibold break-words">{stored ? <ServiceName service={stored}>{named(stored, language)}</ServiceName> : t.newService}</h2>
             <button type="button" className="button-quiet" aria-label={t.close} onClick={close}>✕</button>
           </div>
           <Segmented label={t.settings} value={tab} onChange={setTab}
