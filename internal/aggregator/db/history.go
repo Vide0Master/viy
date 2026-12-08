@@ -171,6 +171,20 @@ func (d *DB) SaveHistory(ctx context.Context, h History) error {
 	return d.saveSetting(ctx, "history", h)
 }
 
+// AgentPort is the port agents are told to connect to, where it differs from the
+// one of the configured address, as behind a port forward; 0 is not set.
+func (d *DB) AgentPort(ctx context.Context) (port int, err error) {
+	err = d.setting(ctx, "agentPort", &port)
+	return port, err
+}
+
+func (d *DB) SaveAgentPort(ctx context.Context, port int) error {
+	if port < 0 || port > 65535 {
+		return Invalid{"port"}
+	}
+	return d.saveSetting(ctx, "agentPort", port)
+}
+
 // Alive is when the aggregator last said it was running; 0 is never.
 func (d *DB) Alive(ctx context.Context) (at int64, err error) {
 	err = d.setting(ctx, "alive", &at)

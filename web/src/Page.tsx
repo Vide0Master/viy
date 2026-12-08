@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, Navigate, NavLink, useParams } from 'react-router'
-import { Agents } from './Agents'
+import { Agents, ConnectionSection } from './Agents'
 import { BackupSection } from './Backup'
 import { errorCode, request, type Agent, type Banner, type Config, type ErrorCode, type LiveState, type PublicHistory, type PublicPage, type Service, type Appearance } from './api'
 import { AppearanceSection } from './Appearance'
@@ -224,6 +224,7 @@ export function AdminView({ language, version, onSessionLost, look, onLookSaved 
         {place.tab === 'settings' && (
           <div className="panels flex flex-col gap-4">
             <HistorySection language={language} />
+            <ConnectionSection t={t} />
             <BackupSection language={language} onRestored={() => { void reload(); void onLookSaved() }} />
             <VersionSection language={language} version={version} />
           </div>

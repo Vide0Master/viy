@@ -145,7 +145,7 @@ Viy reads messages sent to the bot only while a binding code is waiting. Use a b
 
 The web listener speaks plain HTTP. Put a reverse proxy with HTTPS in front of it. The Compose file already trusts a proxy on `127.0.0.1`; without Docker, say so with `--trusted-proxy 127.0.0.1`.
 
-Signing in and registering are accepted only over HTTPS through a trusted proxy, or from the machine itself through localhost. The proxy must keep the `Host` header, set `X-Forwarded-For` and `X-Forwarded-Proto`, and not buffer `/api/stream`. Agents connect to port 9443 directly, not through this proxy.
+Signing in and registering are accepted only over HTTPS through a trusted proxy, or from the machine itself through localhost. The proxy must keep the `Host` header, set `X-Forwarded-For` and `X-Forwarded-Proto`, and not buffer `/api/stream`. Agents connect to port 9443 directly, not through this proxy. If a port forward makes agents use another port, set it under "Settings" at `/admin` ("External port"): the block shown for a new agent then has that port. This setting is not part of the exported configuration.
 
 Caddy:
 

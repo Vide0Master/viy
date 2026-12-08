@@ -2,6 +2,10 @@
 
 Written by hand: what an owner of a running Viy would notice. Newest first.
 
+## Unreleased
+
+- "Settings" has an external port for agents, for when the port seen from outside differs from the one Viy listens on.
+
 ## 0.1.0 — 2026-12-08
 
 - Active incidents and maintenance are counted in the status banner; their cards moved below the services.
