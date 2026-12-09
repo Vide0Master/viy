@@ -89,15 +89,21 @@ func (n *Notifier) notices(ctx context.Context, t db.Telegram, gen int) {
 	var message int64
 	switch {
 	case todo.stored == nil:
-		message, failure = c.sendHTML(ctx, t.ChatID, t.ThreadID, todo.text)
+		message, failure = c.sendHTML(ctx, t.ChatID, t.ThreadID, todo.text, 0)
 		if failure == nil {
 			if err := c.pinMessage(ctx, t.ChatID, message); err != nil {
 				log.Printf("notifications: %v", err) // without the right to pin the message still stands
 			}
 		}
 	case todo.over:
+		if todo.text != "" {
+			// The message itself says it is over; a second edit of the same text is refused, which does not matter.
+			if err := c.editHTML(ctx, t.ChatID, todo.stored.Message, todo.text); err != nil {
+				log.Printf("notifications: %v", err)
+			}
+		}
 		if todo.ended != "" {
-			_, failure = c.sendHTML(ctx, t.ChatID, t.ThreadID, todo.ended)
+			_, failure = c.sendHTML(ctx, t.ChatID, t.ThreadID, todo.ended, todo.stored.Message)
 		}
 		if failure == nil {
 			if err := c.unpinMessage(ctx, t.ChatID, todo.stored.Message); err != nil {
@@ -179,7 +185,7 @@ func (n *Notifier) pending(ctx context.Context, t db.Telegram) (*notice, error) 
 	}
 	for _, m := range maintenances {
 		over := m.Finished || m.End != 0 && m.End <= now
-		item := notice{kind: "maintenance", id: m.ID, text: maintenanceText(m, names(m.Services), now, t.Language), over: over,
+		item := notice{kind: "maintenance", id: m.ID, text: maintenanceText(m, names(m.Services), now, over, t.Language), over: over,
 			ended: "✅ " + w.finished + ": " + esc(m.Title)}
 		early := m.Notice > 0 && now < m.Start-m.Notice
 		if over && slices.ContainsFunc(stored, func(s db.NoticeMessage) bool { return s.Kind == "maintenance" && s.ID == m.ID }) || !over && !early {
@@ -215,21 +221,33 @@ func (n *Notifier) pending(ctx context.Context, t db.Telegram) (*notice, error) 
 
 func incidentText(i db.Incident, services, language string) string {
 	w := noticeWords[language]
-	lines := []string{"⚠️ " + w.incident + ": " + esc(i.Title)}
+	head := "⚠️ " + w.incident
+	if i.Resolved() {
+		head = "✅ " + w.resolved
+	}
+	lines := []string{head + ": " + esc(i.Title)}
 	if services != "" {
 		lines = append(lines, w.services+": "+esc(services))
 	}
 	lines = append(lines, "")
 	for _, u := range i.Updates[:min(len(i.Updates), 10)] {
-		lines = append(lines, fmt.Sprintf("• %s (%s) — %s", stageNames[language][u.Stage], clock(u.At), short(u.Text, 250)))
+		line := fmt.Sprintf("• %s (%s)", stageNames[language][u.Stage], clock(u.At))
+		if u.Text != "" {
+			line += " — " + short(u.Text, 250)
+		}
+		lines = append(lines, line)
 	}
 	return strings.Join(lines, "\n")
 }
 
-func maintenanceText(m db.Maintenance, services string, now int64, language string) string {
+func maintenanceText(m db.Maintenance, services string, now int64, over bool, language string) string {
 	w := noticeWords[language]
-	lines := []string{"🛠 " + w.maintenance + ": " + esc(m.Title), short(m.Description, 1000), clock(m.Start)}
-	if d, ok := m.Next(now); ok {
+	head := "🛠 " + w.maintenance
+	if over {
+		head = "✅ " + w.finished
+	}
+	lines := []string{head + ": " + esc(m.Title), short(m.Description, 1000), clock(m.Start)}
+	if d, ok := m.Next(now); ok && !over {
 		lines[2] += " → " + w.expected + " " + clock(d.At)
 		if d.Message != "" {
 			lines = append(lines, short(d.Message, 250))
