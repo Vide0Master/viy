@@ -2,6 +2,11 @@
 
 Written by hand: what an owner of a running Viy would notice. Newest first.
 
+## 0.2.4 — 2026-12-09
+
+- Tags: the administrator's own words for sets of services, on a new tab. In incidents, maintenance and templates a tag picks its services at once; a template keeps the tag itself.
+- One status can be given to all the chosen services at once.
+
 ## 0.2.3 — 2026-12-09
 
 - The incidents tab is rebuilt: incidents, maintenance and templates apart, forms in a window, an incident's updates as a line of stages, finished ones folded to one row.

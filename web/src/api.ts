@@ -52,7 +52,7 @@ export type PublicMaintenance = { id: number; title?: string; description: strin
 export type Affected = { id: number; status: number }
 export type Deadline = { at: number; message: string }
 export type Maintenance = { id: number; title: string; description: string; start: number; end: number; notice: number; deadlines: Deadline[]; finished: boolean; services: Affected[] }
-export type Template = { id: number; kind: 'incident' | 'maintenance'; title: string; services: Affected[]; stage?: Stage; text?: string; description?: string; duration?: number; notice?: number }
+export type Template = { id: number; kind: 'incident' | 'maintenance'; title: string; services: Affected[]; tags?: Affected[]; overrides?: Affected[]; stage?: Stage; text?: string; description?: string; duration?: number; notice?: number }
 export type AdminIncidents = { templates: Template[]; incidents: { id: number; title: string; services: Affected[]; updates: IncidentUpdate[] }[]; maintenance: Maintenance[]; followers?: Record<string, number> }
 export type Uptime = { uptime: number | null; days: DayTotals[] }
 export type PublicHistory = { pageDays: number; services: Record<string, Uptime>; statuses: StatusLook[] }
@@ -76,9 +76,10 @@ export type Check = {
   internal?: boolean
 }
 export type Container = { state: string; restarts: number; cpuPercent: number; memoryBytes: number }
-export type Service = Named & { id: number; logo?: string; logoDark?: string; group: number; rule: 'all' | 'any'; view: 'history' | 'status'; checks: Check[]; manual?: number; manualUntilData?: boolean }
+export type Service = Named & { id: number; logo?: string; logoDark?: string; group: number; rule: 'all' | 'any'; view: 'history' | 'status'; checks: Check[]; manual?: number; manualUntilData?: boolean; tags?: number[] }
 export type Group = { id: number; name: string; display: 'expanded' | 'collapsed' | 'worse'; worseThan: number }
-export type Config = { statuses: Status[]; groups: Group[]; services: Service[] }
+export type Tag = { id: number; name: string; services: number[] }
+export type Config = { statuses: Status[]; groups: Group[]; services: Service[]; tags: Tag[] }
 export type Observation = { at: string; ok: boolean; latencyNs: number; code?: number; error?: string; certExpires?: string; container?: Container }
 export type CheckState = { id: number; status: number; last?: Observation }
 export type LiveState = { banner: Banner; services: { id: number; status: number; full: number; checks: CheckState[]; maintenance?: boolean; source?: 'incident' | 'maintenance' | 'manual'; auto: number }[] }

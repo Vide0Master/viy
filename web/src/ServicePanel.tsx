@@ -11,6 +11,7 @@ import { LocalizedInput } from './LocalizedInput'
 import { leave } from './leave'
 import { named, same, tabOf } from './rules'
 import { ServiceName } from './ServiceArt'
+import { choice } from './Window'
 import { StatusBadge } from './StatusBadge'
 
 export const newCheck = (agent = ''): Check =>
@@ -142,6 +143,22 @@ export function ServicePanel({ language, service, config, agents, live, onClose,
                 {hint('name')}
                 {hint('translations')}
               </div>
+              {config.tags.length > 0 && (
+                <fieldset data-changed={changed('tags')}>
+                  <legend className="mb-1">{t.tabs.tags}</legend>
+                  <div className="flex flex-wrap gap-2">
+                    {config.tags.map((x) => (
+                      <label key={x.id} className={choice}>
+                        <input type="checkbox" className="sr-only" checked={!!draft.tags?.includes(x.id)} onChange={(e) => {
+                          const next = e.target.checked ? [...(draft.tags ?? []), x.id].sort((a, b) => a - b) : draft.tags!.filter((id) => id !== x.id)
+                          set({ tags: next.length ? next : undefined })
+                        }} />
+                        # {x.name}
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
+              )}
               {field(t.group, 'group', (
                 <select className="input" value={draft.group} onChange={(e) => set({ group: Number(e.target.value) })}>
                   <option value={0}>{t.noGroup}</option>

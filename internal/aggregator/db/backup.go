@@ -96,6 +96,8 @@ type Exported struct {
 	Statuses []status.Status `json:"statuses"`
 	Groups   []Group         `json:"groups"`
 	Services []Service       `json:"services"`
+	// Tags is nil in files of earlier versions.
+	Tags []Tag `json:"tags"`
 
 	Appearance *Brand `json:"appearance,omitempty"`
 	// ServiceImages holds the logos by kind, with the numbers the services have in this file.
@@ -112,6 +114,13 @@ func (d *DB) Export(ctx context.Context) (e Exported, err error) {
 	}
 	if e.Services, err = d.Services(ctx); err != nil {
 		return e, err
+	}
+	if e.Tags, err = d.Tags(ctx); err != nil {
+		return e, err
+	}
+	// Which services hold a tag is written with each service.
+	for i := range e.Tags {
+		e.Tags[i].Services = nil
 	}
 	if e.Appearance, err = d.brand(ctx); err != nil {
 		return e, err
@@ -176,6 +185,12 @@ func (d *DB) Restore(ctx context.Context, e Exported) (missing []string, err err
 		if err != nil {
 			return err
 		}
+		var tags map[int64]int64
+		if e.Tags != nil {
+			if tags, err = restoreTags(ctx, tx, current.Tags, e.Tags); err != nil {
+				return err
+			}
+		}
 		have := map[int64]Service{}
 		for _, s := range current.Services {
 			have[s.ID] = s
@@ -206,6 +221,15 @@ func (d *DB) Restore(ctx context.Context, e Exported) (missing []string, err err
 					return Invalid{place + ".group"}
 				}
 				s.Group = group
+			}
+			if e.Tags == nil {
+				s.Tags = have[s.ID].Tags
+			} else {
+				var held []int64
+				for _, tag := range s.Tags {
+					held = append(held, tags[tag])
+				}
+				s.Tags = held
 			}
 			s.Checks = slices.Clone(s.Checks)
 			for j := range s.Checks {

@@ -15,6 +15,10 @@ type Template struct {
 	Kind     string     `json:"kind"` // "incident" or "maintenance"
 	Title    string     `json:"title"`
 	Services []Affected `json:"services"`
+	// Tags are applied to whatever holds them then, each with a status; Overrides
+	// give a service another one, for as long as a tag brings it in.
+	Tags      []Affected `json:"tags,omitempty"`
+	Overrides []Affected `json:"overrides,omitempty"`
 	// An incident's.
 	Stage string `json:"stage,omitempty"`
 	Text  string `json:"text,omitempty"`
@@ -48,7 +52,7 @@ func (d *DB) SaveTemplate(ctx context.Context, t *Template) error {
 	t.Title, t.Text, t.Description = title, text, description
 	t.Services = append([]Affected{}, t.Services...)
 	return d.tx(ctx, func(tx *sql.Tx) error {
-		for _, a := range t.Services {
+		for _, a := range slices.Concat(t.Services, t.Tags, t.Overrides) {
 			if err := settable(ctx, tx, a.Status, !incident); err != nil {
 				return err
 			}

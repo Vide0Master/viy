@@ -101,6 +101,7 @@ func (o Options) announced(ctx context.Context, s monitor.Snapshot, now time.Tim
 
 func (c *changer) incidentRoutes(mux *http.ServeMux) {
 	resource(c, mux, "maintenance", func(id int64, v *db.Maintenance) { v.ID = id }, c.DB.SaveMaintenance, c.DB.DeleteMaintenance)
+	resource(c, mux, "tags", func(id int64, v *db.Tag) { v.ID = id }, c.DB.SaveTag, c.DB.DeleteTag)
 	resource(c, mux, "templates", func(id int64, v *db.Template) { v.ID = id }, c.DB.SaveTemplate, c.DB.DeleteTemplate)
 	mux.Handle("GET /api/incidents", c.protect(func(w http.ResponseWriter, r *http.Request) {
 		incidents, err := c.DB.Incidents(r.Context())

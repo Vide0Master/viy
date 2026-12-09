@@ -1,14 +1,13 @@
 import { IconBulb, IconCircleCheck, IconEye, IconFlag, IconPencil, IconSearch, IconTrash } from '@tabler/icons-react'
-import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { createPortal } from 'react-dom'
-import { ApiError, errorCode, request, type AdminIncidents, type Affected, type Maintenance, type Service, type Stage, type Status, type Template } from './api'
+import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { errorCode, request, type AdminIncidents, type Affected, type Maintenance, type Service, type Stage, type Status, type Tag, type Template } from './api'
 import { DateTimeField, NumberField, Segmented } from './Controls'
 import { ConfirmButton } from './Groups'
 import { languages, type Language, type Strings } from './i18n'
-import { leave } from './leave'
-import { duration, fromLocalInput, named } from './rules'
+import { duration, fromLocalInput, named, spread, toggleTag } from './rules'
 import { ServiceChips, ServiceName } from './ServiceArt'
 import { statusName } from './StatusBadge'
+import { choice, Window } from './Window'
 
 type Incident = AdminIncidents['incidents'][number]
 type Tab = 'incidents' | 'maintenance' | 'templates'
@@ -24,95 +23,113 @@ const leads = [3600, 6 * 3600, 86400, 3 * 86400, 7 * 86400]
 const stages: Stage[] = ['reported', 'investigating', 'identified', 'monitoring', 'resolved']
 const stageIcons = { reported: IconFlag, investigating: IconSearch, identified: IconBulb, monitoring: IconEye, resolved: IconCircleCheck }
 const iconButton = 'shrink-0 cursor-pointer rounded-full p-1.5 text-slate-500 transition hover:bg-slate-500/15 hover:text-accent-ink'
-const choice = 'flex min-h-9 max-w-full cursor-pointer items-center gap-1.5 rounded-full px-3 py-1 ring-1 ring-slate-300 has-checked:bg-accent/15 has-checked:ring-2 has-checked:ring-accent-ink has-focus-visible:outline-2 has-focus-visible:outline-accent-ink'
 const when = (seconds: number, language: Language) => new Date(seconds * 1000).toLocaleString(language, { dateStyle: 'medium', timeStyle: 'short' })
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return <label className="flex flex-col gap-1">{label}{children}</label>
 }
 
-/** A form over the page; it closes once the server has taken it. */
-function Window({ t, title, send, onClose, children }: { t: Strings; title: string; send: (data: FormData) => Promise<unknown>; onClose: () => void; children: ReactNode }) {
-  const dialog = useRef<HTMLDialogElement>(null)
-  const [error, setError] = useState<string>()
-  const [busy, setBusy] = useState(false)
-  useEffect(() => { if (!dialog.current!.open) dialog.current!.showModal() }, [])
-  const close = () => void leave(dialog.current).then(onClose)
-  async function submit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault()
-    setError(undefined)
-    setBusy(true)
-    try {
-      await send(new FormData(e.currentTarget))
-      close()
-    } catch (err) {
-      const field = err instanceof ApiError && err.code === 'invalid' ? err.field : ''
-      setError(field ? `${t.errors.invalid}: ${(t.incidents.fields as Record<string, string>)[field] ?? t.fields.other}` : t.errors[errorCode(err)])
-    }
-    setBusy(false)
-  }
-  return createPortal(
-    <dialog ref={dialog} aria-label={title} onClose={onClose} onCancel={(e) => { e.preventDefault(); close() }}
-      className="card m-auto max-h-[calc(100dvh-2rem)] w-[min(34rem,calc(100%-2rem))] flex-col overflow-hidden border-0 p-0 text-sm text-inherit backdrop:bg-black/50 open:flex">
-      <form onSubmit={submit} noValidate className="flex min-h-0 flex-col">
-        <div className="flex items-center gap-2 px-5 pt-4 pb-2">
-          <h2 className="min-w-0 flex-1 text-lg font-semibold break-words">{title}</h2>
-          <button type="button" className="button-quiet" aria-label={t.close} onClick={close}>✕</button>
-        </div>
-        <div className="flex min-h-0 flex-col gap-3 overflow-y-auto px-5 py-2">{children}</div>
-        <div className="flex flex-col gap-2 px-5 pt-2 pb-4">
-          {error && <p role="alert" className="text-red-700">{error}</p>}
-          <div className="flex justify-end gap-2">
-            <button type="button" className="button-quiet" onClick={close}>{t.cancel}</button>
-            <button className="button" disabled={busy}>{t.save}</button>
-          </div>
-        </div>
-      </form>
-    </dialog>,
-    document.body,
-  )
-}
+type PickerProps = { language: Language; services: Service[]; statuses: Status[]; tags: Tag[] }
+/** What a template keeps of the picker. */
+type Kept = Pick<Template, 'services' | 'tags' | 'overrides'>
 
-type PickerProps = { language: Language; services: Service[]; statuses: Status[] }
+// In a template a service brought by a tag may simply do as the tag does.
+const asTag = -1
 
-/** Which services are affected and what each of them shows meanwhile. */
-function ServicePicker({ language, services, statuses, chosen = [], maintenance }: PickerProps & { chosen?: Affected[]; maintenance?: boolean }) {
+/**
+ * Which services are affected and what each of them shows meanwhile. A tag picks
+ * its services at once; a template (kept) remembers the tag itself instead.
+ */
+function ServicePicker({ language, services, statuses, tags, chosen = [], pressed, kept, template, maintenance }:
+  PickerProps & { chosen?: Affected[]; pressed?: number[]; kept?: Kept; template?: boolean; maintenance?: boolean }) {
   const t = languages[language]
-  const [on, setOn] = useState(() => new Set(chosen.map((c) => c.id)))
+  const [on, setOn] = useState(() => new Set((kept?.services ?? chosen).map((c) => c.id)))
+  const [down, setDown] = useState(() => new Set((kept?.tags?.map((x) => x.id) ?? pressed ?? []).filter((id) => tags.some((x) => x.id === id))))
   const usual = maintenance ? (statuses.find((s) => s.builtin === 'maintenance')?.id ?? 0) : 0
   const offered = statuses.filter((s) => s.builtin !== 'nodata' && (maintenance || s.builtin !== 'maintenance'))
+  const brought = new Set(template ? tags.filter((x) => down.has(x.id)).flatMap((x) => x.services) : [])
+  const shown = services.filter((s) => on.has(s.id) || brought.has(s.id))
   const toggle = (id: number, yes: boolean) => {
     const next = new Set(on)
     if (yes) next.add(id)
     else next.delete(id)
     setOn(next)
   }
+  const press = (id: number) => {
+    const next = toggleTag(on, down, id, tags)
+    // A template keeps the tag, so its services are not picked one by one.
+    if (!template) setOn(next.services)
+    setDown(next.pressed)
+  }
+  const options = (
+    <>
+      {!maintenance && <option value={0}>{t.incidents.byChecks}</option>}
+      {offered.map((x) => <option key={x.id} value={x.id}>{statusName(x, language)}</option>)}
+    </>
+  )
+  const row = (key: string, label: string, name: string, value: number, inherit?: boolean) => (
+    <div key={key} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+      <span className="min-w-0 break-words">{label}</span>
+      <select name={name} className="input w-auto" aria-label={`${label}: ${t.incidents.status}`} defaultValue={value}>
+        {inherit && <option value={asTag}>{t.tags.asTag}</option>}
+        {options}
+      </select>
+    </div>
+  )
   return (
     <fieldset className="flex flex-col gap-2">
       <legend className="mb-1">{t.incidents.services}</legend>
+      {tags.length > 0 && (
+        <div role="group" aria-label={t.tabs.tags} className="flex flex-wrap gap-2">
+          {tags.map((x) => (
+            <button key={x.id} type="button" aria-pressed={down.has(x.id)} onClick={() => press(x.id)}
+              className="cursor-pointer rounded-lg bg-slate-500/10 px-2.5 py-1 break-all aria-pressed:bg-accent aria-pressed:text-on-accent"># {x.name}</button>
+          ))}
+        </div>
+      )}
       <div className="flex flex-wrap gap-2">
         {services.map((s) => (
           <label key={s.id} className={choice}>
-            <input type="checkbox" name="services" value={s.id} className="sr-only" checked={on.has(s.id)} onChange={(e) => toggle(s.id, e.target.checked)} />
+            <input type="checkbox" name={brought.has(s.id) ? undefined : 'services'} value={s.id} className="sr-only" disabled={brought.has(s.id)}
+              checked={on.has(s.id) || brought.has(s.id)} onChange={(e) => toggle(s.id, e.target.checked)} />
             <ServiceName service={s}>{named(s, language)}</ServiceName>
           </label>
         ))}
       </div>
-      {services.filter((s) => on.has(s.id)).map((s) => (
-        <div key={s.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-          <span className="min-w-0 break-words">{named(s, language)}</span>
-          <select name={`status-${s.id}`} className="input w-auto" aria-label={`${named(s, language)}: ${t.incidents.status}`}
-            defaultValue={chosen.find((c) => c.id === s.id)?.status || usual}>
-            {!maintenance && <option value={0}>{t.incidents.byChecks}</option>}
-            {offered.map((x) => <option key={x.id} value={x.id}>{statusName(x, language)}</option>)}
-          </select>
+      {template && tags.filter((x) => down.has(x.id)).map((x) => (
+        <div key={x.id}>
+          <input type="hidden" name="tags" value={x.id} />
+          {row(`tag${x.id}`, `# ${x.name}`, `tag-${x.id}`, kept?.tags?.find((k) => k.id === x.id)?.status ?? usual)}
         </div>
       ))}
+      {!template && shown.length > 1 && (
+        <label className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-slate-200 pb-2 text-slate-500">
+          {t.tags.all}
+          {/* It only sets the ones below, each of which can then be changed. */}
+          <select className="input w-auto" value="" onChange={(e) => e.currentTarget.closest('fieldset')!
+            .querySelectorAll<HTMLSelectElement>('select[name^="status-"]').forEach((x) => { x.value = e.currentTarget.value })}>
+            <option value="" disabled>—</option>
+            {options}
+          </select>
+        </label>
+      )}
+      {shown.map((s) => {
+        const covered = brought.has(s.id)
+        const own = covered ? kept?.overrides?.find((c) => c.id === s.id)?.status : (kept?.services ?? chosen).find((c) => c.id === s.id)?.status
+        return row(`${s.id}-${covered}`, named(s, language), covered ? `over-${s.id}` : `status-${s.id}`, own ?? (covered ? asTag : usual), covered)
+      })}
     </fieldset>
   )
 }
 
 const picked = (data: FormData): Affected[] => data.getAll('services').map((id) => ({ id: Number(id), status: Number(data.get(`status-${id}`)) }))
+
+/** What a template stores: the tags, what was picked besides them, and the exceptions. */
+const keptOf = (data: FormData): Kept => ({
+  services: picked(data),
+  tags: data.getAll('tags').map((id) => ({ id: Number(id), status: Number(data.get(`tag-${id}`)) })),
+  overrides: [...data].filter(([name, value]) => name.startsWith('over-') && Number(value) !== asTag).map(([name, value]) => ({ id: Number(name.slice(5)), status: Number(value) })),
+})
 
 function UpdateFields({ t, stage, text }: { t: Strings; stage: Stage; text?: string }) {
   return (
@@ -161,7 +178,7 @@ const nextHour = () => Math.ceil(Date.now() / 3600_000) * 3600
 
 type Planned = Pick<Maintenance, 'title' | 'description' | 'notice' | 'services' | 'start' | 'deadlines'>
 
-function MaintenanceFields({ value, ...picker }: PickerProps & { value?: Planned }) {
+function MaintenanceFields({ value, pressed, ...picker }: PickerProps & { value?: Planned; pressed?: number[] }) {
   const t = languages[picker.language]
   const calendar = { language: picker.language, done: t.files.done, clear: t.files.clear }
   // A new window starts on the coming hour and lasts one.
@@ -193,7 +210,7 @@ function MaintenanceFields({ value, ...picker }: PickerProps & { value?: Planned
         )}
       </fieldset>
       <NoticeField t={t} value={value?.notice} />
-      <ServicePicker {...picker} chosen={value?.services} maintenance />
+      <ServicePicker {...picker} chosen={value?.services} pressed={pressed} maintenance />
     </>
   )
 }
@@ -231,7 +248,7 @@ function IncidentWindow({ of, templates, send, onClose, ...picker }: Forms & { o
       {/* A new key fills the fields anew. */}
       <div key={from?.id ?? 0} className="flex flex-col gap-3">
         <TitleField t={t} value={of?.title ?? from?.title} />
-        <ServicePicker {...picker} chosen={of?.services ?? from?.services} />
+        <ServicePicker {...picker} chosen={of?.services ?? (from && spread(from, picker.tags))} pressed={from?.tags?.map((x) => x.id)} />
         {!of && <UpdateFields t={t} stage={from?.stage ?? 'reported'} text={from?.text} />}
       </div>
     </Window>
@@ -243,7 +260,7 @@ function MaintenanceWindow({ of, templates, send, onClose, ...picker }: Forms & 
   const [from, setFrom] = useState<Template>()
   const start = nextHour()
   const filled = from && {
-    title: from.title, description: from.description ?? '', notice: from.notice ?? 0, services: from.services, start,
+    title: from.title, description: from.description ?? '', notice: from.notice ?? 0, services: spread(from, picker.tags), start,
     deadlines: from.duration ? [{ at: start + from.duration, message: '' }] : [],
   }
   return (
@@ -251,7 +268,7 @@ function MaintenanceWindow({ of, templates, send, onClose, ...picker }: Forms & 
       send={(f) => of ? send('PUT', `/api/maintenance/${of.id}`, windowOf(f)) : send('POST', '/api/maintenance', windowOf(f))}>
       {!of && <FromTemplate t={t} templates={templates.filter((x) => x.kind === 'maintenance')} value={from?.id} onChange={setFrom} />}
       <div key={from?.id ?? 0} className="flex flex-col gap-3">
-        <MaintenanceFields {...picker} value={of ?? filled} />
+        <MaintenanceFields {...picker} value={of ?? filled} pressed={from?.tags?.map((x) => x.id)} />
       </div>
     </Window>
   )
@@ -263,7 +280,7 @@ function TemplateWindow({ of, send, onClose, ...picker }: Forms & { of?: Templat
   return (
     <Window t={t} title={of ? t.incidents.edit : t.incidents.addTemplate} onClose={onClose}
       send={(f) => {
-        const body = { kind, title: f.get('title'), services: picked(f), ...(kind === 'incident'
+        const body = { kind, title: f.get('title'), ...keptOf(f), ...(kind === 'incident'
           ? { stage: f.get('stage'), text: f.get('text') }
           : { description: f.get('description'), duration: Math.round(Number(f.get('duration'))) * 60, notice: Number(f.get('notice')) }) }
         return of ? send('PUT', `/api/templates/${of.id}`, body) : send('POST', '/api/templates', body)
@@ -279,7 +296,7 @@ function TemplateWindow({ of, send, onClose, ...picker }: Forms & { of?: Templat
             <NoticeField t={t} value={of?.notice} />
           </>
         )}
-        <ServicePicker {...picker} chosen={of?.services} maintenance={kind === 'maintenance'} />
+        <ServicePicker {...picker} kept={of} template maintenance={kind === 'maintenance'} />
         {kind === 'incident' && <UpdateFields t={t} stage={of?.stage ?? 'reported'} text={of?.text} />}
       </div>
     </Window>
@@ -353,7 +370,7 @@ function Ended({ title, note, children }: { title: string; note: string; childre
   )
 }
 
-export function IncidentsSection({ language, services, statuses }: PickerProps) {
+export function IncidentsSection({ language, services, statuses, tags }: PickerProps) {
   const t = languages[language]
   const [data, setData] = useState<AdminIncidents>()
   const [error, setError] = useState<string>()
@@ -445,7 +462,7 @@ export function IncidentsSection({ language, services, statuses }: PickerProps) 
     maintenance: [t.incidents.addMaintenance, { kind: 'maintenance' }],
     templates: [t.incidents.addTemplate, { kind: 'template' }],
   } as const
-  const forms = { language, services, statuses, send, onClose: () => setOpen(undefined), templates: data?.templates ?? [] }
+  const forms = { language, services, statuses, tags, send, onClose: () => setOpen(undefined), templates: data?.templates ?? [] }
   return (
     <section className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
