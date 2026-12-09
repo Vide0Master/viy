@@ -2,6 +2,7 @@ import { useState, type PointerEvent, type ReactNode } from 'react'
 import { Segmented } from './Controls'
 import type { Strings } from './i18n'
 import { niceTop, segments, stepOf, type Point } from './rules'
+import { tag } from './clock'
 
 export const spans = ['5m', '1h', '24h', '7d', '30d', '90d'] as const
 export type Span = (typeof spans)[number]
@@ -35,7 +36,7 @@ export function Chart({ t, locale, points, span, unit, top: fixed, label, head }
   const x = (time: number) => left + ((time - (end - length)) / length) * (width - left)
   const top = fixed ?? niceTop(Math.max(...points.map((p) => p.max)))
   const y = (v: number) => height - (Math.min(v, top) / top) * (height - 8)
-  const when = (time: number) => new Date(time).toLocaleString(locale, length > 86400_000 ? { dateStyle: 'short', timeStyle: 'short' } : { timeStyle: 'medium' })
+  const when = (time: number) => new Date(time).toLocaleString(tag(locale), length > 86400_000 ? { dateStyle: 'short', timeStyle: 'short' } : { timeStyle: 'medium' })
   const value = (v: number) => `${Math.round(v * 10) / 10} ${unit}`
   const describe = (p: Point) => [
     when(p.t),

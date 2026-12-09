@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { toggleTag, spread, bySeverity, severity, issueText, transitionKind, tabDirection, same, tabOf, envOf, captionColor, spanUptime, dayWorst, duration, lift, dayUptime, named, contrast, darkPage, outputSize, themeColors, flat, moveService, placeOf, reordered, adminPlace, pending, words, fromLocalInput, toLocalInput, bindCommand, buildOf, compareUrl, daySpans, hexToHsl, hslToHex, monthDays, daysLeft, memorySize, groupByDay, differs, niceTop, segments, stepOf, newStatus, parseNotes, passwordMayTravel, readComparison, screen } from './rules.ts'
+import { toggleTag, spread, bySeverity, severity, issueText, transitionKind, tabDirection, same, tabOf, envOf, captionColor, spanUptime, dayWorst, duration, lift, dayUptime, named, contrast, darkPage, outputSize, themeColors, flat, moveService, placeOf, reordered, adminPlace, pending, words, fromLocalInput, toLocalInput, bindCommand, buildOf, compareUrl, daySpans, hexToHsl, hslToHex, monthDays, daysLeft, memorySize, groupByDay, differs, niceTop, segments, stepOf, newStatus, parseNotes, passwordMayTravel, readComparison, screen, timeTag } from './rules.ts'
 
 test('the way a move between tabs goes', () => {
   assert.equal(tabDirection('/admin/tags', '/admin/agents'), 1)
@@ -319,4 +319,11 @@ test('a template is spread over what its tags hold now', () => {
   const tags = [{ id: 1, services: [1, 2] }]
   const template = { tags: [{ id: 1, status: 5 }, { id: 7, status: 9 }], services: [{ id: 3, status: 0 }], overrides: [{ id: 2, status: 6 }, { id: 4, status: 6 }] }
   assert.deepEqual(spread(template, tags), [{ id: 1, status: 5 }, { id: 2, status: 6 }, { id: 3, status: 0 }])
+})
+
+test('the locale of times follows the system', () => {
+  assert.equal(timeTag('ru', 'h23', false), 'ru-u-hc-h23')
+  assert.equal(timeTag('en', 'h12', true), 'en-US-u-hc-h12')
+  assert.equal(timeTag('en', 'h23', false), 'en-GB-u-hc-h23')
+  assert.equal(timeTag('uk', undefined, true), 'uk')
 })

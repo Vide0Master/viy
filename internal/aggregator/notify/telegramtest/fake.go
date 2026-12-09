@@ -24,14 +24,16 @@ type hold struct{ entered, released chan struct{} }
 type Fake struct {
 	srv *httptest.Server
 
-	mu      sync.Mutex
-	sent    []Sent
-	edited  []Sent
-	deleted []Sent
-	updates []map[string]any
-	fail    map[string][]string
-	holds   map[string]hold
-	calls   map[string]int
+	mu       sync.Mutex
+	sent     []Sent
+	edited   []Sent
+	deleted  []Sent
+	pinned   []int64
+	unpinned []int64
+	updates  []map[string]any
+	fail     map[string][]string
+	holds    map[string]hold
+	calls    map[string]int
 }
 
 func New(t testing.TB) *Fake {
@@ -64,6 +66,19 @@ func (f *Fake) Deleted() []Sent {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return slices.Clone(f.deleted)
+}
+
+// Pinned lists the messages pinned, oldest first; every pin also queues the service message Telegram writes about it.
+func (f *Fake) Pinned() []int64 {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return slices.Clone(f.pinned)
+}
+
+func (f *Fake) Unpinned() []int64 {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return slices.Clone(f.unpinned)
 }
 
 // Push queues one update, given as its JSON without update_id.
@@ -149,6 +164,13 @@ func (f *Fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		result = map[string]any{"message_id": id}
 	case method == "deleteMessage":
 		f.deleted = append(f.deleted, Sent{in.ChatID, 0, in.MessageID, ""})
+	case method == "pinChatMessage":
+		f.pinned = append(f.pinned, in.MessageID)
+		f.updates = append(f.updates, map[string]any{"update_id": len(f.updates) + 1, "message": map[string]any{
+			"message_id": 1000 + len(f.pinned), "chat": map[string]any{"id": in.ChatID, "type": "supergroup"},
+			"pinned_message": map[string]any{"message_id": in.MessageID}}})
+	case method == "unpinChatMessage":
+		f.unpinned = append(f.unpinned, in.MessageID)
 	case method == "editMessageText":
 		f.edited = append(f.edited, Sent{in.ChatID, 0, in.MessageID, in.Text})
 	}

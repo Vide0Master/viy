@@ -47,7 +47,8 @@ type Notifier struct {
 	pollError   string
 	forAdmin    bool // the waiting code binds the administrator's chat
 	adminError  string
-	access      string // what the bot could do in the chat just bound: "ok" or "noDelete"
+	pins        map[int64]int // messages just pinned, with the tries made to find Telegram's note about it
+	access      string        // what the bot could do in the chat just bound: "ok" or "noDelete"
 }
 
 // New loads the stored settings.
@@ -59,7 +60,7 @@ func New(ctx context.Context, o Options) (*Notifier, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Notifier{o: o, t: t, noData: map[int64]time.Time{}}, nil
+	return &Notifier{o: o, t: t, noData: map[int64]time.Time{}, pins: map[int64]int{}}, nil
 }
 
 // Run reports changes until ctx ends.
@@ -85,6 +86,7 @@ func (n *Notifier) replace(t db.Telegram) {
 	n.notBefore, n.failures, n.lastError, n.adminError = time.Time{}, 0, "", ""
 	n.code, n.pollError, n.nextPoll, n.access = "", "", time.Time{}, ""
 	clear(n.noData)
+	clear(n.pins)
 }
 
 // bind saves the settings together with what their chat is taken to know.
@@ -113,6 +115,7 @@ func (n *Notifier) Step(ctx context.Context) {
 	}
 	lines := n.compare(ctx, gen, n.o.Snapshot(), t.Language)
 	if len(lines) == 0 {
+		n.notices(ctx, t, gen)
 		return
 	}
 	texts := make([]string, len(lines))

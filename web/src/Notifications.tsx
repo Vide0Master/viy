@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { errorCode, request, type ErrorCode, type Telegram } from './api'
 import { languages, type Language } from './i18n'
 import { bindCommand } from './rules'
+import { tag } from './clock'
 
 const languageNames: Record<Language, string> = { en: 'English', uk: 'Українська', ru: 'Русский' }
 
@@ -134,7 +135,7 @@ function BindCode({ language, view }: { language: Language; view: Telegram }) {
       <p>{a.sendThis}</p>
       <pre className="my-2 overflow-x-auto rounded-lg bg-slate-900 p-3 text-sm text-white">{bindCommand(view.bot, view.code!)}</pre>
       {/* The hint of a group's code would mislead for a private one, which has its own above. */}
-      <p className="text-sm">{!view.forAdmin && `${a.bindHint} `}{a.validUntil} {new Date(view.codeExpires!).toLocaleTimeString(language)}.</p>
+      <p className="text-sm">{!view.forAdmin && `${a.bindHint} `}{a.validUntil} {new Date(view.codeExpires!).toLocaleTimeString(tag(language))}.</p>
     </div>
   )
 }

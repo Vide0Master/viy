@@ -5,6 +5,7 @@ import { share } from './Chart'
 import { languages, type Language } from './i18n'
 import { daySpans, dayUptime, dayWorst, lift, spanUptime, type DayTotals, type Part } from './rules'
 import { maintenanceLook, statusName } from './StatusBadge'
+import { tag } from './clock'
 
 const unknown = 'var(--color-slate-200)'
 const ease = { duration: 320, easing: 'cubic-bezier(.2,.8,.2,1)' }
@@ -159,8 +160,8 @@ function DayCard({ language, day, big, color, name, look, onClose }: {
   const t = languages[language]
   const h = t.history
   const start = Date.parse(`${day.date}T00:00:00Z`)
-  const date = new Date(start).toLocaleDateString(language, { dateStyle: 'long', timeZone: 'UTC' })
-  const clock = (seconds: number) => new Date(start + seconds * 1000).toLocaleTimeString(language, { timeStyle: 'short' })
+  const date = new Date(start).toLocaleDateString(tag(language), { dateStyle: 'long', timeZone: 'UTC' })
+  const clock = (seconds: number) => new Date(start + seconds * 1000).toLocaleTimeString(tag(language), { timeStyle: 'short' })
   const long = (seconds: number) => {
     const minutes = Math.max(1, Math.round(seconds / 60))
     return minutes < 60 ? `${minutes} ${h.min}` : `${Math.floor(minutes / 60)} ${h.hour} ${minutes % 60} ${h.min}`

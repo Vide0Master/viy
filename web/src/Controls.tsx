@@ -1,5 +1,6 @@
 import { useId, useLayoutEffect, useRef, useState, type InputHTMLAttributes } from 'react'
 import { fromLocalInput, hexToHsl, hslToHex, monthDays, toLocalInput } from './rules'
+import { tag } from './clock'
 
 /** The highlight of the chosen item: a layer of its own under the words, so only it travels. Put `mark` inside `box`, which must be positioned. */
 export function useMark<E extends HTMLElement>(chosen: string, deps: unknown[]) {
@@ -145,18 +146,18 @@ export function DateTimeField({ name, label, language, initial, done, clear }:
       <span aria-hidden="true">{label}</span>
       <input type="hidden" name={name} value={value} />
       <button type="button" popoverTarget={id} aria-label={label} className="input min-w-52 cursor-pointer text-left">
-        {date ? date.toLocaleString(language, { dateStyle: 'medium', timeStyle: 'short' }) : '—'}
+        {date ? date.toLocaleString(tag(language), { dateStyle: 'medium', timeStyle: 'short' }) : '—'}
       </button>
       <div id={id} popover="auto" className="picker w-80">
         <div className="flex flex-col gap-3">
           <div className="flex items-center gap-2">
             <button type="button" className="button-quiet" aria-label="←" onClick={() => move(-1)}>‹</button>
-            <strong className="flex-1 text-center first-letter:uppercase">{new Date(shown.year, shown.month).toLocaleDateString(language, { month: 'long', year: 'numeric' })}</strong>
+            <strong className="flex-1 text-center first-letter:uppercase">{new Date(shown.year, shown.month).toLocaleDateString(tag(language), { month: 'long', year: 'numeric' })}</strong>
             <button type="button" className="button-quiet" aria-label="→" onClick={() => move(1)}>›</button>
           </div>
           <div className="grid grid-cols-7 gap-0.5 text-center text-sm">
             {/* 4 January 2027 is a Monday. */}
-            {[4, 5, 6, 7, 8, 9, 10].map((d) => <span key={d} className="text-xs text-slate-500">{new Date(2027, 0, d).toLocaleDateString(language, { weekday: 'short' })}</span>)}
+            {[4, 5, 6, 7, 8, 9, 10].map((d) => <span key={d} className="text-xs text-slate-500">{new Date(2027, 0, d).toLocaleDateString(tag(language), { weekday: 'short' })}</span>)}
             {monthDays(shown.year, shown.month).map((day, i) => day === 0
               ? <span key={`blank${i}`} />
               : (

@@ -10,6 +10,7 @@ import { statusName } from './StatusBadge'
 import { choice, Window } from './Window'
 import { stageIcons } from './Incidents'
 import { Tab } from './Layout'
+import { tag } from './clock'
 
 type Incident = AdminIncidents['incidents'][number]
 type Tab = 'incidents' | 'maintenance' | 'templates'
@@ -24,7 +25,7 @@ type Open =
 const leads = [3600, 6 * 3600, 86400, 3 * 86400, 7 * 86400]
 const stages: Stage[] = ['reported', 'investigating', 'identified', 'monitoring', 'resolved']
 const iconButton = 'shrink-0 cursor-pointer rounded-full p-1.5 text-slate-500 transition hover:bg-slate-500/15 hover:text-accent-ink'
-const when = (seconds: number, language: Language) => new Date(seconds * 1000).toLocaleString(language, { dateStyle: 'medium', timeStyle: 'short' })
+const when = (seconds: number, language: Language) => new Date(seconds * 1000).toLocaleString(tag(language), { dateStyle: 'medium', timeStyle: 'short' })
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return <label className="flex flex-col gap-1">{label}{children}</label>
