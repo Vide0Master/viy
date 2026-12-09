@@ -10,6 +10,8 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"slices"
+	"strings"
 	"time"
 
 	viyv1 "github.com/Vide0Master/viy/gen/viy/v1"
@@ -122,6 +124,28 @@ func (d *Docker) probe(ctx context.Context, name string, r *viyv1.CheckResult) e
 		}
 	}
 	return nil
+}
+
+// maxNames is how many container names an agent tells the aggregator.
+const maxNames = 500
+
+// Names lists the containers, stopped ones too, for the admin to pick from.
+func (d *Docker) Names(ctx context.Context) ([]string, error) {
+	var list []struct{ Names []string }
+	if err := d.read(ctx, "/containers/json?all=1", &list); err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, c := range list {
+		for _, n := range c.Names {
+			// "/web" is the container; "/api/db" is a link alias inside another one.
+			if n, ok := strings.CutPrefix(n, "/"); ok && wire.ContainerName.MatchString(n) {
+				out = append(out, n)
+			}
+		}
+	}
+	slices.Sort(out)
+	return out[:min(len(out), maxNames)], nil
 }
 
 // Watch calls changed with the name of every container that dies, starts or

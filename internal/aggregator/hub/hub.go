@@ -27,6 +27,7 @@ const OfflineAfter = 15 * time.Second
 type AgentStatus struct {
 	Name, Hostname, OS, Version string
 	Modules                     []string
+	Containers                  []string // what the agent sees in Docker, as it last said
 	Online                      bool
 	LastSeen                    time.Time
 	IP                          string    // where it last connected from
@@ -236,7 +237,7 @@ func (h *Hub) serve(s grpc.BidiStreamingServer[viyv1.AgentMessage, viyv1.ServerM
 	offset := h.now().Sub(time.UnixMilli(hello.UnixMs)).Round(time.Second)
 	if !h.touch(name, stream.revoked, func(a *AgentStatus) {
 		a.Hostname, a.OS, a.Version, a.Modules = hello.Hostname, hello.Os, hello.Version, hello.Modules
-		a.Settings, a.SettingsError = hello.State.GetSettings(), hello.State.GetError()
+		a.Settings, a.SettingsError, a.Containers = hello.State.GetSettings(), hello.State.GetError(), hello.State.GetContainers()
 	}) {
 		return errUnknownToken
 	}
@@ -297,7 +298,7 @@ func (h *Hub) serve(s grpc.BidiStreamingServer[viyv1.AgentMessage, viyv1.ServerM
 		if state := r.m.GetSettingsState(); state != nil {
 			cutState(state)
 			update = func(a *AgentStatus) {
-				a.Settings, a.SettingsError, a.Modules = state.Settings, state.Error, state.Modules
+				a.Settings, a.SettingsError, a.Modules, a.Containers = state.Settings, state.Error, state.Modules, state.Containers
 			}
 		}
 		if !h.touch(name, stream.revoked, update) {

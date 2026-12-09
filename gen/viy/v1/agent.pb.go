@@ -1029,10 +1029,12 @@ func (x *Settings) GetReleased() bool {
 
 // SettingsState is what an agent runs with now and what it could not do.
 type SettingsState struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Settings      *Settings              `protobuf:"bytes,1,opt,name=settings,proto3" json:"settings,omitempty"`
-	Error         string                 `protobuf:"bytes,2,opt,name=error,proto3" json:"error,omitempty"`
-	Modules       []string               `protobuf:"bytes,3,rep,name=modules,proto3" json:"modules,omitempty"`
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Settings *Settings              `protobuf:"bytes,1,opt,name=settings,proto3" json:"settings,omitempty"`
+	Error    string                 `protobuf:"bytes,2,opt,name=error,proto3" json:"error,omitempty"`
+	Modules  []string               `protobuf:"bytes,3,rep,name=modules,proto3" json:"modules,omitempty"`
+	// Names of the containers this agent sees, for the admin to pick from; empty without Docker.
+	Containers    []string `protobuf:"bytes,4,rep,name=containers,proto3" json:"containers,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1084,6 +1086,13 @@ func (x *SettingsState) GetError() string {
 func (x *SettingsState) GetModules() []string {
 	if x != nil {
 		return x.Modules
+	}
+	return nil
+}
+
+func (x *SettingsState) GetContainers() []string {
+	if x != nil {
+		return x.Containers
 	}
 	return nil
 }
@@ -1171,11 +1180,14 @@ const file_viy_v1_agent_proto_rawDesc = "" +
 	"\x06checks\x18\x05 \x01(\bR\x06checks\x12\x16\n" +
 	"\x06docker\x18\x06 \x01(\bR\x06docker\x12%\n" +
 	"\x0edocker_exclude\x18\a \x03(\tR\rdockerExclude\x12\x1a\n" +
-	"\breleased\x18\b \x01(\bR\breleased\"m\n" +
+	"\breleased\x18\b \x01(\bR\breleased\"\x8d\x01\n" +
 	"\rSettingsState\x12,\n" +
 	"\bsettings\x18\x01 \x01(\v2\x10.viy.v1.SettingsR\bsettings\x12\x14\n" +
 	"\x05error\x18\x02 \x01(\tR\x05error\x12\x18\n" +
-	"\amodules\x18\x03 \x03(\tR\amodules2J\n" +
+	"\amodules\x18\x03 \x03(\tR\amodules\x12\x1e\n" +
+	"\n" +
+	"containers\x18\x04 \x03(\tR\n" +
+	"containers2J\n" +
 	"\fAgentService\x12:\n" +
 	"\aConnect\x12\x14.viy.v1.AgentMessage\x1a\x15.viy.v1.ServerMessage(\x010\x01B-Z+github.com/Vide0Master/viy/gen/viy/v1;viyv1b\x06proto3"
 

@@ -21,6 +21,8 @@ import (
 
 var watchEvery = 2 * time.Second // how often the file is looked at; shortened in tests
 
+var listEvery = 30 * time.Second // how often the containers are listed; shortened in tests
+
 // runner holds the settings in force and the work that follows from them.
 type runner struct {
 	ctx     context.Context
@@ -40,6 +42,7 @@ type runner struct {
 	target     *viyv1.Settings // an address still to be proven
 	trying     bool
 	problem    string
+	containers []string // what Docker shows, as last read
 	list       []*viyv1.CheckSpec
 	stopGather func()
 	stopWatch  func()
@@ -115,10 +118,14 @@ func (r *runner) apply(next config.Config) {
 			r.stopWatch = nil
 		}
 		r.docker.Store(nil)
+		r.setContainers(nil)
 		if reads {
 			d := checks.NewDocker(next.Docker.Socket)
 			r.docker.Store(d)
-			r.stopWatch = r.background(func(ctx context.Context) { d.Watch(ctx, r.sched.Poke) })
+			r.stopWatch = r.background(func(ctx context.Context) {
+				go r.listContainers(ctx, d)
+				d.Watch(ctx, r.sched.Poke)
+			})
 		}
 	}
 	r.sched.Set(wanted(next, r.list))
@@ -151,7 +158,39 @@ func (r *runner) config() config.Config {
 func (r *runner) state() *viyv1.SettingsState {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	return describe(r.cfg, r.problem)
+	s := describe(r.cfg, r.problem)
+	s.Containers = slices.Clone(r.containers)
+	return s
+}
+
+// setContainers keeps the list and tells the aggregator when it changed; mu is held.
+func (r *runner) setContainers(list []string) {
+	if slices.Equal(r.containers, list) {
+		return
+	}
+	r.containers = list
+	signal(r.changed)
+}
+
+// listContainers reads the names now and then; shortcut: a container made meanwhile shows up after listEvery.
+func (r *runner) listContainers(ctx context.Context, d *checks.Docker) {
+	for {
+		names, err := d.Names(ctx)
+		if err != nil {
+			names = nil
+		}
+		if ctx.Err() != nil {
+			return
+		}
+		r.mu.Lock()
+		r.setContainers(names)
+		r.mu.Unlock()
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(listEvery):
+		}
+	}
 }
 
 func describe(c config.Config, problem string) *viyv1.SettingsState {

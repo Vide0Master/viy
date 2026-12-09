@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import type { Agent, Check, CheckState, Override, Status } from './api'
 import { NumberField } from './Controls'
 import { languages, type Language } from './i18n'
@@ -24,6 +24,26 @@ type Props = {
   changed: (name: string) => true | undefined
 }
 
+/** The target of a Docker check: typed by hand, or picked from what the agent sees by a part of the name. */
+function ContainerTarget({ value, names, placeholder, onChange }: { value: string; names: string[]; placeholder: string; onChange: (name: string) => void }) {
+  const [open, setOpen] = useState(false)
+  const found = names.filter((n) => n.toLowerCase().includes(value.trim().toLowerCase()) && n !== value)
+  return (
+    <>
+      <input className="input font-mono text-sm" maxLength={2000} value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder}
+        autoComplete="off" onFocus={() => setOpen(true)} onBlur={() => setOpen(false)} />
+      {open && found.length > 0 && (
+        <ul className="card max-h-44 overflow-y-auto p-1 font-mono text-sm">
+          {found.map((n) => (
+            // mousedown, not click: the input loses focus first and would close the list.
+            <li key={n}><button type="button" className="block w-full cursor-pointer rounded-lg px-2 py-1 text-left hover:bg-accent/15" onMouseDown={(e) => { e.preventDefault(); onChange(n); setOpen(false) }}>{n}</button></li>
+          ))}
+        </ul>
+      )}
+    </>
+  )
+}
+
 export function CheckFields({ language, check: c, at, statuses, agents, seen, refused, set, setOverride, field, hint, changed }: Props) {
   const t = languages[language]
   const number = (value: number | undefined, change: (n: number) => void) => (
@@ -44,8 +64,10 @@ export function CheckFields({ language, check: c, at, statuses, agents, seen, re
     ))}
     {field(t.target, `${at}.target`, (
       <>
-        <input className="input font-mono text-sm" maxLength={2000} value={c.target} onChange={(e) => set({ target: e.target.value })}
-          placeholder={placeholders[c.type]} />
+        {c.type === 'docker' && agents.find((a) => a.Name === c.agent)?.Containers?.length
+          ? <ContainerTarget value={c.target} names={agents.find((a) => a.Name === c.agent)!.Containers!} placeholder={placeholders.docker} onChange={(target) => set({ target })} />
+          : <input className="input font-mono text-sm" maxLength={2000} value={c.target} onChange={(e) => set({ target: e.target.value })}
+            placeholder={placeholders[c.type]} />}
         <span className="text-sm text-slate-500">{c.type === 'docker' ? t.dockerHint : c.type === 'ping' ? t.pingHint : t.targetHint}</span>
       </>
     ))}
