@@ -48,6 +48,10 @@ type message struct {
 		Username  string `json:"username"`
 		FirstName string `json:"first_name"`
 	} `json:"chat"`
+	// PinnedMessage is set on the note Telegram writes when something is pinned.
+	PinnedMessage *struct {
+		ID int64 `json:"message_id"`
+	} `json:"pinned_message"`
 	ThreadID int64 `json:"message_thread_id"`
 	IsTopic  bool  `json:"is_topic_message"`
 }
@@ -126,7 +130,19 @@ func (c client) getUpdates(ctx context.Context, offset int64) ([]update, error) 
 
 // sendMessage returns the ID the chat knows the message by.
 func (c client) sendMessage(ctx context.Context, chat, thread int64, text string) (int64, error) {
+	return c.send(ctx, chat, thread, text, "")
+}
+
+// sendHTML is sendMessage for a text with tags: bold and times that show in the reader's own zone.
+func (c client) sendHTML(ctx context.Context, chat, thread int64, text string) (int64, error) {
+	return c.send(ctx, chat, thread, text, "HTML")
+}
+
+func (c client) send(ctx context.Context, chat, thread int64, text, mode string) (int64, error) {
 	params := map[string]any{"chat_id": chat, "text": text}
+	if mode != "" {
+		params["parse_mode"] = mode
+	}
 	if thread != 0 {
 		params["message_thread_id"] = thread
 	}
@@ -143,4 +159,16 @@ func (c client) deleteMessage(ctx context.Context, chat, message int64) error {
 
 func (c client) editMessage(ctx context.Context, chat, message int64, text string) error {
 	return c.call(ctx, "editMessageText", map[string]any{"chat_id": chat, "message_id": message, "text": text}, nil)
+}
+
+func (c client) editHTML(ctx context.Context, chat, message int64, text string) error {
+	return c.call(ctx, "editMessageText", map[string]any{"chat_id": chat, "message_id": message, "text": text, "parse_mode": "HTML"}, nil)
+}
+
+func (c client) pinMessage(ctx context.Context, chat, message int64) error {
+	return c.call(ctx, "pinChatMessage", map[string]any{"chat_id": chat, "message_id": message, "disable_notification": true}, nil)
+}
+
+func (c client) unpinMessage(ctx context.Context, chat, message int64) error {
+	return c.call(ctx, "unpinChatMessage", map[string]any{"chat_id": chat, "message_id": message}, nil)
 }

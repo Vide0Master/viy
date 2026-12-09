@@ -5,8 +5,9 @@ import { Follow, type Ways } from './Follow'
 import { languages, type Language } from './i18n'
 import { duration } from './rules'
 import { ServiceChips } from './ServiceArt'
+import { tag } from './clock'
 
-const when = (ms: number, language: Language) => new Date(ms).toLocaleString(language, { dateStyle: 'medium', timeStyle: 'short' })
+const when = (ms: number, language: Language) => new Date(ms).toLocaleString(tag(language), { dateStyle: 'medium', timeStyle: 'short' })
 
 /** The time now, refreshed often enough for a count of minutes. */
 function useNow(): number {

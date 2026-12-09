@@ -10,6 +10,7 @@ import { languages, type Language } from './i18n'
 import { ServiceGlow, ServiceName, type Pictured } from './ServiceArt'
 import { duration, groupByDay, type Point, named } from './rules'
 import { maintenanceLook, StatusBadge } from './StatusBadge'
+import { tag } from './clock'
 
 /** Asks again every few seconds: often for the freshest range, rarely for long ones. */
 export function usePolled<T>(path: string, seconds: number, onLost?: () => void) {
@@ -98,12 +99,12 @@ function Changes({ language, events, look }: { language: Language; events: Publi
       {rows.length === 0 && <p className="text-sm text-slate-500">{t.history.noChanges}</p>}
       {groupByDay(all ? rows : rows.slice(0, firstChanges)).map((day) => (
         <div key={day[0].at}>
-          <h3 className="text-xs text-slate-500">{new Date(day[0].at).toLocaleDateString(language, { dateStyle: 'long' })}</h3>
+          <h3 className="text-xs text-slate-500">{new Date(day[0].at).toLocaleDateString(tag(language), { dateStyle: 'long' })}</h3>
           <ul className="divide-y divide-slate-500/15">
             {day.map((e) => (
               <li key={`${e.at}-${e.status}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 text-sm">
                 <StatusBadge status={look(e.status)} language={language} />
-                <time className="text-slate-500 tabular-nums" dateTime={new Date(e.at).toISOString()}>{new Date(e.at).toLocaleTimeString(language, { timeStyle: 'short' })}</time>
+                <time className="text-slate-500 tabular-nums" dateTime={new Date(e.at).toISOString()}>{new Date(e.at).toLocaleTimeString(tag(language), { timeStyle: 'short' })}</time>
                 <span className="ml-auto text-xs text-slate-500 tabular-nums">{e.current ? t.incidents.lasting : t.incidents.lasted} {duration(e.lasted, t.incidents.units)}</span>
               </li>
             ))}
@@ -135,11 +136,11 @@ export function EventsPage({ language }: { language: Language }) {
       {data?.events.length === 0 && <p className="text-slate-500">{t.history.noChanges}</p>}
       {data && groupByDay(data.events).map((day) => (
         <section key={day[0].at} className="flex flex-col gap-1">
-          <h2 className="font-semibold">{new Date(day[0].at).toLocaleDateString(language, { dateStyle: 'long' })}</h2>
+          <h2 className="font-semibold">{new Date(day[0].at).toLocaleDateString(tag(language), { dateStyle: 'long' })}</h2>
           <ul className="card divide-y divide-slate-200">
             {day.map((e) => (
               <li key={`${e.service}-${e.at}-${e.status}`} className="flex flex-wrap items-center gap-3 px-4 py-2 text-sm">
-                <span className="text-slate-500">{new Date(e.at).toLocaleTimeString(language, { timeStyle: 'short' })}</span>
+                <span className="text-slate-500">{new Date(e.at).toLocaleTimeString(tag(language), { timeStyle: 'short' })}</span>
                 <Link className="min-w-0 flex-1 font-medium break-words hover:underline" to={`/services/${e.service}`}>{named(e, language)}</Link>
                 <StatusBadge status={look(e.status)} language={language} />
               </li>

@@ -6,6 +6,7 @@ import { NumberField } from './Controls'
 import { Panel, Tab } from './Layout'
 import { languages, type Language } from './i18n'
 import { bySeverity, issueText, severity, type Severity } from './rules'
+import { tag } from './clock'
 
 // What the trouble is about; the words say the rest.
 const icons: Record<IssueKind, Icon> = {
@@ -38,7 +39,7 @@ export function IssuesSection({ language, data, onSaved }: { language: Language;
                         ? <Link className="hover:underline" to={`/admin/agents/${encodeURIComponent(i.subject)}`}>{issueText(w.kinds[i.kind], i)}</Link>
                         : issueText(w.kinds[i.kind], i)}
                     </div>
-                    <div className="text-sm text-slate-500"><span className={`font-medium ${ink}`}>{w.levels[level]}</span> · {w.since} {new Date(i.since).toLocaleString(language)}</div>
+                    <div className="text-sm text-slate-500"><span className={`font-medium ${ink}`}>{w.levels[level]}</span> · {w.since} {new Date(i.since).toLocaleString(tag(language))}</div>
                   </div>
                 </li>
               )

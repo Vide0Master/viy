@@ -5,6 +5,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/Vide0Master/viy/internal/aggregator/db"
 	"github.com/Vide0Master/viy/internal/aggregator/monitor"
 	"github.com/Vide0Master/viy/internal/status"
 )
@@ -52,17 +53,22 @@ func text(s monitor.Snapshot, service monitor.ServiceState, language string) str
 	if icon == "" {
 		icon = "❓"
 	}
-	title := cmp.Or(service.Service.Translations[language], service.Service.Name)
-	for _, g := range s.Groups {
-		if g.ID == service.Service.Group {
-			title = g.Name + " / " + title
-		}
-	}
-	line := icon + " " + title + " — " + name
+	line := icon + " " + serviceTitle(s, service.Service, language) + " — " + name
 	if service.Full != service.Status {
 		line += internalMarks[language]
 	}
 	return line
+}
+
+// serviceTitle is the name with its group in front.
+func serviceTitle(s monitor.Snapshot, service db.Service, language string) string {
+	title := cmp.Or(service.Translations[language], service.Name)
+	for _, g := range s.Groups {
+		if g.ID == service.Group {
+			title = g.Name + " / " + title
+		}
+	}
+	return title
 }
 
 // silent services are not told about: nothing watches them, or announced work

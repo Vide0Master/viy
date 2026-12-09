@@ -4,6 +4,7 @@ import { NumberField } from './Controls'
 import { languages, type Language } from './i18n'
 import { daysLeft, memorySize } from './rules'
 import { StatusBadge, statusName } from './StatusBadge'
+import { tag } from './clock'
 
 const placeholders = { http: 'https://example.com/health', tcp: 'example.com:5432', tls: 'example.com:465', dns: 'example.com', ping: 'example.com', docker: 'web' }
 const records = ['A', 'AAAA', 'CNAME', 'MX', 'TXT', 'NS']
@@ -124,7 +125,7 @@ export function CheckFields({ language, check: c, at, statuses, agents, seen, re
         {seen?.last ? (
           <span className="break-words">
             {seen.last.ok ? t.passed : t.failed} · {Math.round(seen.last.latencyNs / 1e6)} {t.ms}
-            {seen.last.code ? ` · ${t.code} ${seen.last.code}` : ''} · {new Date(seen.last.at).toLocaleTimeString(language)}
+            {seen.last.code ? ` · ${t.code} ${seen.last.code}` : ''} · {new Date(seen.last.at).toLocaleTimeString(tag(language))}
             {seen.last.certExpires && ` · ${t.certificateDays}: ${daysLeft(seen.last.certExpires, Date.now())}`}
             {seen.last.container && (
               <span className="block">

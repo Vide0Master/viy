@@ -389,3 +389,9 @@ export function spread({ tags = [], services, overrides = [] }: { tags?: Marked[
   for (const s of services) if (!out.has(s.id)) out.set(s.id, s.status)
   return [...out].sort((a, b) => a[0] - b[0]).map(([id, status]) => ({ id, status }))
 }
+
+/** The locale to format times and dates in: the site's language, with the clock (12 or 24 hours) of the system, and for English its date order (month first or day first). */
+export function timeTag(language: string, hourCycle: string | undefined, monthFirst: boolean): string {
+  const base = language === 'en' ? (monthFirst ? 'en-US' : 'en-GB') : language
+  return hourCycle ? `${base}-u-hc-${hourCycle}` : base
+}
