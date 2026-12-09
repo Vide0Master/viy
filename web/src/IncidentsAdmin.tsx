@@ -452,7 +452,7 @@ export function IncidentsSection({ language, services, statuses, tags }: PickerP
         <p className="break-words whitespace-pre-line">{m.description}</p>
         {chips(m.services)}
         {followers(`maintenance-${m.id}`)}
-        {ongoing && <div className="flex"><ConfirmButton t={t} label={t.incidents.finish} question={t.incidents.finishQuestion} onYes={() => act('POST', `/api/maintenance/${m.id}/finish`)} /></div>}
+        {ongoing && <div className="flex"><ConfirmButton t={t} label={t.incidents.finish} question={t.incidents.finishQuestion} yes={t.incidents.finish} onYes={() => act('POST', `/api/maintenance/${m.id}/finish`)} /></div>}
       </article>
     )
   }
