@@ -147,7 +147,7 @@ export function pending(dictated: AgentSettings | null, reported: AgentSettings 
   return !reported || !(Object.keys(dictated) as (keyof AgentSettings)[]).every(same)
 }
 
-export const adminTabs = ['services', 'incidents', 'statuses', 'agents', 'issues', 'notifications', 'appearance', 'settings'] as const
+export const adminTabs = ['services', 'tags', 'incidents', 'statuses', 'agents', 'issues', 'notifications', 'appearance', 'settings'] as const
 export type AdminTab = (typeof adminTabs)[number]
 
 // What /admin/<tab>/<item> opens; an address that names nothing is sent to one that does.
@@ -354,4 +354,32 @@ export function transitionKind(from: string, to: string): '' | 'in' | 'out' | 't
   if (panel(from) !== panel(to)) return panel(to) ? 'in' : 'out'
   if (panel(to)) return 'tab'
   return (from === '/' && service(to)) || (to === '/' && service(from)) ? 'plate' : 'fade'
+}
+
+type Held = { id: number; services: number[] }
+
+/** Pressing a tag picks its services; pressing it again drops those no other pressed tag holds. */
+export function toggleTag(services: Set<number>, pressed: Set<number>, tag: number, tags: Held[]) {
+  const next = new Set(services)
+  const down = new Set(pressed)
+  const own = tags.find((t) => t.id === tag)?.services ?? []
+  if (down.delete(tag)) {
+    const still = new Set(tags.filter((t) => down.has(t.id)).flatMap((t) => t.services))
+    for (const s of own) if (!still.has(s)) next.delete(s)
+  } else {
+    down.add(tag)
+    for (const s of own) next.add(s)
+  }
+  return { services: next, pressed: down }
+}
+
+type Marked = { id: number; status: number }
+
+/** The services and statuses a template stands for, with its tags as they are today. */
+export function spread({ tags = [], services, overrides = [] }: { tags?: Marked[]; services: Marked[]; overrides?: Marked[] }, all: Held[]): Marked[] {
+  const out = new Map<number, number>()
+  for (const tag of tags) for (const s of all.find((t) => t.id === tag.id)?.services ?? []) out.set(s, tag.status)
+  for (const o of overrides) if (out.has(o.id)) out.set(o.id, o.status)
+  for (const s of services) if (!out.has(s.id)) out.set(s.id, s.status)
+  return [...out].sort((a, b) => a[0] - b[0]).map(([id, status]) => ({ id, status }))
 }

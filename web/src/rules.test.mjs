@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { bySeverity, severity, issueText, transitionKind, same, tabOf, envOf, captionColor, spanUptime, dayWorst, duration, lift, dayUptime, named, contrast, darkPage, outputSize, themeColors, flat, moveService, placeOf, reordered, adminPlace, pending, words, fromLocalInput, toLocalInput, bindCommand, buildOf, compareUrl, daySpans, hexToHsl, hslToHex, monthDays, daysLeft, memorySize, groupByDay, differs, niceTop, segments, stepOf, newStatus, parseNotes, passwordMayTravel, readComparison, screen } from './rules.ts'
+import { toggleTag, spread, bySeverity, severity, issueText, transitionKind, same, tabOf, envOf, captionColor, spanUptime, dayWorst, duration, lift, dayUptime, named, contrast, darkPage, outputSize, themeColors, flat, moveService, placeOf, reordered, adminPlace, pending, words, fromLocalInput, toLocalInput, bindCommand, buildOf, compareUrl, daySpans, hexToHsl, hslToHex, monthDays, daysLeft, memorySize, groupByDay, differs, niceTop, segments, stepOf, newStatus, parseNotes, passwordMayTravel, readComparison, screen } from './rules.ts'
 
 // "/" is what a guest sees, signed in or not; the password form and the controls exist only at "/admin".
 test('which screen an address shows', () => {
@@ -300,4 +300,17 @@ test('how serious an issue is, and the worst coming first', () => {
   assert.deepEqual(bySeverity(kinds).map((i) => i.kind), ['agentOffline', 'mail', 'memory'])
   assert.equal(severity({ kind: 'disk', detail: '93%' }), 'warning')
   assert.equal(severity({ kind: 'disk', detail: '95%' }), 'critical')
+})
+
+test('a tag picks its services and lets go only of what no other tag holds', () => {
+  const tags = [{ id: 1, services: [1, 2] }, { id: 2, services: [2, 3] }]
+  const set = (...v) => new Set(v)
+  assert.deepEqual(toggleTag(set(9), set(), 1, tags), { services: set(9, 1, 2), pressed: set(1) })
+  assert.deepEqual(toggleTag(set(1, 2, 3, 9), set(1, 2), 1, tags), { services: set(2, 3, 9), pressed: set(2) })
+})
+
+test('a template is spread over what its tags hold now', () => {
+  const tags = [{ id: 1, services: [1, 2] }]
+  const template = { tags: [{ id: 1, status: 5 }, { id: 7, status: 9 }], services: [{ id: 3, status: 0 }], overrides: [{ id: 2, status: 6 }, { id: 4, status: 6 }] }
+  assert.deepEqual(spread(template, tags), [{ id: 1, status: 5 }, { id: 2, status: 6 }, { id: 3, status: 0 }])
 })

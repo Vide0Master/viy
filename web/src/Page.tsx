@@ -13,6 +13,7 @@ import type { Act } from './Groups'
 import { AgentPage, HistorySection, ServiceHistoryPage, usePolled } from './History'
 import { Notices } from './Incidents'
 import { IncidentsSection } from './IncidentsAdmin'
+import { TagsSection } from './Tags'
 import { MailSection } from './Mail'
 import { languages, type Language } from './i18n'
 import { Notifications, PushSection } from './Notifications'
@@ -254,7 +255,8 @@ export function AdminView({ language, version, onSessionLost, look, onLookSaved 
               status={config.statuses.find((x) => x.id === live.services.find((s) => String(s.id) === place.item)?.full) ?? config.statuses.find((x) => x.builtin === 'nodata')} />
           : <ServicesTab language={language} config={config} live={live} act={act} reload={reload} onEdit={setEditing}
               onAdd={() => setEditing({ id: 0, name: '', group: 0, rule: 'all', view: 'history', checks: [newCheck(agents[0]?.Name)] })} />)}
-        {place.tab === 'incidents' && <IncidentsSection language={language} services={config.services} statuses={config.statuses} />}
+        {place.tab === 'incidents' && <IncidentsSection language={language} services={config.services} statuses={config.statuses} tags={config.tags} />}
+        {place.tab === 'tags' && <TagsSection language={language} tags={config.tags} services={config.services} act={act} reload={reload} />}
         {place.tab === 'statuses' && <Statuses language={language} statuses={config.statuses} act={act} onSaved={() => void reload()} />}
         {place.tab === 'agents' && (place.item
           ? <AgentPage key={place.item} name={place.item} language={language} onSessionLost={onSessionLost} />

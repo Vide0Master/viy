@@ -191,6 +191,11 @@ func (c *changer) config(w http.ResponseWriter, r *http.Request) {
 		writeError(w, err)
 		return
 	}
+	tags, err := c.DB.Tags(r.Context())
+	if err != nil {
+		writeError(w, err)
+		return
+	}
 	w.Header().Set("Cache-Control", "no-store")
-	writeJSON(w, http.StatusOK, map[string]any{"statuses": defs, "groups": groups, "services": services})
+	writeJSON(w, http.StatusOK, map[string]any{"statuses": defs, "groups": groups, "services": services, "tags": tags})
 }

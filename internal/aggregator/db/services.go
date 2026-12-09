@@ -74,6 +74,7 @@ type Service struct {
 	// View is what visitors get: "history" or "status" alone.
 	View   string  `json:"view"`
 	Checks []Check `json:"checks"`
+	Tags   []int64 `json:"tags,omitempty"`
 }
 
 func (d *DB) Groups(ctx context.Context) ([]Group, error) {
@@ -191,6 +192,17 @@ func (d *DB) Services(ctx context.Context) ([]Service, error) {
 	if err != nil {
 		return nil, err
 	}
+	err = each(ctx, d.SQL, func(r *sql.Rows) error {
+		var service, tag int64
+		err := r.Scan(&service, &tag)
+		if i, ok := at[service]; ok {
+			out[i].Tags = append(out[i].Tags, tag)
+		}
+		return err
+	}, `SELECT service_id, tag_id FROM service_tags ORDER BY tag_id`)
+	if err != nil {
+		return nil, err
+	}
 	err = loadChecks(ctx, d.SQL, func(service int64, c Check) {
 		if i, ok := at[service]; ok {
 			out[i].Checks = append(out[i].Checks, c)
@@ -266,6 +278,15 @@ func saveService(ctx context.Context, tx *sql.Tx, s *Service) error {
 	} else if err := affected(tx.ExecContext(ctx, `UPDATE services SET name = ?, translations = ?, group_id = ?, rule = ?, view = ? WHERE id = ?`,
 		name, translations, group, s.Rule, view, id)); err != nil {
 		return err
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM service_tags WHERE service_id = ?`, id); err != nil {
+		return err
+	}
+	for _, tag := range s.Tags {
+		// One deleted while the form was open is left out.
+		if _, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO service_tags (tag_id, service_id) SELECT id, ? FROM tags WHERE id = ?`, id, tag); err != nil {
+			return err
+		}
 	}
 	old := map[int64]Check{}
 	if err := loadChecks(ctx, tx, func(_ int64, c Check) { old[c.ID] = c }, "WHERE service_id = ?", id); err != nil {
