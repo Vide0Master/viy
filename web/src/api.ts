@@ -94,6 +94,7 @@ export type Telegram = {
   code?: string
   codeExpires?: string
   lastError?: string
+  access?: 'ok' | 'noDelete'
 }
 
 export type Mail = { server: string; port: number; security: 'starttls' | 'tls' | 'none'; login: string; password?: string; hasPassword: boolean; from: string; pageUrl: string; name: string; subscriptions: boolean }

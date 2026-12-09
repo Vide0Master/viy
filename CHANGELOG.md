@@ -2,6 +2,12 @@
 
 Written by hand: what an owner of a running Viy would notice. Newest first.
 
+## 0.2.6 — 2026-12-09
+
+- Changing the tab of the admin panel moves the old one away and brings the new one in from the side the tab lies on: down the list, from below; up the list, from above.
+- Telegram: binding a chat with `/bind` now removes the command and the bot's own note, and the page says whether the bot may delete messages in that chat.
+- Incidents and maintenance on the public page look like those in the admin panel: a card with a pill for the time, services, and a line of stages with icons. An open incident has a faint orange light inside, above and below, and an orange border; maintenance has the same in the accent colour; the same in the admin panel.
+
 ## 0.2.5 — 2026-12-09
 
 - One look for the admin panel: every tab has a title, a line of help and its main action at the top right; settings are cards with a title.

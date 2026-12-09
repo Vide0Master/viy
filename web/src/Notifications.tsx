@@ -70,6 +70,11 @@ export function Notifications({ language }: { language: Language }) {
           <div>
             <div className="font-medium break-all">@{view.bot}</div>
             <div className="text-sm text-slate-500 break-words">{view.chat ? `${a.chat}: ${view.chat}` : a.noChat}</div>
+            {view.chat && view.access && (
+              <div role="status" className={`mt-1 text-sm ${view.access === 'ok' ? 'text-green-700' : 'text-orange-700'}`}>
+                {view.access === 'ok' ? a.accessOk : a.accessNoDelete}
+              </div>
+            )}
           </div>
           <div className="flex flex-col gap-2 rounded-xl border border-slate-200 p-3">
             <div>
