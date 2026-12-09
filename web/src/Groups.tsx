@@ -5,8 +5,8 @@ import { statusName } from './StatusBadge'
 
 export type Act = (action: () => Promise<unknown>) => Promise<void>
 
-/** A delete button that asks first. */
-export function ConfirmButton({ t, label, question, onYes, icon }: { t: Strings; label: string; question: string; onYes: () => void; icon?: ReactNode }) {
+/** A button that asks first; it deletes unless `yes` words something else. */
+export function ConfirmButton({ t, label, question, onYes, icon, yes }: { t: Strings; label: string; question: string; onYes: () => void; icon?: ReactNode; yes?: string }) {
   const [asking, setAsking] = useState(false)
   if (!asking && icon) return (
     <button type="button" className="shrink-0 cursor-pointer rounded-full p-1.5 text-slate-500 transition hover:bg-red-600/12 hover:text-red-700" aria-label={label} title={label} onClick={() => setAsking(true)}>{icon}</button>
@@ -15,7 +15,7 @@ export function ConfirmButton({ t, label, question, onYes, icon }: { t: Strings;
   return (
     <span className="flex basis-full flex-wrap items-center gap-2">
       <span className="text-sm">{question}</span>
-      <button type="button" className="button-danger" onClick={() => { setAsking(false); onYes() }}>{t.removeYes}</button>
+      <button type="button" className={yes ? 'button' : 'button-danger'} onClick={() => { setAsking(false); onYes() }}>{yes ?? t.removeYes}</button>
       <button type="button" className="button-quiet" onClick={() => setAsking(false)}>{t.cancel}</button>
     </span>
   )
