@@ -1,3 +1,4 @@
+import { IconBulb, IconCircleCheck, IconEye, IconFlag, IconSearch } from '@tabler/icons-react'
 import { useEffect, useState } from 'react'
 import { type PublicIncident, type PublicMaintenance } from './api'
 import { Follow, type Ways } from './Follow'
@@ -17,17 +18,14 @@ function useNow(): number {
   return now
 }
 
-/** A title with what the clock says about it at the other side. */
-function NoticeHead({ title, label, time }: { title: string; label?: string; time?: string }) {
+export const stageIcons = { reported: IconFlag, investigating: IconSearch, identified: IconBulb, monitoring: IconEye, resolved: IconCircleCheck }
+
+/** A title with what the clock says about it, as a pill at the other side. */
+function Head({ title, badge, tone }: { title: string; badge?: string; tone: string }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-      <h3 className="text-base font-semibold break-words">{title}</h3>
-      {label && (
-        <span className="flex items-baseline gap-1.5 rounded-full bg-card px-3 py-1 shadow-sm">
-          <span className="text-xs text-slate-500">{label}</span>
-          <strong className="text-sm tabular-nums">{time}</strong>
-        </span>
-      )}
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+      <h3 className="min-w-0 flex-1 text-base font-semibold break-words">{title}</h3>
+      {badge && <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium tabular-nums ${tone}`}>{badge}</span>}
     </div>
   )
 }
@@ -39,21 +37,27 @@ export function IncidentCard({ incident, language, follow }: { incident: PublicI
   // Updates come newest first, so the last one began it.
   const began = incident.updates[incident.updates.length - 1].at
   return (
-    <article className={`flex flex-col gap-3 rounded-xl border px-4 py-3 ${open ? 'border-orange-300 bg-orange-50' : 'border-transparent bg-card shadow-sm'}`}>
-      <NoticeHead title={incident.title} label={open ? t.incidents.lasting : t.incidents.lasted}
-        time={duration((open ? now : incident.updates[0].at) - began, t.incidents.units)} />
+    <article className={`card flex flex-col gap-3 px-4 py-3 text-sm ${open ? 'glow [--glow:var(--color-orange-500)]' : ''}`}>
+      <Head title={incident.title} badge={`${open ? t.incidents.lasting : t.incidents.lasted} ${duration((open ? now : incident.updates[0].at) - began, t.incidents.units)}`}
+        tone={open ? 'bg-orange-500/15 text-orange-700' : 'bg-green-600/15 text-green-700'} />
       <ServiceChips services={incident.services} language={language} />
-      <ol className="flex flex-col gap-2">
-        {incident.updates.map((u, i) => (
-          // The newest says how things are; the earlier ones step back.
-          <li key={i} className={`rounded-lg px-3 py-2 break-words ${i === 0 ? 'bg-card shadow-sm' : 'bg-card/45'}`}>
-            <div className="flex flex-wrap items-baseline justify-between gap-x-3 text-xs">
-              <span className="font-semibold tracking-wide uppercase">{t.incidents.stages[u.stage]}</span>
-              <time className="text-slate-500 tabular-nums" dateTime={new Date(u.at).toISOString()}>{when(u.at, language)}</time>
-            </div>
-            {u.text && <p className={`mt-1 whitespace-pre-line ${i === 0 ? '' : 'text-sm text-slate-600'}`}>{u.text}</p>}
-          </li>
-        ))}
+      <ol className="ml-2.5 flex flex-col gap-3 border-l-2 border-slate-200 pl-5">
+        {incident.updates.map((u, i) => {
+          const Icon = stageIcons[u.stage]
+          return (
+            // The newest says how things are; the earlier ones step back.
+            <li key={i} className="relative break-words">
+              <span className={`absolute top-0 -left-8 grid size-[1.4rem] place-items-center rounded-full bg-card ${i ? 'text-slate-500' : open ? 'text-orange-700' : 'text-green-700'}`}>
+                <Icon aria-hidden="true" className="size-4" />
+              </span>
+              <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+                <span className={i ? '' : 'font-semibold'}>{t.incidents.stages[u.stage]}</span>
+                <time className="text-xs text-slate-500 tabular-nums" dateTime={new Date(u.at).toISOString()}>{when(u.at, language)}</time>
+              </div>
+              {u.text && <p className={`whitespace-pre-line ${i ? 'text-slate-600' : ''}`}>{u.text}</p>}
+            </li>
+          )
+        })}
       </ol>
       {follow && open && <Follow kind="incident" id={incident.id} ways={follow} language={language} />}
     </article>
@@ -64,23 +68,20 @@ function MaintenanceNotice({ maintenance: m, language, follow }: { maintenance: 
   const t = languages[language]
   const now = useNow()
   const ongoing = m.start <= now
-  const until = ongoing ? m.end : m.start
+  const badge = !ongoing ? `${t.incidents.startsIn} ${duration(m.start - now, t.incidents.units)}`
+    : m.end ? `${t.incidents.left} ${duration(m.end - now, t.incidents.units)}` : t.incidents.ongoing
   return (
-    <article className="flex flex-col gap-3 rounded-xl border border-blue-300 bg-blue-50 px-4 py-3">
-      <NoticeHead title={m.title || (ongoing ? t.incidents.ongoing : t.incidents.planned)}
-        label={until ? (ongoing ? t.incidents.left : t.incidents.startsIn) : undefined} time={duration(until - now, t.incidents.units)} />
-      {m.title && <p className="-mt-2 text-xs text-slate-500">{ongoing ? t.incidents.ongoing : t.incidents.planned}</p>}
-      <div className="rounded-lg bg-card px-3 py-2 shadow-sm">
-        <p className="break-words whitespace-pre-line">{m.description}</p>
-        {m.message && <p className="mt-1 font-medium break-words whitespace-pre-line">{m.message}</p>}
-        <p className="mt-1 text-xs text-slate-500 tabular-nums">
-          {when(m.start, language)} – {m.end ? when(m.end, language) : t.incidents.untilFinished}
-          {m.extended && <span className="font-medium text-orange-700"> · {t.incidents.extended}</span>}
-        </p>
-        {ongoing && m.end > 0 && (
-          <progress className="mt-2 block h-1.5 w-full" max={m.end - m.start} value={now - m.start} aria-label={t.incidents.left} />
-        )}
-      </div>
+    <article className="card glow flex flex-col gap-3 px-4 py-3 text-sm [--glow:var(--color-accent)]">
+      <Head title={m.title || t.incidents.maintenance} badge={badge} tone="badge-accent" />
+      <p className="-mt-2 text-xs text-slate-500 tabular-nums">
+        {when(m.start, language)} – {m.end ? when(m.end, language) : t.incidents.untilFinished}
+        {m.extended && <span className="font-medium text-orange-700"> · {t.incidents.extended}</span>}
+      </p>
+      <p className="break-words whitespace-pre-line">{m.description}</p>
+      {m.message && <p className="font-medium break-words whitespace-pre-line">{m.message}</p>}
+      {ongoing && m.end > 0 && (
+        <progress className="block h-1.5 w-full" max={m.end - m.start} value={now - m.start} aria-label={t.incidents.left} />
+      )}
       <ServiceChips services={m.services} language={language} />
       {follow && <Follow kind="maintenance" id={m.id} ways={follow} language={language} />}
     </article>

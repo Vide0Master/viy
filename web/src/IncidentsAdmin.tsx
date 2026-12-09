@@ -1,4 +1,4 @@
-import { IconBulb, IconCircleCheck, IconEye, IconFlag, IconPencil, IconSearch, IconTrash } from '@tabler/icons-react'
+import { IconCircleCheck, IconPencil, IconTrash } from '@tabler/icons-react'
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { errorCode, request, type AdminIncidents, type Affected, type Maintenance, type Service, type Stage, type Status, type Tag, type Template } from './api'
 import { DateTimeField, NumberField, Segmented } from './Controls'
@@ -8,6 +8,7 @@ import { duration, fromLocalInput, named, spread, toggleTag } from './rules'
 import { ServiceChips, ServiceName } from './ServiceArt'
 import { statusName } from './StatusBadge'
 import { choice, Window } from './Window'
+import { stageIcons } from './Incidents'
 import { Tab } from './Layout'
 
 type Incident = AdminIncidents['incidents'][number]
@@ -22,7 +23,6 @@ type Open =
 // How long before its start maintenance may be announced on the main page, in seconds.
 const leads = [3600, 6 * 3600, 86400, 3 * 86400, 7 * 86400]
 const stages: Stage[] = ['reported', 'investigating', 'identified', 'monitoring', 'resolved']
-const stageIcons = { reported: IconFlag, investigating: IconSearch, identified: IconBulb, monitoring: IconEye, resolved: IconCircleCheck }
 const iconButton = 'shrink-0 cursor-pointer rounded-full p-1.5 text-slate-500 transition hover:bg-slate-500/15 hover:text-accent-ink'
 const when = (seconds: number, language: Language) => new Date(seconds * 1000).toLocaleString(language, { dateStyle: 'medium', timeStyle: 'short' })
 
@@ -408,7 +408,7 @@ export function IncidentsSection({ language, services, statuses, tags }: PickerP
   const incident = (i: Incident) => {
     const ended = resolved(i)
     return (
-      <article key={i.id} className={`card flex flex-col gap-3 px-4 py-3 text-sm ${ended ? '' : 'ring-orange-400'}`}>
+      <article key={i.id} className={`card flex flex-col gap-3 px-4 py-3 text-sm ${ended ? '' : 'glow [--glow:var(--color-orange-500)]'}`}>
         <Head t={t} title={i.title} badge={`${ended ? t.incidents.lasted : t.incidents.lasting} ${lasted((ended ? i.updates[0].at : now) - began(i))}`}
           tone={ended ? 'bg-green-600/15 text-green-700' : 'bg-orange-500/15 text-orange-700'}
           onEdit={() => setOpen({ kind: 'incident', of: i })} question={t.incidents.removeIncident} onRemove={() => act('DELETE', `/api/incidents/${i.id}`)} />
@@ -444,8 +444,8 @@ export function IncidentsSection({ language, services, statuses, tags }: PickerP
       : !ongoing ? `${t.incidents.startsIn} ${lasted(m.start - now)}`
         : m.end ? `${t.incidents.left} ${lasted(m.end - now)}` : t.incidents.ongoing
     return (
-      <article key={m.id} className="card flex flex-col gap-3 px-4 py-3 text-sm">
-        <Head t={t} title={m.title || t.incidents.maintenance} badge={badge} tone="bg-accent/15 text-accent-ink"
+      <article key={m.id} className="card glow flex flex-col gap-3 px-4 py-3 text-sm [--glow:var(--color-accent)]">
+        <Head t={t} title={m.title || t.incidents.maintenance} badge={badge} tone="badge-accent"
           onEdit={() => setOpen({ kind: 'maintenance', of: m })} question={t.incidents.removeMaintenance} onRemove={() => act('DELETE', `/api/maintenance/${m.id}`)} />
         <p className="-mt-2 text-xs text-slate-500 tabular-nums">{when(m.start, language)} – {m.end ? when(m.end, language) : t.incidents.untilFinished}</p>
         <p className="break-words whitespace-pre-line">{m.description}</p>

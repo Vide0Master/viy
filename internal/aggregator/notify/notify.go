@@ -47,6 +47,7 @@ type Notifier struct {
 	pollError   string
 	forAdmin    bool // the waiting code binds the administrator's chat
 	adminError  string
+	access      string // what the bot could do in the chat just bound: "ok" or "noDelete"
 }
 
 // New loads the stored settings.
@@ -82,7 +83,7 @@ func (n *Notifier) replace(t db.Telegram) {
 	n.t = t
 	n.gen++
 	n.notBefore, n.failures, n.lastError, n.adminError = time.Time{}, 0, "", ""
-	n.code, n.pollError, n.nextPoll = "", "", time.Time{}
+	n.code, n.pollError, n.nextPoll, n.access = "", "", time.Time{}, ""
 	clear(n.noData)
 }
 

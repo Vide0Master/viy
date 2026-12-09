@@ -4,13 +4,13 @@ import type { ReactNode } from 'react'
 export function Tab({ title, hint, action, children }: { title: string; hint?: string; action?: ReactNode; children: ReactNode }) {
   return (
     <section className="flex min-w-0 flex-col gap-4">
-      <header className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
+      <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
         <div className="min-w-0 flex-1">
           <h2 className="text-xl font-semibold break-words">{title}</h2>
           {hint && <p className="mt-0.5 text-sm text-slate-500">{hint}</p>}
         </div>
         {action && <div className="flex flex-wrap gap-2">{action}</div>}
-      </header>
+      </div>
       {children}
     </section>
   )

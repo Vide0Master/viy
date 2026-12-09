@@ -27,6 +27,7 @@ type Fake struct {
 	mu      sync.Mutex
 	sent    []Sent
 	edited  []Sent
+	deleted []Sent
 	updates []map[string]any
 	fail    map[string][]string
 	holds   map[string]hold
@@ -56,6 +57,13 @@ func (f *Fake) Edited() []Sent {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return slices.Clone(f.edited)
+}
+
+// Deleted lists the messages taken away, oldest first.
+func (f *Fake) Deleted() []Sent {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return slices.Clone(f.deleted)
 }
 
 // Push queues one update, given as its JSON without update_id.
@@ -139,6 +147,8 @@ func (f *Fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		id := int64(len(f.sent) + 1)
 		f.sent = append(f.sent, Sent{in.ChatID, in.ThreadID, id, in.Text})
 		result = map[string]any{"message_id": id}
+	case method == "deleteMessage":
+		f.deleted = append(f.deleted, Sent{in.ChatID, 0, in.MessageID, ""})
 	case method == "editMessageText":
 		f.edited = append(f.edited, Sent{in.ChatID, 0, in.MessageID, in.Text})
 	}

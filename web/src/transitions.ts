@@ -1,5 +1,5 @@
 import { flushSync } from 'react-dom'
-import { transitionKind } from './rules'
+import { tabDirection, transitionKind } from './rules'
 
 // The longest the old page is held while the new one fetches what it shows.
 const patience = 400
@@ -27,6 +27,8 @@ export function turn(from: string, to: string, show: () => void) {
     return plate
   }
   root.dataset.turn = kind
+  // Down the list the new tab comes from below and the old one leaves upward; up the list, the other way.
+  if (kind === 'tab') root.dataset.dir = String(tabDirection(from, to))
   const old = card ?? name()
   if (card) card.style.viewTransitionName = 'plate'
   const transition = document.startViewTransition(async () => {
@@ -44,7 +46,10 @@ export function turn(from: string, to: string, show: () => void) {
   transition.ready.catch(() => {})
   void transition.finished.finally(() => {
     // A newer transition may have taken over the mark.
-    if (root.dataset.turn === kind) delete root.dataset.turn
+    if (root.dataset.turn === kind) {
+      delete root.dataset.turn
+      delete root.dataset.dir
+    }
     document.querySelectorAll<HTMLElement>('[data-plate]').forEach((p) => { p.style.viewTransitionName = '' })
   })
 }

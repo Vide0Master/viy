@@ -57,12 +57,13 @@ type View struct {
 	Code        string     `json:"code,omitempty"`
 	CodeExpires *time.Time `json:"codeExpires,omitempty"`
 	LastError   string     `json:"lastError,omitempty"` // "conflict", or what went wrong
+	Access      string     `json:"access,omitempty"`    // what the bot could do in the chat just bound: "ok", or "noDelete" when it may not remove messages
 }
 
 func (n *Notifier) View() View {
 	n.mu.Lock()
 	defer n.mu.Unlock()
-	v := View{HasToken: n.t.Token != "", Bot: n.t.Bot, Language: n.t.Language, LastError: cmp.Or(n.lastError, n.adminError)}
+	v := View{HasToken: n.t.Token != "", Bot: n.t.Bot, Language: n.t.Language, LastError: cmp.Or(n.lastError, n.adminError), Access: n.access}
 	if n.t.AdminID != 0 {
 		v.Admin = n.t.Admin
 	}
@@ -293,7 +294,32 @@ func (n *Notifier) poll(ctx context.Context) {
 	gen = n.gen
 	n.mu.Unlock()
 	if err == nil {
-		_ = n.send(ctx, t, gen, confirmations[t.Language]) // a failure is shown on the page
+		n.verify(ctx, t, gen, found.ID)
+	}
+}
+
+// verify takes the "/bind" message away, then sends a note and takes that away too. If the command could be
+// removed the bot may keep the chat tidy; if the note could not be sent, the page shows why.
+func (n *Notifier) verify(ctx context.Context, t db.Telegram, gen int, command int64) {
+	c := n.client(t)
+	tidy := c.deleteMessage(ctx, t.ChatID, command) == nil
+	note, err := c.sendMessage(ctx, t.ChatID, t.ThreadID, confirmations[t.Language])
+	if err == nil {
+		// A bot may always take back its own message, so this proves nothing; it only leaves the chat clean.
+		_ = c.deleteMessage(ctx, t.ChatID, note)
+	}
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	switch {
+	case gen != n.gen:
+	case err != nil:
+		n.failed(ctx, err)
+	default:
+		n.succeeded()
+		n.access = "noDelete"
+		if tidy {
+			n.access = "ok"
+		}
 	}
 }
 

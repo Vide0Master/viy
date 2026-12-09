@@ -158,6 +158,12 @@ export function adminPlace(tab?: string, item?: string): { tab: AdminTab; item: 
   return { tab: found, item }
 }
 
+/** Which way a move between two admin addresses goes down the list of tabs: 1 to a lower one, -1 to a higher one, 0 within one. */
+export function tabDirection(from: string, to: string): -1 | 0 | 1 {
+  const at = (p: string) => adminTabs.findIndex((t) => t === p.split('/')[2])
+  return Math.sign(at(to) - at(from)) as -1 | 0 | 1
+}
+
 /** What is wrong, in the page's words: {a} is the agent, {d} the detail. */
 export const issueText = (template: string, { subject = '', detail = '' }: { subject?: string; detail?: string }) =>
   template.replace(/\{[ad]\}/g, (mark) => (mark === '{a}' ? subject : detail))

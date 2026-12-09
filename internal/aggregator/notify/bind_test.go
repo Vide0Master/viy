@@ -31,18 +31,22 @@ func withCode(t *testing.T) (*env, string) {
 }
 
 func (e *env) say(kind, text, extra string) {
-	e.tg.Push(fmt.Sprintf(`{%q:{"text":%q,"chat":{"id":-100,"title":"Home"}%s}}`, kind, text, extra))
+	e.tg.Push(fmt.Sprintf(`{%q:{"message_id":50,"text":%q,"chat":{"id":-100,"title":"Home"}%s}}`, kind, text, extra))
 	e.wait(3 * time.Second)
 }
 
 func TestBind(t *testing.T) {
 	e, code := withCode(t)
 	e.say("message", "/bind "+code, "")
-	if v := e.n.View(); v.Chat != "Home" || v.Code != "" || v.LastError != "" {
+	if v := e.n.View(); v.Chat != "Home" || v.Code != "" || v.LastError != "" || v.Access != "ok" {
 		t.Fatalf("%+v", v)
 	}
 	e.report(true, 10, 3)
 	e.sent("✅ Viy will report status changes here.")
+	// The command and the bot's own note are both taken away.
+	if got := e.tg.Deleted(); len(got) != 2 || got[0].ID != 50 || got[1].ID != 1 || got[1].Chat != -100 {
+		t.Fatalf("%+v", got)
+	}
 	if saved, _ := e.db.Telegram(ctx); saved.ChatID != -100 || saved.ThreadID != 0 {
 		t.Fatalf("%+v", saved)
 	}
@@ -51,6 +55,17 @@ func TestBind(t *testing.T) {
 	if e.tg.Calls("getUpdates") != polls {
 		t.Fatal("still reading messages")
 	}
+}
+
+// A bot that may not delete messages still binds; the page says what it lacks.
+func TestBindWithoutRightToDelete(t *testing.T) {
+	e, code := withCode(t)
+	e.tg.Fail("deleteMessage", `{"ok":false,"error_code":400,"description":"Bad Request: message can't be deleted"}`)
+	e.say("message", "/bind "+code, "")
+	if v := e.n.View(); v.Chat != "Home" || v.LastError != "" || v.Access != "noDelete" {
+		t.Fatalf("%+v", v)
+	}
+	e.sent("✅ Viy will report status changes here.")
 }
 
 func TestBindRefusals(t *testing.T) {

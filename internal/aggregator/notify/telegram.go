@@ -39,6 +39,7 @@ type update struct {
 }
 
 type message struct {
+	ID   int64  `json:"message_id"`
 	Text string `json:"text"`
 	Chat struct {
 		ID        int64  `json:"id"`
@@ -134,6 +135,10 @@ func (c client) sendMessage(ctx context.Context, chat, thread int64, text string
 	}
 	err := c.call(ctx, "sendMessage", params, &sent)
 	return sent.ID, err
+}
+
+func (c client) deleteMessage(ctx context.Context, chat, message int64) error {
+	return c.call(ctx, "deleteMessage", map[string]any{"chat_id": chat, "message_id": message}, nil)
 }
 
 func (c client) editMessage(ctx context.Context, chat, message int64, text string) error {
