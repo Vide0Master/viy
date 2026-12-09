@@ -50,8 +50,12 @@ func TestIncidentUpdateEditsAndEndSendsAnother(t *testing.T) {
 	e.check(e.db.AddUpdate(context.Background(), i.ID, db.Update{At: e.now.Unix(), Stage: "resolved", Text: "fixed"}))
 	e.wait(5e9)
 	sent := e.tg.Sent()
-	if len(sent) != 2 || !strings.Contains(sent[1].Text, "Lag") {
+	if len(sent) != 2 || !strings.Contains(sent[1].Text, "Lag") || sent[1].Reply != 1 {
 		t.Fatalf("sent %+v", sent)
+	}
+	// The first message now says it is over.
+	if ed := e.tg.Edited(); len(ed) != 2 || ed[1].ID != 1 || !strings.Contains(ed[1].Text, "✅") {
+		t.Fatalf("edited %+v", ed)
 	}
 	if !slices.Equal(e.tg.Unpinned(), []int64{1}) {
 		t.Fatalf("unpinned %v", e.tg.Unpinned())
@@ -82,8 +86,11 @@ func TestMaintenanceIsAnnouncedThenFinished(t *testing.T) {
 	}
 	e.check(e.db.FinishMaintenance(context.Background(), m.ID, e.now.Unix()))
 	e.wait(5e9)
-	if len(e.tg.Sent()) != 2 || len(e.tg.Unpinned()) != 1 {
+	if len(e.tg.Sent()) != 2 || e.tg.Sent()[1].Reply != 1 || len(e.tg.Unpinned()) != 1 {
 		t.Fatalf("sent %+v unpinned %v", e.tg.Sent(), e.tg.Unpinned())
+	}
+	if ed := e.tg.Edited(); len(ed) != 1 || !strings.Contains(ed[0].Text, "✅") {
+		t.Fatalf("edited %+v", ed)
 	}
 }
 
@@ -104,5 +111,14 @@ func TestNoticeSurvivesRestart(t *testing.T) {
 	e.wait(5e9)
 	if len(e.tg.Sent()) != 1 {
 		t.Fatalf("sent %+v", e.tg.Sent())
+	}
+}
+
+func TestUpdateWithoutTextHasNoDash(t *testing.T) {
+	e := bound(t)
+	e.incident("Lag", "")
+	e.wait(5e9)
+	if got := e.tg.Sent()[0].Text; strings.Contains(got, "—") {
+		t.Fatalf("%q", got)
 	}
 }

@@ -17,6 +17,7 @@ const Token = "123456:TEST-token_for_fake"
 type Sent struct {
 	Chat, Thread, ID int64
 	Text             string
+	Reply            int64 // the message this one answers
 }
 
 type hold struct{ entered, released chan struct{} }
@@ -123,6 +124,9 @@ func (f *Fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		ThreadID  int64  `json:"message_thread_id"`
 		Text      string `json:"text"`
 		Offset    int    `json:"offset"`
+		Reply     struct {
+			ID int64 `json:"message_id"`
+		} `json:"reply_parameters"`
 	}
 	data, _ := io.ReadAll(r.Body)
 	_ = json.Unmarshal(data, &in)
@@ -160,10 +164,10 @@ func (f *Fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 	case method == "sendMessage":
 		id := int64(len(f.sent) + 1)
-		f.sent = append(f.sent, Sent{in.ChatID, in.ThreadID, id, in.Text})
+		f.sent = append(f.sent, Sent{in.ChatID, in.ThreadID, id, in.Text, in.Reply.ID})
 		result = map[string]any{"message_id": id}
 	case method == "deleteMessage":
-		f.deleted = append(f.deleted, Sent{in.ChatID, 0, in.MessageID, ""})
+		f.deleted = append(f.deleted, Sent{in.ChatID, 0, in.MessageID, "", 0})
 	case method == "pinChatMessage":
 		f.pinned = append(f.pinned, in.MessageID)
 		f.updates = append(f.updates, map[string]any{"update_id": len(f.updates) + 1, "message": map[string]any{
@@ -172,7 +176,7 @@ func (f *Fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case method == "unpinChatMessage":
 		f.unpinned = append(f.unpinned, in.MessageID)
 	case method == "editMessageText":
-		f.edited = append(f.edited, Sent{in.ChatID, 0, in.MessageID, in.Text})
+		f.edited = append(f.edited, Sent{in.ChatID, 0, in.MessageID, in.Text, 0})
 	}
 	_ = json.NewEncoder(w).Encode(map[string]any{"ok": true, "result": result})
 }

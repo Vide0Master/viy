@@ -130,18 +130,22 @@ func (c client) getUpdates(ctx context.Context, offset int64) ([]update, error) 
 
 // sendMessage returns the ID the chat knows the message by.
 func (c client) sendMessage(ctx context.Context, chat, thread int64, text string) (int64, error) {
-	return c.send(ctx, chat, thread, text, "")
+	return c.send(ctx, chat, thread, text, "", 0)
 }
 
 // sendHTML is sendMessage for a text with tags: bold and times that show in the reader's own zone.
-func (c client) sendHTML(ctx context.Context, chat, thread int64, text string) (int64, error) {
-	return c.send(ctx, chat, thread, text, "HTML")
+// reply, when not 0, is the message this one answers.
+func (c client) sendHTML(ctx context.Context, chat, thread int64, text string, reply int64) (int64, error) {
+	return c.send(ctx, chat, thread, text, "HTML", reply)
 }
 
-func (c client) send(ctx context.Context, chat, thread int64, text, mode string) (int64, error) {
+func (c client) send(ctx context.Context, chat, thread int64, text, mode string, reply int64) (int64, error) {
 	params := map[string]any{"chat_id": chat, "text": text}
 	if mode != "" {
 		params["parse_mode"] = mode
+	}
+	if reply != 0 {
+		params["reply_parameters"] = map[string]any{"message_id": reply, "allow_sending_without_reply": true}
 	}
 	if thread != 0 {
 		params["message_thread_id"] = thread
