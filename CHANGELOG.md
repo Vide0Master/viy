@@ -5,6 +5,7 @@ Written by hand: what an owner of a running Viy would notice. Newest first.
 ## 0.2.7 — 2026-12-09
 
 - Telegram writes about incidents and maintenance: one message for each, pinned (the bot's note about the pin is deleted). Every update edits that message; when the incident is resolved or the maintenance is over, a new message says so and the old one is unpinned. Work not yet announced is not sent. The end message answers the first one, which is also rewritten to say it is over. A stage without text has no dash. Times in these messages show in the time zone and clock of whoever reads them. Pinning needs the right to pin in the chat; without it the message is still sent.
+- A Docker check can be picked by name: the agent tells the aggregator which containers it sees (stopped ones too, up to 500, refreshed every 30 seconds), and the target field offers those that contain what you type. Typing a name by hand still works. Agents need this version to show the list.
 - Times and dates follow the system: a 12-hour or a 24-hour clock, and for English the American or the European order of the date.
 
 ## 0.2.6 — 2026-12-09

@@ -146,6 +146,11 @@ func engine(t *testing.T, events chan string) *Docker {
 			_, _ = io.WriteString(w, `{"cpu_stats":{"cpu_usage":{"total_usage":300},"system_cpu_usage":2000,"online_cpus":2},
 				"precpu_stats":{"cpu_usage":{"total_usage":100},"system_cpu_usage":1000},
 				"memory_stats":{"usage":5000,"stats":{"inactive_file":1000}}}`)
+		case "/containers/json":
+			if r.URL.Query().Get("all") != "1" {
+				t.Error("stopped containers are named too")
+			}
+			_, _ = io.WriteString(w, `[{"Names":["/web"]},{"Names":["/api-1","/web/alias"]},{"Names":["/bad name"]},{"Names":["/gone"]}]`)
 		case "/events":
 			f := w.(http.Flusher)
 			f.Flush()
@@ -213,5 +218,13 @@ func TestDockerEventsPokeTheCheck(t *testing.T) {
 	<-done
 	if f.runs[1] != 2 || f.runs[2] != 1 {
 		t.Fatal(f.runs)
+	}
+}
+
+func TestDockerNames(t *testing.T) {
+	names, err := engine(t, nil).Names(context.Background())
+	// Sorted; what no check could name is left out; a link alias is not a container.
+	if err != nil || strings.Join(names, ",") != "api-1,gone,web" {
+		t.Fatal(names, err)
 	}
 }

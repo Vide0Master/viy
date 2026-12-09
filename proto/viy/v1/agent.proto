@@ -116,4 +116,6 @@ message SettingsState {
   Settings settings = 1;
   string error = 2;
   repeated string modules = 3;
+  // Names of the containers this agent sees, for the admin to pick from; empty without Docker.
+  repeated string containers = 4;
 }

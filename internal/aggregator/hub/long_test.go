@@ -16,7 +16,7 @@ func TestWhatAnAgentSaysIsCut(t *testing.T) {
 	h := greeting.GetHello()
 	h.Hostname, h.Os, h.Version = long, long, long
 	h.Modules = []string{long, "b", "c", "d", "e", "f", "g", "h", "i", "j"}
-	h.State = &viyv1.SettingsState{Error: long, Settings: &viyv1.Settings{Server: long, Fingerprint: long, DockerExclude: []string{long}}}
+	h.State = &viyv1.SettingsState{Error: long, Settings: &viyv1.Settings{Server: long, Fingerprint: long, DockerExclude: []string{long}}, Containers: append([]string{long}, make([]string, 600)...)}
 	send(t, s, greeting)
 	recv(t, s)
 	a := e.hub.Agents()[0]
@@ -24,6 +24,9 @@ func TestWhatAnAgentSaysIsCut(t *testing.T) {
 		if n := utf8.RuneCountInString(v); n > 500 || n == 0 {
 			t.Error(n)
 		}
+	}
+	if len(a.Containers) > 500 || utf8.RuneCountInString(a.Containers[0]) > 128 {
+		t.Error(len(a.Containers))
 	}
 	if len(a.Modules) > 8 {
 		t.Error(len(a.Modules))

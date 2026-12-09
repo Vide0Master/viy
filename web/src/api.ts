@@ -11,6 +11,7 @@ export type Agent = {
   Online: boolean
   LastSeen: string
   IP: string
+  Containers?: string[] // what the agent sees in Docker
   BlockedUntil: string // "0001…" when the key is not put aside
   Bound?: string // only in GET /api/agents
 }

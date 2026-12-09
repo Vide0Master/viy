@@ -55,6 +55,10 @@ func cutState(state *viyv1.SettingsState) {
 		return
 	}
 	state.Error, state.Modules = cut(state.Error, 500), cutModules(state.Modules)
+	state.Containers = state.Containers[:min(len(state.Containers), 500)]
+	for i := range state.Containers {
+		state.Containers[i] = cut(state.Containers[i], 128)
+	}
 	if s := state.Settings; s != nil {
 		s.Server, s.Fingerprint = cut(s.Server, 260), cut(s.Fingerprint, 100)
 		s.DockerExclude = s.DockerExclude[:min(len(s.DockerExclude), 100)]
