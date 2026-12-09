@@ -2,7 +2,8 @@ import {
   closestCenter, closestCorners, DndContext, pointerWithin, useDroppable, type CollisionDetection, type DragEndEvent, type DragOverEvent,
 } from '@dnd-kit/core'
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
+import { Tab } from './Layout'
 import { Link } from 'react-router'
 import { request, type Config, type Group, type LiveState, type Service, type Status } from './api'
 import { dragAccessibility, useDragItem, useDragSensors } from './Drag'
@@ -13,7 +14,7 @@ import { ServiceGlow, ServiceName } from './ServiceArt'
 import { flat, moveService, named, placeOf, reordered, type Shelf } from './rules'
 import { StatusBadge, statusName } from './StatusBadge'
 
-type Props = { language: Language; config: Config; live: LiveState; act: Act; reload: () => Promise<void>; onEdit: (s: Service) => void; onAdd: () => void }
+type Props = { top?: ReactNode; language: Language; config: Config; live: LiveState; act: Act; reload: () => Promise<void>; onEdit: (s: Service) => void; onAdd: () => void }
 
 const newGroup: Group = { id: 0, name: '', display: 'expanded', worseThan: 0 }
 const rows = 'divide-y divide-slate-200'
@@ -42,7 +43,7 @@ const below = ({ active, over }: DragOverEvent) => {
 }
 
 /** Groups as blocks with their services, all ordered by dragging. */
-export function ServicesTab({ language, config, live, act, reload, onEdit, onAdd }: Props) {
+export function ServicesTab({ top, language, config, live, act, reload, onEdit, onAdd }: Props) {
   const t = languages[language]
   const sensors = useDragSensors()
   const [draft, setDraft] = useState<Shelf[]>()
@@ -113,11 +114,11 @@ export function ServicesTab({ language, config, live, act, reload, onEdit, onAdd
   const loose = layout[0].ids
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap gap-2">
-        <button type="button" className="button" aria-expanded={open === 0} onClick={() => setOpen(open === 0 ? undefined : 0)}>+ {t.addGroup}</button>
-        <button type="button" className="button" onClick={onAdd}>+ {t.addService}</button>
-      </div>
+    <Tab title={t.tabs.services} action={<>
+      <button type="button" className="button-quiet" aria-expanded={open === 0} onClick={() => setOpen(open === 0 ? undefined : 0)}>{t.addGroup}</button>
+      <button type="button" className="button" onClick={onAdd}>{t.addService}</button>
+    </>}>
+      {top}
       {open === 0 && <div className={block}>{panel(newGroup)}</div>}
       {config.services.length === 0 && <p className="text-slate-500">{t.noServices}</p>}
       <DndContext sensors={sensors} collisionDetection={collide} accessibility={dragAccessibility(t)}
@@ -142,7 +143,7 @@ export function ServicesTab({ language, config, live, act, reload, onEdit, onAdd
           })}
         </SortableContext>
       </DndContext>
-    </div>
+    </Tab>
   )
 }
 

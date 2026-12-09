@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { AgentSettingsPanel } from './AgentSettings'
 import { NumberField, Segmented } from './Controls'
+import { Panel, Tab } from './Layout'
 import { GearIcon } from './Icons'
 import { errorCode, request, type Agent, type ErrorCode, type Service } from './api'
 import type { Strings } from './i18n'
@@ -45,8 +46,7 @@ export function Agents({ t, locale, version, agents, services, onChanged }: Prop
   }
 
   return (
-    <section className="flex flex-col gap-3">
-      <h2 className="text-lg font-semibold">{t.agents}</h2>
+    <Tab title={t.agents}>
       {agents.length === 0 && <p className="text-slate-500">{t.noAgents}</p>}
 
       {error && <p role="alert" className="text-red-700">{t.errors[error]}</p>}
@@ -95,16 +95,14 @@ export function Agents({ t, locale, version, agents, services, onChanged }: Prop
       {created ? (
         <NewKey t={t} name={created.name} config={created.config} onClose={() => setCreated(undefined)} />
       ) : (
-        <form onSubmit={add} className="flex flex-col gap-1">
-          <label htmlFor="agent-name" className="font-medium">{t.agentName}</label>
-          <div className="flex flex-wrap gap-2">
-            <input id="agent-name" name="name" className="input min-w-0 flex-1" required maxLength={64} pattern="[A-Za-z0-9._\-]+" />
+        <Panel title={t.addAgent} hint={t.nameHint}>
+          <form onSubmit={add} className="flex flex-wrap gap-2">
+            <input id="agent-name" name="name" aria-label={t.agentName} className="input min-w-0 flex-1" required maxLength={64} pattern="[A-Za-z0-9._\-]+" />
             <button className="button">{t.addAgent}</button>
-          </div>
-          <span className="text-sm text-slate-500">{t.nameHint}</span>
-        </form>
+          </form>
+        </Panel>
       )}
-    </section>
+    </Tab>
   )
 }
 
@@ -136,7 +134,7 @@ export function ConnectionSection({ t }: { t: Strings }) {
 
   return (
     <section className="flex flex-col gap-3">
-      <h2 className="text-lg font-semibold">{t.connection.title}</h2>
+      <h3 className="text-base font-semibold">{t.connection.title}</h3>
       {error && <p role="alert" className="text-red-700">{t.errors[error]}</p>}
       {connection && (
         <>

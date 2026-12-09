@@ -6,6 +6,7 @@ import { languages, type Language } from './i18n'
 import { named } from './rules'
 import { ServiceName } from './ServiceArt'
 import { choice, Window } from './Window'
+import { Tab } from './Layout'
 
 export function TagsSection({ language, tags, services, act, reload }:
   { language: Language; tags: Tag[]; services: Service[]; act: (action: () => Promise<unknown>) => unknown; reload: () => Promise<unknown> }) {
@@ -17,14 +18,10 @@ export function TagsSection({ language, tags, services, act, reload }:
     await reload()
   }
   return (
-    <section className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-lg font-semibold">{t.tabs.tags}</h2>
-        <button type="button" className="button" onClick={() => setOpen({})}>{t.tags.add}</button>
-      </div>
-      <p className="text-sm text-slate-500">{t.tags.hint}</p>
+    <Tab title={t.tabs.tags} hint={t.tags.hint} action={<button type="button" className="button" onClick={() => setOpen({})}>{t.tags.add}</button>}>
+      {tags.length > 0 && <ul className="card divide-y divide-slate-200">
       {tags.map((tag) => (
-        <div key={tag.id} className="card flex flex-wrap items-center gap-x-2 gap-y-1 px-4 py-2 text-sm">
+        <li key={tag.id} className="flex flex-wrap items-center gap-x-2 gap-y-1 px-4 py-2.5 text-sm">
           <h3 className="min-w-0 flex-1 text-base font-semibold break-words">{tag.name}</h3>
           <span className="text-slate-500">{t.tags.count}: {tag.services.length}</span>
           <button type="button" className="shrink-0 cursor-pointer rounded-full p-1.5 text-slate-500 transition hover:bg-slate-500/15 hover:text-accent-ink"
@@ -33,8 +30,9 @@ export function TagsSection({ language, tags, services, act, reload }:
           </button>
           <ConfirmButton t={t} label={t.remove} question={t.tags.remove} onYes={() => void act(() => request('DELETE', `/api/tags/${tag.id}`))}
             icon={<IconTrash aria-hidden="true" className="size-4.5" />} />
-        </div>
+        </li>
       ))}
+      </ul>}
       {open && (
         <Window t={t} title={open.of ? t.incidents.edit : t.tags.add} send={send} onClose={() => setOpen(undefined)}>
           <label className="flex flex-col gap-1">{t.incidents.name}<input name="name" className="input" maxLength={40} defaultValue={open.of?.name} /></label>
@@ -51,6 +49,6 @@ export function TagsSection({ language, tags, services, act, reload }:
           </fieldset>
         </Window>
       )}
-    </section>
+    </Tab>
   )
 }

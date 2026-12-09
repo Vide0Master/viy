@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { ApiError, errorCode, request, type Agent, type Check, type CheckState, type Config, type ErrorCode, type Override, type Service } from './api'
 import { CheckFields } from './CheckFields'
 import { Segmented } from './Controls'
 import { ChevronIcon } from './Icons'
 import { ConfirmButton } from './Groups'
+import { Actions, Modal } from './Modal'
 import { languages, type Language } from './i18n'
 import { ImageField } from './ImageField'
 import { LocalizedInput } from './LocalizedInput'
@@ -39,9 +40,6 @@ export function ServicePanel({ language, service, config, agents, live, onClose,
   const [tab, setTab] = useState<ReturnType<typeof tabOf>>(service.id ? 'checks' : 'look')
   // One check is open at a time; a lone one needs no opening.
   const [shown, setShown] = useState(service.checks.length === 1 ? 0 : -1)
-  useEffect(() => {
-    if (!dialog.current?.open) dialog.current?.showModal()
-  }, [])
 
   const set = (change: Partial<Service>) => {
     setError(undefined)
@@ -123,19 +121,18 @@ export function ServicePanel({ language, service, config, agents, live, onClose,
   }
 
   return (
-    <dialog ref={dialog} onClose={onClose} onCancel={(e) => { e.preventDefault(); close() }} aria-label={t.settings}
-      className="glass fixed inset-0 m-auto h-[min(46rem,calc(100dvh-2rem))] max-h-none w-[calc(100%-2rem)] max-w-2xl flex-col overflow-hidden rounded-3xl bg-card/85 p-0 text-slate-800 backdrop:bg-slate-900/40 open:flex max-sm:h-dvh max-sm:w-full max-sm:max-w-none max-sm:rounded-none">
-      <form onSubmit={save} noValidate className="flex min-h-0 flex-1 flex-col">
-        <div className="flex flex-col gap-3 border-b border-slate-200 p-4 sm:px-5">
-          <div className="flex items-center gap-2">
-            <h2 className="min-w-0 flex-1 text-lg font-semibold break-words">{stored ? <ServiceName service={stored}>{named(stored, language)}</ServiceName> : t.newService}</h2>
-            <button type="button" className="button-quiet" aria-label={t.close} onClick={close}>✕</button>
-          </div>
-          <Segmented label={t.settings} value={tab} onChange={setTab}
-            options={[['checks', tabName('checks')], ['look', tabName('look')], ['visitors', tabName('visitors')]]} />
-        </div>
-
-        <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4 sm:px-5">
+    <Modal ref={dialog} t={t} size="lg" tall label={t.settings} onCancel={close} onSubmit={save}
+      title={stored ? <ServiceName service={stored}>{named(stored, language)}</ServiceName> : t.newService}
+      sub={<Segmented label={t.settings} value={tab} onChange={setTab}
+        options={[['checks', tabName('checks')], ['look', tabName('look')], ['visitors', tabName('visitors')]]} />}
+      footer={(
+        <Actions error={error && t.errors[error.code]}
+          aside={draft.id !== 0 && <ConfirmButton t={t} label={t.remove} question={t.removeService} onYes={() => void send(() => request('DELETE', `/api/services/${draft.id}`))} />}>
+          <button type="button" className="button-quiet" onClick={close}>{t.cancel}</button>
+          {dirty && <button className="button" disabled={busy}>{t.save}</button>}
+        </Actions>
+      )}>
+        <>
           {tab === 'look' && (
             <>
               <div data-changed={changed('name') || changed('translations')} className="flex flex-col gap-1">
@@ -251,21 +248,7 @@ export function ServicePanel({ language, service, config, agents, live, onClose,
               </div>
             </>
           )}
-        </div>
-
-        <div className="flex flex-col gap-2 border-t border-slate-200 p-4 sm:px-5">
-          {error && <p role="alert" className="text-red-700">{t.errors[error.code]}</p>}
-          <div className="flex flex-wrap items-center justify-end gap-2 [&_button]:px-5 [&_button]:py-2 [&_button]:text-base [&_button]:font-medium">
-            {draft.id !== 0 && (
-              <span className="mr-auto">
-                <ConfirmButton t={t} label={t.remove} question={t.removeService} onYes={() => void send(() => request('DELETE', `/api/services/${draft.id}`))} />
-              </span>
-            )}
-            <button type="button" className="button-quiet" onClick={close}>{t.cancel}</button>
-            {dirty && <button className="button" disabled={busy}>{t.save}</button>}
-          </div>
-        </div>
-      </form>
-    </dialog>
+        </>
+    </Modal>
   )
 }

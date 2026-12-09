@@ -228,7 +228,7 @@ export function HistorySection({ language }: { language: Language }) {
   }
   return (
     <section className="flex flex-col gap-3">
-      <h2 className="text-lg font-semibold">{t.history.title}</h2>
+      <h3 className="text-base font-semibold">{t.history.title}</h3>
       {error && <p role="alert" className="text-red-700">{t.errors[error]}</p>}
       {settings && (
         <form onSubmit={save} noValidate className="flex flex-wrap items-end gap-3">

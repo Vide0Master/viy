@@ -8,6 +8,7 @@ import { duration, fromLocalInput, named, spread, toggleTag } from './rules'
 import { ServiceChips, ServiceName } from './ServiceArt'
 import { statusName } from './StatusBadge'
 import { choice, Window } from './Window'
+import { Tab } from './Layout'
 
 type Incident = AdminIncidents['incidents'][number]
 type Tab = 'incidents' | 'maintenance' | 'templates'
@@ -464,12 +465,9 @@ export function IncidentsSection({ language, services, statuses, tags }: PickerP
   } as const
   const forms = { language, services, statuses, tags, send, onClose: () => setOpen(undefined), templates: data?.templates ?? [] }
   return (
-    <section className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <Segmented label={t.incidents.title} value={tab} onChange={setTab}
-          options={[['incidents', t.incidents.title], ['maintenance', t.incidents.maintenance], ['templates', t.incidents.templates]]} />
-        <button type="button" className="button" onClick={() => setOpen(add[tab][1])}>{add[tab][0]}</button>
-      </div>
+    <Tab title={t.tabs.incidents} action={<button type="button" className="button" onClick={() => setOpen(add[tab][1])}>{add[tab][0]}</button>}>
+      <Segmented label={t.incidents.title} value={tab} onChange={setTab}
+        options={[['incidents', t.incidents.title], ['maintenance', t.incidents.maintenance], ['templates', t.incidents.templates]]} />
       {error && <p role="alert" className="text-red-700">{error}</p>}
       {data && tab === 'incidents' && (
         <>
@@ -508,6 +506,6 @@ export function IncidentsSection({ language, services, statuses, tags }: PickerP
       )}
       {open?.kind === 'maintenance' && <MaintenanceWindow {...forms} of={open.of} />}
       {open?.kind === 'template' && <TemplateWindow {...forms} of={open.of} />}
-    </section>
+    </Tab>
   )
 }

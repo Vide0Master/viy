@@ -2,6 +2,12 @@
 
 Written by hand: what an owner of a running Viy would notice. Newest first.
 
+## 0.2.5 — 2026-12-09
+
+- One look for the admin panel: every tab has a title, a line of help and its main action at the top right; settings are cards with a title.
+- Every row of switches (sub-tabs, periods, formats) has the sliding highlight of the side panel.
+- All popups are alike: a card over a dimmed page with a title, a close button, a scrolling body and buttons at the bottom right. Choosing a file, the cropping of a picture, the settings of a service and the subscription of a visitor are popups too; choosing a file no longer takes the whole screen.
+
 ## 0.2.4 — 2026-12-09
 
 - Tags: the administrator's own words for sets of services, on a new tab. In incidents, maintenance and templates a tag picks its services at once; a template keeps the tag itself.

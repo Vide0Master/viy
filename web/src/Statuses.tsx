@@ -1,4 +1,5 @@
 import { ColorField, NumberField } from './Controls'
+import { Tab } from './Layout'
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { ApiError, errorCode, request, type Effect, type ErrorCode, type Kind, type Status } from './api'
 import { SortableList, useDragItem } from './Drag'
@@ -46,9 +47,8 @@ export function Statuses({ language, statuses, act, onSaved }: Props) {
   const nodata = statuses.find((s) => s.builtin === 'nodata')
 
   return (
-    <section className="flex flex-col gap-3">
-      <h2 className="text-lg font-semibold">{t.statuses}</h2>
-      <p className="text-sm text-slate-500">{t.statusHint}</p>
+    <Tab title={t.statuses} hint={t.statusHint}
+      action={open !== 0 && <button type="button" className="button" onClick={() => setOpen(0)}>{t.addStatus}</button>}>
       <SortableList t={t} ids={ranked} className="card divide-y divide-slate-200"
         onOrder={(ids) => act(() => request('POST', '/api/order/statuses', { ids }))}>
         {(ids) => (
@@ -61,8 +61,8 @@ export function Statuses({ language, statuses, act, onSaved }: Props) {
           </>
         )}
       </SortableList>
-      {open === 0 ? editor(newStatus) : <button className="button-quiet self-start" onClick={() => setOpen(0)}>{t.addStatus}</button>}
-    </section>
+      {open === 0 && editor(newStatus)}
+    </Tab>
   )
 }
 

@@ -48,7 +48,7 @@ export function Notifications({ language }: { language: Language }) {
   if (!view) return null
   return (
     <section className="flex flex-col gap-3">
-      <h2 className="text-lg font-semibold">{a.title}</h2>
+      <h3 className="text-base font-semibold">{a.title}</h3>
       {error && <p role="alert" className="text-red-700">{t.errors[error]}</p>}
       {view.lastError && (
         <p role="alert" className="rounded-xl border border-orange-300 bg-orange-50 px-4 py-2 break-words">
@@ -151,8 +151,8 @@ export function PushSection({ language }: { language: Language }) {
     }
   }
   return (
-    <section className="card flex flex-col gap-2 p-4">
-      <h2 className="text-lg font-semibold">{t.push.title}</h2>
+    <section className="flex flex-col gap-3">
+      <h3 className="text-base font-semibold">{t.push.title}</h3>
       <label className="flex items-center gap-2 text-sm font-medium">
         <input type="checkbox" disabled={enabled === undefined} checked={!!enabled} onChange={(e) => void save(e.target.checked)} />
         {t.push.enable}

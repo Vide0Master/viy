@@ -3,7 +3,9 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'rea
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router'
 import { ApiError, errorCode, request, type ErrorCode } from './api'
-import { languages, type Language } from './i18n'
+import { languages, type Language, type Strings } from './i18n'
+import { leave } from './leave'
+import { Actions, Modal } from './Modal'
 import { canPush, currentPush, needsHomeScreen, newPush } from './push'
 
 /** Where a visitor asked to have their address kept; it never leaves this browser except to subscribe. */
@@ -12,22 +14,10 @@ const remembered = 'viy.email'
 /** What may be followed with: by mail, and with the key browsers subscribe with. */
 export type Ways = { mail: boolean; push?: string }
 
-function Popup({ title, close, onClose, children }: { title: string; close: string; onClose: () => void; children: ReactNode }) {
+function Popup({ t, title, onClose, onSubmit, footer, children }: { t: Strings; title: string; onClose: () => void; onSubmit?: (e: FormEvent<HTMLFormElement>) => void; footer?: ReactNode; children: ReactNode }) {
   const dialog = useRef<HTMLDialogElement>(null)
-  useEffect(() => { if (!dialog.current!.open) dialog.current!.showModal() }, [])
-  return createPortal(
-    <dialog ref={dialog} aria-label={title} onClose={onClose}
-      className="card m-auto w-[min(24rem,calc(100%-2rem))] border-0 p-5 text-inherit backdrop:bg-black/50">
-      <div className="flex flex-col gap-3 text-sm">
-        <div className="flex items-start gap-3">
-          <h2 className="min-w-0 flex-1 text-lg font-semibold break-words">{title}</h2>
-          <button type="button" className="button-quiet" aria-label={close} onClick={onClose}>✕</button>
-        </div>
-        {children}
-      </div>
-    </dialog>,
-    document.body,
-  )
+  const close = () => void leave(dialog.current).then(onClose)
+  return <Modal ref={dialog} t={t} size="sm" label={title} title={title} onCancel={close} onSubmit={onSubmit} footer={footer}>{children}</Modal>
 }
 
 /** Asks to hear of one incident or maintenance. */
@@ -127,26 +117,23 @@ export function Follow({ kind, id, ways, language }: { kind: 'incident' | 'maint
       )}
       {error && !popup && <p role="alert" className="w-full text-red-700">{error}</p>}
       {popup === 'mail' && (
-        <Popup title={w.mailTitle} close={t.files.done} onClose={close}>
-          <form onSubmit={submit} noValidate className="flex flex-col gap-3">
-            <input className="input" name="email" type="email" autoComplete="email" aria-label={t.email} placeholder={t.email}
-              defaultValue={localStorage.getItem(remembered) ?? ''} />
-            <label className="flex items-center gap-2"><input type="checkbox" name="remember" defaultChecked={!!localStorage.getItem(remembered)} />{w.remember}</label>
-            <p className="text-slate-500">{w.mailUse}</p>
-            {error && <p role="alert" className="text-red-700">{error}</p>}
-            <button className="button self-start" disabled={busy}>{w.send}</button>
-          </form>
+        <Popup t={t} title={w.mailTitle} onClose={close} onSubmit={submit}
+          footer={<Actions error={error}><button type="button" className="button-quiet" onClick={close}>{t.cancel}</button><button className="button" disabled={busy}>{w.send}</button></Actions>}>
+          <input className="input" name="email" type="email" autoComplete="email" aria-label={t.email} placeholder={t.email}
+            defaultValue={localStorage.getItem(remembered) ?? ''} />
+          <label className="flex items-center gap-2"><input type="checkbox" name="remember" defaultChecked={!!localStorage.getItem(remembered)} />{w.remember}</label>
+          <p className="text-slate-500">{w.mailUse}</p>
         </Popup>
       )}
       {popup === 'allow' && (
-        <Popup title={w.pushTitle} close={t.files.done} onClose={close}>
+        <Popup t={t} title={w.pushTitle} onClose={close}
+          footer={<Actions error={error}><button type="button" className="button-quiet" onClick={close}>{t.cancel}</button><button type="button" className="button" disabled={busy} onClick={() => void allow()}>{w.allow}</button></Actions>}>
           <p>{w.pushUse}</p>
-          {error && <p role="alert" className="text-red-700">{error}</p>}
-          <button type="button" className="button self-start" disabled={busy} onClick={() => void allow()}>{w.allow}</button>
         </Popup>
       )}
       {(popup === 'blocked' || popup === 'ios') && (
-        <Popup title={w.pushTitle} close={t.files.done} onClose={close}>
+        <Popup t={t} title={w.pushTitle} onClose={close}
+          footer={<Actions><button type="button" className="button" onClick={close}>{t.files.done}</button></Actions>}>
           <p>{popup === 'ios' ? w.ios : w.blocked}</p>
         </Popup>
       )}

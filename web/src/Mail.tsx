@@ -70,7 +70,7 @@ export function MailSection({ language }: { language: Language }) {
 
   return (
     <section className="flex flex-col gap-3">
-      <h2 className="text-lg font-semibold">{m.title}</h2>
+      <h3 className="text-base font-semibold">{m.title}</h3>
       <p className="text-sm text-slate-500">{m.intro}</p>
       <form onSubmit={save} noValidate className="flex flex-col gap-3">
         {text('from', m.from, 'viy@example.com')}

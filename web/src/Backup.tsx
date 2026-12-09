@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { ApiError, errorCode, request } from './api'
 import { FileDialog } from './FileDialog'
+import { Actions } from './Modal'
 import { languages, type Language } from './i18n'
 
 /** The configuration as a file, out and back in. */
@@ -42,22 +43,24 @@ export function BackupSection({ language, onRestored }: { language: Language; on
 
   return (
     <section className="flex flex-col gap-3">
-      <h2 className="text-lg font-semibold">{b.title}</h2>
+      <h3 className="text-base font-semibold">{b.title}</h3>
       <p className="text-sm text-slate-500">{b.intro}</p>
       <a className="button-quiet self-start" href="/api/config/export" download>{b.download}</a>
       <p className="text-sm">{b.restore}</p>
       <button type="button" className="button-quiet self-start" onClick={() => { setResult(undefined); setError(undefined); setOpen(true) }}>{b.choose}</button>
-      <FileDialog title={b.choose} closeLabel={t.close} hint={t.files.drop} or={t.files.or} accept=".json,application/json"
-        open={open} onClose={() => { if (!busy) drop() }} onFile={(f) => { if (!busy) setChosen(f) }}>
+      <FileDialog t={t} title={b.choose} hint={t.files.drop} or={t.files.or} accept=".json,application/json"
+        open={open} onClose={() => { if (!busy) drop() }}
+        footer={chosen && (
+          <Actions error={error}>
+            <button type="button" className="button-quiet" disabled={busy} onClick={() => setChosen(undefined)}>{t.cancel}</button>
+            <button type="button" className="button-danger" disabled={busy} onClick={() => void restore(chosen)}>{b.yes}</button>
+          </Actions>
+        )} onFile={(f) => { if (!busy) setChosen(f) }}>
         {chosen && (
-          <div className="card flex flex-col gap-3 p-5">
+          <>
             <strong className="break-all">{chosen.name}</strong>
-            <p className="text-sm">{b.ask}</p>
-            <div className="flex flex-wrap gap-2">
-              <button type="button" className="button-danger" disabled={busy} onClick={() => void restore(chosen)}>{b.yes}</button>
-              <button type="button" className="button-quiet" disabled={busy} onClick={() => setChosen(undefined)}>{t.cancel}</button>
-            </div>
-          </div>
+            <p>{b.ask}</p>
+          </>
         )}
       </FileDialog>
       {result && <p role="status" className="text-sm text-green-700">{result}</p>}

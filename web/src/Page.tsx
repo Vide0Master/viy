@@ -1,5 +1,7 @@
 import { IconArrowDown, IconHistory } from '@tabler/icons-react'
-import { useCallback, useEffect, useState, useLayoutEffect, useRef } from 'react'
+import { useCallback, useEffect, useState } from 'react'
+import { markClass, useMark } from './Controls'
+import { Tab } from './Layout'
 import { Link, Navigate, NavLink, useParams, useLocation } from 'react-router'
 import { Agents, ConnectionSection } from './Agents'
 import { IssuesSection } from './Issues'
@@ -141,28 +143,11 @@ const tabClass = ({ isActive }: { isActive: boolean }) =>
 /** The tabs of the panel. The highlight is a layer of its own under the words, so only it travels. */
 function TabNav({ language, issues }: { language: Language; issues: number }) {
   const t = languages[language]
-  const nav = useRef<HTMLElement>(null)
-  const mark = useRef<HTMLSpanElement>(null)
   const { pathname } = useLocation()
-  useLayoutEffect(() => {
-    const put = () => {
-      const chosen = nav.current!.querySelector<HTMLElement>('[aria-current="page"]')
-      const m = mark.current!
-      m.hidden = !chosen
-      if (!chosen) return
-      Object.assign(m.style, { translate: `${chosen.offsetLeft}px ${chosen.offsetTop}px`, width: `${chosen.offsetWidth}px`, height: `${chosen.offsetHeight}px` })
-      // It appears where it belongs, and only later moves.
-      void m.offsetWidth
-      m.dataset.placed = ''
-    }
-    put()
-    const resized = new ResizeObserver(put)
-    resized.observe(nav.current!)
-    return () => resized.disconnect()
-  }, [pathname, language, issues])
+  const { box: nav, mark } = useMark<HTMLElement>('[aria-current="page"]', [pathname, language, issues])
   return (
     <nav ref={nav} aria-label={t.sections} className="glass relative flex flex-wrap gap-1 rounded-3xl p-1.5 md:sticky md:top-24 md:w-48 md:flex-none md:flex-col">
-      <span ref={mark} aria-hidden="true" className="tab-mark absolute top-0 left-0 rounded-full bg-accent shadow-sm" />
+      <span ref={mark} aria-hidden="true" className={markClass} />
       {adminTabs.map((tab) => <NavLink key={tab} to={`/admin/${tab}`} className={tabClass}>{t.tabs[tab]}
         {tab === 'issues' && issues > 0 && <span className="ml-2 inline-block min-w-5 rounded-full bg-orange-600 px-1.5 text-center text-xs text-white">{issues}</span>}
       </NavLink>)}
@@ -246,14 +231,13 @@ export function AdminView({ language, version, onSessionLost, look, onLookSaved 
       <TabNav language={language} issues={held?.issues.length ?? 0} />
       <div className="admin-content flex min-w-0 flex-1 flex-col gap-6">
         {offline && <p role="alert" className="rounded-xl border border-orange-300 bg-orange-50 px-4 py-2">{t.stale}</p>}
-        {place.tab === 'services' && !place.item && config.services.length > 0 && <BannerBar banner={live.banner} language={language} />}
         {error && <p role="alert" className="text-red-700">{t.errors[error]}</p>}
 
         {place.tab === 'services' && (place.item
           ? <ServiceHistoryPage key={place.item} id={place.item} language={language} onSessionLost={onSessionLost}
               service={config.services.find((s) => String(s.id) === place.item)}
               status={config.statuses.find((x) => x.id === live.services.find((s) => String(s.id) === place.item)?.full) ?? config.statuses.find((x) => x.builtin === 'nodata')} />
-          : <ServicesTab language={language} config={config} live={live} act={act} reload={reload} onEdit={setEditing}
+          : <ServicesTab top={config.services.length > 0 && <BannerBar banner={live.banner} language={language} />} language={language} config={config} live={live} act={act} reload={reload} onEdit={setEditing}
               onAdd={() => setEditing({ id: 0, name: '', group: 0, rule: 'all', view: 'history', checks: [newCheck(agents[0]?.Name)] })} />)}
         {place.tab === 'incidents' && <IncidentsSection language={language} services={config.services} statuses={config.statuses} tags={config.tags} />}
         {place.tab === 'tags' && <TagsSection language={language} tags={config.tags} services={config.services} act={act} reload={reload} />}
@@ -265,22 +249,22 @@ export function AdminView({ language, version, onSessionLost, look, onLookSaved 
           ? <IssuesSection language={language} data={held} onSaved={() => setRound((n) => n + 1)} />
           : <p>{t.loading}</p>)}
         {place.tab === 'notifications' && (
-          <div className="panels flex flex-col gap-4">
+          <Tab title={t.tabs.notifications}><div className="panels flex flex-col gap-4">
             <Notifications language={language} />
             <MailSection language={language} />
             <PushSection language={language} />
-          </div>
+          </div></Tab>
         )}
         {place.tab === 'appearance' && (look
-          ? <div className="panels"><AppearanceSection language={language} look={look} onSaved={onLookSaved} /></div>
+          ? <Tab title={t.tabs.appearance}><div className="panels"><AppearanceSection language={language} look={look} onSaved={onLookSaved} /></div></Tab>
           : <p>{t.loading}</p>)}
         {place.tab === 'settings' && (
-          <div className="panels flex flex-col gap-4">
+          <Tab title={t.tabs.settings}><div className="panels flex flex-col gap-4">
             <HistorySection language={language} />
             <ConnectionSection t={t} />
             <BackupSection language={language} onRestored={() => { void reload(); void onLookSaved() }} />
             <VersionSection language={language} version={version} />
-          </div>
+          </div></Tab>
         )}
       </div>
 
