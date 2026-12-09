@@ -3,6 +3,7 @@ import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { errorCode, request, type ErrorCode, type IssueKind, type Issues, type Limits } from './api'
 import { NumberField } from './Controls'
+import { Panel, Tab } from './Layout'
 import { languages, type Language } from './i18n'
 import { bySeverity, issueText, severity, type Severity } from './rules'
 
@@ -19,9 +20,8 @@ export function IssuesSection({ language, data, onSaved }: { language: Language;
   const t = languages[language]
   const w = t.issues
   return (
-    <div className="flex flex-col gap-4">
-      <section className="flex flex-col gap-3">
-        <h2 className="text-lg font-semibold">{t.tabs.issues}</h2>
+    <Tab title={t.tabs.issues}>
+      <div className="flex flex-col gap-3">
         {data.issues.length === 0 && <p className="text-slate-500">{w.none}</p>}
         {data.issues.length > 0 && (
           <ul className="card divide-y divide-slate-200">
@@ -46,9 +46,9 @@ export function IssuesSection({ language, data, onSaved }: { language: Language;
           </ul>
         )}
         <p className="text-sm text-slate-500">{w.telegramHint}</p>
-      </section>
+      </div>
       <LimitsForm language={language} start={data.limits} onSaved={onSaved} />
-    </div>
+    </Tab>
   )
 }
 
@@ -79,16 +79,14 @@ function LimitsForm({ language, start, onSaved }: { language: Language; start: L
   )
 
   return (
-    <section className="card flex flex-col gap-3 p-4">
-      <h2 className="text-lg font-semibold">{w.warnAt}</h2>
+    <Panel title={w.warnAt} hint={w.warnHint}>
       <form onSubmit={save} noValidate className="flex flex-wrap items-end gap-3">
         {field('disk')}
         {field('memory')}
         {field('cpu')}
         <button className="button">{saved ? t.history.saved : t.save}</button>
       </form>
-      <span className="text-sm text-slate-500">{w.warnHint}</span>
       {error && <p role="alert" className="text-red-700">{t.errors[error]}</p>}
-    </section>
+    </Panel>
   )
 }

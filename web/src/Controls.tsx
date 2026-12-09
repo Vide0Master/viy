@@ -1,14 +1,42 @@
-import { useId, useRef, useState, type InputHTMLAttributes } from 'react'
+import { useId, useLayoutEffect, useRef, useState, type InputHTMLAttributes } from 'react'
 import { fromLocalInput, hexToHsl, hslToHex, monthDays, toLocalInput } from './rules'
+
+/** The highlight of the chosen item: a layer of its own under the words, so only it travels. Put `mark` inside `box`, which must be positioned. */
+export function useMark<E extends HTMLElement>(chosen: string, deps: unknown[]) {
+  const box = useRef<E>(null)
+  const mark = useRef<HTMLSpanElement>(null)
+  useLayoutEffect(() => {
+    const put = () => {
+      const on = box.current!.querySelector<HTMLElement>(chosen)
+      const m = mark.current!
+      m.hidden = !on
+      if (!on) return
+      Object.assign(m.style, { translate: `${on.offsetLeft}px ${on.offsetTop}px`, width: `${on.offsetWidth}px`, height: `${on.offsetHeight}px` })
+      // It appears where it belongs, and only later moves.
+      void m.offsetWidth
+      m.dataset.placed = ''
+    }
+    put()
+    const resized = new ResizeObserver(put)
+    resized.observe(box.current!)
+    return () => resized.disconnect()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chosen, ...deps])
+  return { box, mark }
+}
+
+export const markClass = 'tab-mark absolute top-0 left-0 rounded-full bg-accent shadow-sm'
 
 /** A choice of a few, all in sight. */
 export function Segmented<T extends string>({ label, value, options, onChange }:
   { label: string; value: T; options: [T, string][]; onChange: (v: T) => void }) {
+  const { box, mark } = useMark<HTMLDivElement>('[aria-pressed="true"]', [value, options.length])
   return (
-    <div role="group" aria-label={label} className="inline-flex max-w-full flex-wrap self-start rounded-3xl bg-slate-500/12 p-0.5">
+    <div ref={box} role="group" aria-label={label} className="relative inline-flex max-w-full flex-wrap gap-1 self-start rounded-3xl bg-slate-500/12 p-1">
+      <span ref={mark} aria-hidden="true" className={markClass} />
       {options.map(([v, text]) => (
         <button key={v} type="button" aria-pressed={v === value} onClick={() => onChange(v)}
-          className="cursor-pointer rounded-3xl px-3.5 py-1.5 text-sm transition aria-pressed:bg-card aria-pressed:font-semibold aria-pressed:shadow aria-pressed:ring-1 aria-pressed:ring-slate-300">{text}</button>
+          className="relative cursor-pointer rounded-full px-3.5 py-1.5 text-sm font-medium whitespace-nowrap transition hover:bg-slate-500/10 aria-pressed:text-on-accent aria-pressed:hover:bg-transparent">{text}</button>
       ))}
     </div>
   )

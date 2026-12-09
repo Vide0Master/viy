@@ -80,7 +80,7 @@ export function VersionSection({ language, version }: { language: Language; vers
 
   return (
     <section className="flex flex-col gap-3">
-      <h2 className="text-lg font-semibold">{v.title}</h2>
+      <h3 className="text-base font-semibold">{v.title}</h3>
       <p className="break-all">Viy {version}</p>
       {build ? <Check language={language} build={build} /> : <p className="text-sm text-slate-500">{v.localHint}.</p>}
       <details onToggle={(e) => openHistory(e.currentTarget.open)}>

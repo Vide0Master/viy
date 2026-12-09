@@ -36,7 +36,6 @@ export function AppearanceSection({ language, look, onSaved }: Props) {
 
   return (
     <section className="flex flex-col gap-4">
-      <h2 className="text-lg font-semibold">{t.tabs.appearance}</h2>
       <form onSubmit={save} noValidate className="flex flex-col gap-3 text-sm">
         <label className="flex flex-col gap-1">
           {a.title}

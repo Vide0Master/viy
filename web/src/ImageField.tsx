@@ -5,6 +5,7 @@ import 'react-easy-crop/react-easy-crop.css'
 import { errorCode, imageUrl, request, type ErrorCode, type ImageKind } from './api'
 import { Segmented } from './Controls'
 import { FileDialog } from './FileDialog'
+import { Actions } from './Modal'
 import { ConfirmButton } from './Groups'
 import { languages, type Language } from './i18n'
 import { outputSize } from './rules'
@@ -95,7 +96,13 @@ export function ImageField({ language, kind, label, version, aspects, longest, o
         <button type="button" className="button-quiet" onClick={() => { setError(undefined); setAspect(aspects[0]); setOpen(true) }}>{a.choose}</button>
         {version && <ConfirmButton t={t} label={t.remove} question={a.removeImage} onYes={() => void send(() => request('DELETE', `/api/brand/${kind}`))} />}
       </div>
-      <FileDialog title={label} closeLabel={t.close} hint={t.files.drop} or={t.files.or} accept="image/*" open={open} onClose={close} onFile={choose}>
+      <FileDialog t={t} title={label} hint={t.files.drop} or={t.files.or} accept="image/*" open={open} onClose={close} onFile={choose}
+        footer={file && (
+          <Actions error={error ? (error === 'picture' ? a.badPicture : t.errors[error]) : undefined}>
+            <button type="button" className="button-quiet" disabled={busy} onClick={() => choose(undefined)}>{t.cancel}</button>
+            <button type="button" className="button" disabled={busy || !area} onClick={save}>{t.save}</button>
+          </Actions>
+        )}>
         {file && (
           <>
             <div ref={box} className="relative min-h-40 flex-1 overflow-hidden rounded-3xl bg-slate-900">
@@ -113,11 +120,6 @@ export function ImageField({ language, kind, label, version, aspects, longest, o
                 <Segmented label={a.frame} value={String(aspect)} options={aspects.map((x) => [String(x), `${x}:1`])} onChange={(x) => setAspect(Number(x))} />
               </div>
             )}
-            {problem}
-            <div className="flex flex-wrap gap-2">
-              <button type="button" className="button" disabled={busy || !area} onClick={save}>{t.save}</button>
-              <button type="button" className="button-quiet" disabled={busy} onClick={() => choose(undefined)}>{t.cancel}</button>
-            </div>
           </>
         )}
       </FileDialog>
