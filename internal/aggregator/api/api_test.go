@@ -200,6 +200,23 @@ func TestDeleteRevokes(t *testing.T) {
 	e.expect(t, "DELETE", "/api/agents/alpha", "", 404, `"not_found"`)
 }
 
+func TestRenameKeepsTheKey(t *testing.T) {
+	e := setup(t)
+	e.register(t)
+	token, _ := e.createAgent(t, "alpha")
+	e.expect(t, "PUT", "/api/agents/alpha/name", `{"name":"beta"}`, 204, "")
+	if name, ok, _ := e.db.LookupToken(context.Background(), token); !ok || name != "beta" {
+		t.Fatal(name, ok)
+	}
+	if got := e.hub.Agents(); len(got) != 1 || got[0].Name != "beta" {
+		t.Fatal(got)
+	}
+	e.createAgent(t, "gamma")
+	e.expect(t, "PUT", "/api/agents/beta/name", `{"name":"GAMMA"}`, 409, `"exists"`)
+	e.expect(t, "PUT", "/api/agents/beta/name", `{"name":"a b"}`, 400, `"bad_name"`)
+	e.expect(t, "PUT", "/api/agents/nobody/name", `{"name":"x"}`, 404, `"not_found"`)
+}
+
 func TestCrossOriginPostRejected(t *testing.T) {
 	e := setup(t)
 	e.register(t)

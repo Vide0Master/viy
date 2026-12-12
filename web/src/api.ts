@@ -57,7 +57,7 @@ export type Template = { id: number; kind: 'incident' | 'maintenance'; title: st
 export type AdminIncidents = { templates: Template[]; incidents: { id: number; title: string; services: Affected[]; updates: IncidentUpdate[] }[]; maintenance: Maintenance[]; followers?: Record<string, number> }
 export type Uptime = { uptime: number | null; days: DayTotals[] }
 export type PublicHistory = { pageDays: number; services: Record<string, Uptime>; statuses: StatusLook[] }
-export type PublicService = Uptime & Named & { incidents: PublicIncident[]; notices: PublicMaintenance[]; subscriptions: boolean; push?: string; logo?: string; logoDark?: string; status: number; statuses: StatusLook[]; points: Point[]; events: { at: number; status: number }[]; maintenance?: boolean }
+export type PublicService = Uptime & Named & { view: Service['view']; incidents: PublicIncident[]; notices: PublicMaintenance[]; subscriptions: boolean; push?: string; logo?: string; logoDark?: string; status: number; statuses: StatusLook[]; points: Point[]; events: { at: number; status: number }[]; maintenance?: boolean }
 export type ServiceHistory = Uptime & Named & { statuses: StatusLook[]; checks: { id: number; type: string; target: string; agent: string; points: Point[] }[] }
 export type PastEvents = { incidents: PublicIncident[]; statuses: StatusLook[]; events: (Named & { at: number; service: number; status: number })[] }
 export type HistorySettings = { days: number; pageDays: number }
@@ -77,7 +77,7 @@ export type Check = {
   internal?: boolean
 }
 export type Container = { state: string; restarts: number; cpuPercent: number; memoryBytes: number }
-export type Service = Named & { id: number; logo?: string; logoDark?: string; group: number; rule: 'all' | 'any'; view: 'history' | 'status'; checks: Check[]; manual?: number; manualUntilData?: boolean; tags?: number[] }
+export type Service = Named & { id: number; logo?: string; logoDark?: string; group: number; rule: 'all' | 'any'; view: 'history' | 'days' | 'status'; checks: Check[]; manual?: number; manualUntilData?: boolean; tags?: number[] }
 export type Group = { id: number; name: string; display: 'expanded' | 'collapsed' | 'worse'; worseThan: number }
 export type Tag = { id: number; name: string; services: number[] }
 export type Config = { statuses: Status[]; groups: Group[]; services: Service[]; tags: Tag[] }
@@ -137,3 +137,6 @@ export type Appearance = { title: string; accent: string; hideTitle: boolean; im
 export const imageUrl = (kind: ImageKind, version: string) => `/api/brand/${kind}?v=${version}`
 
 export type Named = { name: string; translations?: Record<string, string> }
+
+/** One run of a check as the admin's log tells it; reason is a key the page words. */
+export type LogEntry = { at: number; level: 'ok' | 'warn' | 'error'; ms: number; code?: number; reason?: string; error?: string }

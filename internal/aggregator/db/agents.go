@@ -64,6 +64,43 @@ func (d *DB) DeleteAgent(ctx context.Context, name string) error {
 	})
 }
 
+// RenameAgent gives an agent another name, and everything that goes by the old one follows:
+// its settings, its checks (which are restarted, as they are told a new agent) and its history.
+// The key stays the same.
+func (d *DB) RenameAgent(ctx context.Context, old, name string) error {
+	if !nameRe.MatchString(name) || name == "." || name == ".." {
+		return ErrBadName
+	}
+	return d.tx(ctx, func(tx *sql.Tx) error {
+		var taken int
+		if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM agents WHERE name = ? COLLATE NOCASE AND name != ? COLLATE BINARY`, name, old).Scan(&taken); err != nil {
+			return err
+		}
+		if taken > 0 {
+			return ErrExists
+		}
+		// agent_settings points at the name; both change before the check.
+		if _, err := tx.ExecContext(ctx, `PRAGMA defer_foreign_keys = ON`); err != nil {
+			return err
+		}
+		if err := affected(tx.ExecContext(ctx, `UPDATE agents SET name = ? WHERE name = ? COLLATE BINARY`, name, old)); err != nil {
+			return err
+		}
+		if old == name {
+			return nil
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE agent_settings SET agent = ? WHERE agent = ? COLLATE BINARY`, name, old); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE checks SET agent = ?, revision = revision + 1 WHERE agent = ?`, name, old); err != nil {
+			return err
+		}
+		from, to := AgentSeries(old, ""), AgentSeries(name, "")
+		_, err := tx.ExecContext(ctx, `UPDATE history_hours SET series = ? || substr(series, ?) WHERE substr(series, 1, ?) = ?`, to, len(from)+1, len(from), from)
+		return err
+	})
+}
+
 func (d *DB) LookupToken(ctx context.Context, token string) (string, bool, error) {
 	var name string
 	err := d.SQL.QueryRowContext(ctx, `SELECT name FROM agents WHERE token_hash = ?`, hashToken(token)).Scan(&name)

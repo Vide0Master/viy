@@ -10,6 +10,7 @@ import (
 	"time"
 
 	viyv1 "github.com/Vide0Master/viy/gen/viy/v1"
+	"github.com/Vide0Master/viy/internal/aggregator/checklog"
 	"github.com/Vide0Master/viy/internal/aggregator/db"
 	"github.com/Vide0Master/viy/internal/status"
 )
@@ -56,7 +57,18 @@ type run struct {
 	sent    []int64              // the agent's own timestamps of history
 	state   int64
 	public  int64 // as state, without the internal statuses
+
+	// log is what the admin reads; oldest first, kept apart from history, which a gap empties.
+	log     []checklog.Entry
+	lastKey string    // level and reason of the previous run
+	keptAt  time.Time // when Keep was last told of this check
 }
+
+// LogSize is how many runs of a check the log holds in memory.
+const LogSize = 200
+
+// KeepEvery is how seldom Keep hears of the same failure again; a new one is told at once.
+const KeepEvery = 5 * time.Minute
 
 // stale is how long after a result its check still counts as watched.
 func (r *run) stale() time.Duration {
@@ -69,6 +81,8 @@ type Monitor struct {
 	Record func(check int64, at time.Time, ms float64, ok bool)
 	// Release, if set, is told that a status set by hand until data returns is over.
 	Release func(service int64)
+	// Keep, if set, is told of the runs worth storing: warnings and errors, the same one at most every KeepEvery.
+	Keep func(check int64, e checklog.Entry)
 
 	mu        sync.Mutex
 	defs      []status.Status
@@ -289,7 +303,45 @@ func (m *Monitor) Report(agent string, results []*viyv1.CheckResult, offset time
 		}
 		r.state = status.Evaluate(m.defs, r.check.Overrides, r.history, r.state)
 		r.public = status.Evaluate(status.Public(m.defs), r.check.Overrides, r.history, r.public)
+		m.note(r, at, res)
 	}
+}
+
+// note puts a run in the log, and tells Keep of it if it is worth storing.
+func (m *Monitor) note(r *run, at time.Time, res *viyv1.CheckResult) {
+	var effect status.Effect
+	if i := slices.IndexFunc(m.defs, func(d status.Status) bool { return d.ID == r.state }); i >= 0 {
+		effect = m.defs[i].Effect
+	}
+	e := checklog.Entry{At: at.UnixMilli(), Level: checklog.Level(res.Ok, effect), Ms: int64(res.LatencyMs), Code: int(res.Code), Error: res.Error}
+	if e.Level == "error" || res.Error != "" {
+		if e.Reason = checklog.Reason(res.Error); e.Reason == "" {
+			e.Reason = "noanswer"
+			if res.Code != 0 {
+				e.Reason = "code"
+			}
+		}
+	}
+	r.log = append(r.log, e)
+	if drop := len(r.log) - LogSize; drop > 0 {
+		r.log = r.log[drop:]
+	}
+	key := e.Level + "/" + e.Reason
+	if e.Level != "ok" && m.Keep != nil && (key != r.lastKey || at.Sub(r.keptAt) >= KeepEvery) {
+		r.keptAt = at
+		m.Keep(r.check.ID, e)
+	}
+	r.lastKey = key
+}
+
+// Log returns the last runs of a check, oldest first; nil for a check that is not known.
+func (m *Monitor) Log(check int64) []checklog.Entry {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if r := m.runs[check]; r != nil {
+		return slices.Clone(r.log)
+	}
+	return nil
 }
 
 func observation(at time.Time, res *viyv1.CheckResult) status.Observation {

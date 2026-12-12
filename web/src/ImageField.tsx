@@ -3,14 +3,15 @@ import { useEffect, useRef, useState } from 'react'
 import Cropper, { type Area } from 'react-easy-crop'
 import 'react-easy-crop/react-easy-crop.css'
 import { errorCode, imageUrl, request, type ErrorCode, type ImageKind } from './api'
-import { Segmented } from './Controls'
+import { Segmented, Button } from './Controls'
 import { FileDialog } from './FileDialog'
 import { Actions } from './Modal'
 import { ConfirmButton } from './Groups'
 import { languages, type Language } from './i18n'
 import { outputSize } from './rules'
 
-type Props = { language: Language; kind: ImageKind; label: string; version?: string; aspects: number[]; longest: number; onSaved: () => Promise<void> }
+// `bare` leaves out the frame, the preview and the buttons: only the dialog stays, opened and closed by `show` and `onHide`.
+type Props = { language: Language; kind: ImageKind; label: string; version?: string; aspects: number[]; longest: number; onSaved: () => Promise<void>; bare?: boolean; show?: boolean; onHide?: () => void }
 
 async function cut(url: string, area: Area, longest: number, vector: boolean) {
   const image = new Image()
@@ -32,7 +33,7 @@ async function cut(url: string, area: Area, longest: number, vector: boolean) {
   return blob
 }
 
-export function ImageField({ language, kind, label, version, aspects, longest, onSaved }: Props) {
+export function ImageField({ language, kind, label, version, aspects, longest, onSaved, bare, show, onHide }: Props) {
   const t = languages[language]
   const a = t.appearance
   const [file, setFile] = useState<{ url: string; vector: boolean }>()
@@ -43,7 +44,8 @@ export function ImageField({ language, kind, label, version, aspects, longest, o
   const [error, setError] = useState<ErrorCode | 'picture'>()
   const [busy, setBusy] = useState(false)
   const box = useRef<HTMLDivElement>(null)
-  const [open, setOpen] = useState(false)
+  const [opened, setOpen] = useState(false)
+  const open = show ?? opened
   // The whole picture to begin with, a small one enlarged to it.
   const [fit, setFit] = useState<'horizontal-cover' | 'vertical-cover'>('horizontal-cover')
   useEffect(() => () => { if (file) URL.revokeObjectURL(file.url) }, [file])
@@ -63,6 +65,7 @@ export function ImageField({ language, kind, label, version, aspects, longest, o
       await change()
       await onSaved()
       setOpen(false)
+      onHide?.()
       setFile(undefined)
     } catch (err) {
       setError(errorCode(err))
@@ -83,24 +86,17 @@ export function ImageField({ language, kind, label, version, aspects, longest, o
 
   const close = () => {
     setOpen(false)
+    onHide?.()
     choose(undefined)
   }
   const problem = error && <p role="alert" className="text-sm text-red-700">{error === 'picture' ? a.badPicture : t.errors[error]}</p>
 
-  return (
-    <fieldset className="flex min-w-0 flex-col gap-2 rounded-xl border border-slate-200 p-3">
-      <legend className="px-1 font-medium">{label}</legend>
-      {version && <img src={imageUrl(kind, version)} alt={label} className="max-h-24 max-w-full self-start object-contain" />}
-      {!open && problem}
-      <div className="flex flex-wrap items-center gap-2">
-        <button type="button" className="button-quiet" onClick={() => { setError(undefined); setAspect(aspects[0]); setOpen(true) }}>{a.choose}</button>
-        {version && <ConfirmButton t={t} label={t.remove} question={a.removeImage} onYes={() => void send(() => request('DELETE', `/api/brand/${kind}`))} />}
-      </div>
+  const dialog = (
       <FileDialog t={t} title={label} hint={t.files.drop} or={t.files.or} accept="image/*" open={open} onClose={close} onFile={choose}
         footer={file && (
           <Actions error={error ? (error === 'picture' ? a.badPicture : t.errors[error]) : undefined}>
-            <button type="button" className="button-quiet" disabled={busy} onClick={() => choose(undefined)}>{t.cancel}</button>
-            <button type="button" className="button" disabled={busy || !area} onClick={save}>{t.save}</button>
+            <Button type="button" disabled={busy} onClick={() => choose(undefined)}>{t.cancel}</Button>
+            <Button variant="primary" type="button" disabled={busy || !area} onClick={save}>{t.save}</Button>
           </Actions>
         )}>
         {file && (
@@ -123,6 +119,18 @@ export function ImageField({ language, kind, label, version, aspects, longest, o
           </>
         )}
       </FileDialog>
+  )
+  if (bare) return dialog
+  return (
+    <fieldset className="flex min-w-0 flex-col gap-2 rounded-xl border border-slate-200 p-3">
+      <legend className="px-1 font-medium">{label}</legend>
+      {version && <img src={imageUrl(kind, version)} alt={label} className="max-h-24 max-w-full self-start object-contain" />}
+      {!open && problem}
+      <div className="flex flex-wrap items-center gap-2">
+        <Button type="button" onClick={() => { setError(undefined); setAspect(aspects[0]); setOpen(true) }}>{a.choose}</Button>
+        {version && <ConfirmButton t={t} label={t.remove} question={a.removeImage} onYes={() => void send(() => request('DELETE', `/api/brand/${kind}`))} />}
+      </div>
+      {dialog}
     </fieldset>
   )
 }

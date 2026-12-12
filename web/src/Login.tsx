@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { errorCode, request, type ErrorCode } from './api'
 import type { Strings } from './i18n'
 import { Forgot } from './Reset'
+import { Button } from './Controls'
 
 type Props = { t: Strings; language: string; register: boolean; canLogin: boolean; canReset: boolean; onDone: () => void }
 
@@ -51,7 +52,7 @@ export function Login({ t, language, register, canLogin, canReset, onDone }: Pro
         {register && <span className="text-sm text-slate-500">{t.passwordHint}</span>}
       </label>
       {error && <p role="alert" className="text-red-700">{t.errors[error]}</p>}
-      <button className="button" disabled={busy}>{register ? t.register : t.login}</button>
+      <Button variant="primary" disabled={busy}>{register ? t.register : t.login}</Button>
       {!register && canReset && <button type="button" className="self-center text-sm underline" onClick={() => setForgot(true)}>{t.reset.forgot}</button>}
     </form>
   )

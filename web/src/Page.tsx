@@ -1,30 +1,31 @@
 import { IconArrowDown, IconHistory } from '@tabler/icons-react'
 import { useCallback, useEffect, useState } from 'react'
-import { markClass, useMark } from './Controls'
+import { markClass, useMark, Button, segmentItem } from './Controls'
 import { Tab } from './Layout'
-import { Link, Navigate, NavLink, useParams, useLocation } from 'react-router'
+import { Link, Navigate, NavLink, useParams, useLocation, useNavigate } from 'react-router'
 import { Agents, ConnectionSection } from './Agents'
 import { IssuesSection } from './Issues'
 import { BackupSection } from './Backup'
-import { errorCode, request, type Agent, type Issues, type Banner, type Config, type ErrorCode, type LiveState, type PublicHistory, type PublicPage, type Service, type Appearance } from './api'
+import { errorCode, request, type Agent, type Issues, type Banner, type Config, type ErrorCode, type LiveState, type PublicHistory, type PublicPage, type Appearance } from './api'
 import { AppearanceSection } from './Appearance'
 import { DayBars } from './DayBars'
 import { ChevronIcon } from './Icons'
 import { ServicesTab } from './ServicesTab'
 import type { Act } from './Groups'
-import { AgentPage, HistorySection, ServiceHistoryPage, usePolled } from './History'
+import { AgentPage, HistorySection, usePolled } from './History'
 import { Notices } from './Incidents'
 import { IncidentsSection } from './IncidentsAdmin'
 import { TagsSection } from './Tags'
 import { MailSection } from './Mail'
 import { languages, type Language } from './i18n'
 import { Notifications, PushSection } from './Notifications'
-import { newCheck, ServicePanel } from './ServicePanel'
+import { ServiceEditor } from './ServiceEditor'
 import { StatusBadge, StatusIcon } from './StatusBadge'
 import { Statuses } from './Statuses'
 import { VersionSection } from './Updates'
 import { ServiceGlow, ServiceName } from './ServiceArt'
-import { adminPlace, adminTabs, named } from './rules'
+import { ChecksTab } from './ChecksTab'
+import { adminPlace, adminTabs, named, shows } from './rules'
 
 const bannerLook: Record<Banner, { icon: string; color: string }> = {
   ok: { icon: 'check', color: '#16a34a' }, degraded: { icon: 'warning', color: '#d97706' }, partial: { icon: 'warning', color: '#ea580c' },
@@ -38,7 +39,7 @@ function BannerBar({ banner, language, events = 0 }: { banner: Banner; language:
     <div className="card flex flex-wrap items-center gap-4 px-5 py-4 text-xl font-semibold" style={{ backgroundImage: `linear-gradient(100deg, ${color}2e, ${color}0a)` }}>
       <span className="grid size-11 flex-none place-items-center rounded-full" style={{ background: `${color}26` }}><StatusIcon icon={icon} color={color} /></span>
       <span className="min-w-0 flex-1 break-words">{languages[language].banners[banner]}</span>
-      {events > 0 && <a href="#events" className="button-quiet inline-flex items-center gap-1.5 font-medium whitespace-nowrap">{languages[language].incidents.events}: {events}<IconArrowDown aria-hidden="true" className="size-4" /></a>}
+      {events > 0 && <Button className="whitespace-nowrap" href="#events">{languages[language].incidents.events}: {events}<IconArrowDown aria-hidden="true" className="size-4" /></Button>}
     </div>
   )
 }
@@ -111,13 +112,13 @@ export function PublicView({ language }: { language: Language }) {
                 {g.services.map((s) => {
                   const days = past?.services[s.id]
                   return (
-                    <li key={s.id} data-plate={s.view === 'history' ? s.id : undefined} className={row}>
+                    <li key={s.id} data-plate={shows(s.view, 'page') ? s.id : undefined} className={row}>
                       <ServiceGlow service={s} />
-                      {s.view === 'history'
+                      {shows(s.view, 'page')
                         ? <Link className="min-w-0 flex-1 font-medium break-words hover:underline" to={`/services/${s.id}`}><ServiceName service={s}>{named(s, language)}</ServiceName></Link>
                         : <span className="min-w-0 flex-1 font-medium break-words"><ServiceName service={s}>{named(s, language)}</ServiceName></span>}
                       <StatusBadge status={page.statuses.find((x) => x.id === s.status)} language={language} />
-                      {s.view === 'history' && days && <div className="basis-full"><DayBars language={language} statuses={past.statuses} days={days.days} uptime={days.uptime} /></div>}
+                      {shows(s.view, 'days') && days && <div className="basis-full"><DayBars language={language} statuses={past.statuses} days={days.days} uptime={days.uptime} /></div>}
                     </li>
                   )
                 })}
@@ -132,13 +133,13 @@ export function PublicView({ language }: { language: Language }) {
           <Notices language={language} incidents={page.incidents} maintenance={page.maintenance} follow={{ mail: page.subscriptions, push: page.push }} />
         </div>
       )}
-      {page.groups.length > 0 && <Link className="button-quiet inline-flex items-center gap-1.5 self-start" to="/events"><IconHistory aria-hidden="true" className="size-4" />{t.history.past}</Link>}
+      {page.groups.length > 0 && <Button className="self-start" to="/events"><IconHistory aria-hidden="true" className="size-4" />{t.history.past}</Button>}
     </div>
   )
 }
 
 const tabClass = ({ isActive }: { isActive: boolean }) =>
-  `relative rounded-full px-3.5 py-2 text-sm font-medium whitespace-nowrap transition ${isActive ? 'text-on-accent' : 'hover:bg-slate-500/10'}`
+  `relative ${segmentItem} transition ${isActive ? 'text-on-accent' : 'hover:bg-slate-500/10'}`
 
 /** The tabs of the panel. The highlight is a layer of its own under the words, so only it travels. */
 function TabNav({ language, issues }: { language: Language; issues: number }) {
@@ -162,7 +163,7 @@ export function AdminView({ language, version, onSessionLost, look, onLookSaved 
   const [config, setConfig] = useState<Config>()
   const [live, setLive] = useState<LiveState>()
   const [agents, setAgents] = useState<Agent[]>([])
-  const [editing, setEditing] = useState<Service>()
+  const navigate = useNavigate()
   const [error, setError] = useState<ErrorCode>()
   const [offline, setOffline] = useState(false)
   const [round, setRound] = useState(0)
@@ -175,7 +176,6 @@ export function AdminView({ language, version, onSessionLost, look, onLookSaved 
   const at = 'tab' in place ? place.tab : undefined
   // A form and a complaint belong to the tab they were raised on.
   useEffect(() => {
-    setEditing(undefined)
     setError(undefined)
   }, [at])
 
@@ -234,11 +234,9 @@ export function AdminView({ language, version, onSessionLost, look, onLookSaved 
         {error && <p role="alert" className="text-red-700">{t.errors[error]}</p>}
 
         {place.tab === 'services' && (place.item
-          ? <ServiceHistoryPage key={place.item} id={place.item} language={language} onSessionLost={onSessionLost}
-              service={config.services.find((s) => String(s.id) === place.item)}
-              status={config.statuses.find((x) => x.id === live.services.find((s) => String(s.id) === place.item)?.full) ?? config.statuses.find((x) => x.builtin === 'nodata')} />
-          : <ServicesTab top={config.services.length > 0 && <BannerBar banner={live.banner} language={language} />} language={language} config={config} live={live} act={act} reload={reload} onEdit={setEditing}
-              onAdd={() => setEditing({ id: 0, name: '', group: 0, rule: 'all', view: 'history', checks: [newCheck(agents[0]?.Name)] })} />)}
+          ? <ServiceEditor key={place.item} id={place.item} language={language} config={config} agents={agents} live={live} reload={reload} onSessionLost={onSessionLost} />
+          : <ServicesTab top={config.services.length > 0 && <BannerBar banner={live.banner} language={language} />} language={language} config={config} live={live} act={act} reload={reload} onAdd={() => navigate('/admin/services/new')} />)}
+        {place.tab === 'checks' && <ChecksTab language={language} config={config} live={live} onEdit={(s) => navigate(`/admin/services/${s.id}`)} />}
         {place.tab === 'incidents' && <IncidentsSection language={language} services={config.services} statuses={config.statuses} tags={config.tags} />}
         {place.tab === 'tags' && <TagsSection language={language} tags={config.tags} services={config.services} act={act} reload={reload} />}
         {place.tab === 'statuses' && <Statuses language={language} statuses={config.statuses} act={act} onSaved={() => void reload()} />}
@@ -268,12 +266,6 @@ export function AdminView({ language, version, onSessionLost, look, onLookSaved 
         )}
       </div>
 
-      {editing && (
-        <ServicePanel key={editing.id} language={language} service={editing} config={config} agents={agents}
-          live={live.services.find((s) => s.id === editing.id)?.checks ?? []} onChanged={reload}
-          onClose={() => setEditing(undefined)}
-          onSaved={() => { setEditing(undefined); void reload() }} />
-      )}
     </div>
   )
 }

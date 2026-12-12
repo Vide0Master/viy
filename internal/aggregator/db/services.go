@@ -71,7 +71,7 @@ type Service struct {
 	LogoDark string `json:"logoDark,omitempty"`
 	Group    int64  `json:"group"` // 0 is no group
 	Rule     string `json:"rule"`  // "all" or "any"
-	// View is what visitors get: "history" or "status" alone.
+	// View is what visitors get: "history" (days and graph), "days" (days without the graph) or "status" alone.
 	View   string  `json:"view"`
 	Checks []Check `json:"checks"`
 	Tags   []int64 `json:"tags,omitempty"`
@@ -232,7 +232,7 @@ func saveService(ctx context.Context, tx *sql.Tx, s *Service) error {
 		return Invalid{"rule"}
 	}
 	view := cmp.Or(s.View, "history")
-	if view != "history" && view != "status" {
+	if view != "history" && view != "days" && view != "status" {
 		return Invalid{"view"}
 	}
 	if len(s.Checks) > maxChecks {

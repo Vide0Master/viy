@@ -7,6 +7,7 @@ import { languages, type Language, type Strings } from './i18n'
 import { leave } from './leave'
 import { Actions, Modal } from './Modal'
 import { canPush, currentPush, needsHomeScreen, newPush } from './push'
+import { Button } from './Controls'
 
 /** Where a visitor asked to have their address kept; it never leaves this browser except to subscribe. */
 const remembered = 'viy.email'
@@ -104,21 +105,20 @@ export function Follow({ kind, id, ways, language }: { kind: 'incident' | 'maint
   const close = () => { setPopup(undefined); setError(undefined) }
 
   if (!ways.mail && !bell) return null
-  const button = 'button-quiet inline-flex items-center gap-1.5'
   const Bell = on ? IconBellCheck : IconBell
   return (
     <div className="flex flex-wrap items-center gap-2 text-sm">
       <span className="text-slate-500">{w.follow}</span>
-      {ways.mail && <button type="button" className={button} disabled={busy} onClick={byMail}><IconMail aria-hidden="true" className="size-4" />{w.byMail}</button>}
+      {ways.mail && <Button type="button" icon={<IconMail aria-hidden="true" className="size-4" />} disabled={busy} onClick={byMail}>{w.byMail}</Button>}
       {bell && (
-        <button type="button" className={`${button} ${on ? '!bg-green-700 !text-white' : ''}`} aria-pressed={on} disabled={busy} onClick={byBrowser}>
-          <Bell aria-hidden="true" className="size-4" />{on ? w.browserOn : w.byBrowser}
-        </button>
+        <Button type="button" className={on ? '!bg-green-700 !text-white' : ''} icon={<Bell aria-hidden="true" className="size-4" />} aria-pressed={on} disabled={busy} onClick={byBrowser}>
+          {on ? w.browserOn : w.byBrowser}
+        </Button>
       )}
       {error && !popup && <p role="alert" className="w-full text-red-700">{error}</p>}
       {popup === 'mail' && (
         <Popup t={t} title={w.mailTitle} onClose={close} onSubmit={submit}
-          footer={<Actions error={error}><button type="button" className="button-quiet" onClick={close}>{t.cancel}</button><button className="button" disabled={busy}>{w.send}</button></Actions>}>
+          footer={<Actions error={error}><Button type="button" onClick={close}>{t.cancel}</Button><Button variant="primary" disabled={busy}>{w.send}</Button></Actions>}>
           <input className="input" name="email" type="email" autoComplete="email" aria-label={t.email} placeholder={t.email}
             defaultValue={localStorage.getItem(remembered) ?? ''} />
           <label className="flex items-center gap-2"><input type="checkbox" name="remember" defaultChecked={!!localStorage.getItem(remembered)} />{w.remember}</label>
@@ -127,20 +127,20 @@ export function Follow({ kind, id, ways, language }: { kind: 'incident' | 'maint
       )}
       {popup === 'allow' && (
         <Popup t={t} title={w.pushTitle} onClose={close}
-          footer={<Actions error={error}><button type="button" className="button-quiet" onClick={close}>{t.cancel}</button><button type="button" className="button" disabled={busy} onClick={() => void allow()}>{w.allow}</button></Actions>}>
+          footer={<Actions error={error}><Button type="button" onClick={close}>{t.cancel}</Button><Button variant="primary" type="button" disabled={busy} onClick={() => void allow()}>{w.allow}</Button></Actions>}>
           <p>{w.pushUse}</p>
         </Popup>
       )}
       {(popup === 'blocked' || popup === 'ios') && (
         <Popup t={t} title={w.pushTitle} onClose={close}
-          footer={<Actions><button type="button" className="button" onClick={close}>{t.files.done}</button></Actions>}>
+          footer={<Actions><Button variant="primary" type="button" onClick={close}>{t.files.done}</Button></Actions>}>
           <p>{popup === 'ios' ? w.ios : w.blocked}</p>
         </Popup>
       )}
       {note && createPortal(
         <div role="status" className="card appear fixed inset-x-4 bottom-4 z-30 mx-auto flex max-w-md items-center gap-3 px-4 py-3 text-sm">
           <span className="min-w-0 flex-1 break-words">{note.text}</span>
-          {note.change && <button type="button" className="button-quiet" onClick={() => { setNote(undefined); setPopup('mail') }}>{w.change}</button>}
+          {note.change && <Button type="button" onClick={() => { setNote(undefined); setPopup('mail') }}>{w.change}</Button>}
         </div>,
         document.body,
       )}
@@ -173,13 +173,13 @@ export function Privacy({ language }: { language: Language }) {
       <section className="card flex flex-col items-start gap-2 p-4">
         <h2 className="font-semibold">{p.address}</h2>
         {email ? <p className="break-all">{email}</p> : <p className="text-slate-500">{p.noAddress}</p>}
-        {email && <button type="button" className="button-quiet" onClick={() => { localStorage.removeItem(remembered); setEmail(null) }}>{p.forget}</button>}
+        {email && <Button type="button" onClick={() => { localStorage.removeItem(remembered); setEmail(null) }}>{p.forget}</Button>}
         <p className="text-slate-500">{p.letters}</p>
       </section>
       <section className="card flex flex-col items-start gap-2 p-4">
         <h2 className="font-semibold">{p.push}</h2>
         {push === null && <p className="text-slate-500">{p.noPush}</p>}
-        {push && <button type="button" className="button-quiet" onClick={() => void off()}>{p.off}</button>}
+        {push && <Button type="button" onClick={() => void off()}>{p.off}</Button>}
         {error && <p role="alert" className="text-red-700">{t.errors[error]}</p>}
         <p className="text-slate-500">{p.permission}</p>
       </section>
@@ -212,7 +212,7 @@ export function Subscription({ language }: { language: Language }) {
       {title !== undefined ? (
         <p role="status" className="break-words">{leaving ? t.follow.left : t.follow.confirmed}: {title}</p>
       ) : (
-        <button type="button" className="button" disabled={busy} onClick={act}>{leaving ? t.follow.leave : t.follow.confirm}</button>
+        <Button variant="primary" type="button" disabled={busy} onClick={act}>{leaving ? t.follow.leave : t.follow.confirm}</Button>
       )}
       {error && <p role="alert" className="text-red-700">{error === 'not_found' ? t.follow.gone : t.errors[error]}</p>}
       <Link className="underline" to="/">{t.publicPage}</Link>

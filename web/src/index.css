@@ -75,16 +75,20 @@ html { scrollbar-color: var(--color-accent) transparent; scrollbar-gutter: stabl
     @apply w-full rounded-xl border border-slate-300 bg-card px-3 py-2 focus:border-accent-ink focus:outline-2 focus:outline-accent-ink;
   }
   .button {
-    @apply cursor-pointer rounded-full bg-accent px-5 py-2 font-medium text-on-accent transition hover:brightness-95 active:scale-97 disabled:cursor-default disabled:opacity-50;
+    @apply cursor-pointer rounded-full bg-accent px-3 py-1.5 text-sm font-medium text-on-accent transition hover:brightness-95 active:scale-97 disabled:cursor-default disabled:opacity-50;
   }
   .button-quiet {
     @apply cursor-pointer rounded-full bg-slate-500/10 px-3 py-1.5 text-sm transition hover:bg-slate-500/20 active:scale-97;
   }
+  /* The square form of a quiet button, for a lone icon. */
+  .button-icon {
+    @apply grid size-8 shrink-0 cursor-pointer place-items-center rounded-full bg-slate-500/10 transition hover:bg-slate-500/20 active:scale-97;
+  }
   .button-remove {
-    @apply cursor-pointer rounded-full bg-red-600/12 px-3 py-1.5 text-sm font-medium text-red-700 transition hover:bg-red-600/22 active:scale-97;
+    @apply cursor-pointer rounded-full bg-red-600/12 px-3 py-1.5 text-sm text-red-700 transition hover:bg-red-600/22 active:scale-97;
   }
   .button-danger {
-    @apply cursor-pointer rounded-full bg-red-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-red-700;
+    @apply cursor-pointer rounded-full bg-red-600 px-3 py-1.5 text-sm text-white hover:bg-red-700;
   }
 }
 
@@ -227,6 +231,9 @@ html.dark .glass { --tw-ring-color: rgb(255 255 255 / 0.17); }
   select { min-height: 0; align-items: center; cursor: pointer; }
   select::picker-icon { margin-inline-start: auto; font-size: 0.7em; opacity: 0.6; transition: rotate 0.2s; }
   select:open::picker-icon { rotate: 180deg; }
+  /* Select decides where the menu opens (data-up: above), so that the animation agrees with it. */
+  ::picker(select) { position-area: block-end span-inline-end; position-try-fallbacks: none; }
+  select[data-up]::picker(select) { position-area: block-start span-inline-end; }
   ::picker(select) {
     margin-block: 0.35rem;
     padding: 0.3rem;
@@ -254,6 +261,11 @@ html.dark .glass { --tw-ring-color: rgb(255 255 255 / 0.17); }
       opacity: 1;
       translate: 0 0;
       @starting-style { opacity: 0; translate: 0 -0.35rem; }
+    }
+        select[data-up]::picker(select) { translate: 0 0.35rem; }
+    select[data-up]:open::picker(select) {
+      translate: 0 0;
+      @starting-style { opacity: 0; translate: 0 0.35rem; }
     }
   }
 }

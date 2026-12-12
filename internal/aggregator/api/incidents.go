@@ -51,7 +51,7 @@ func affectedServices(s monitor.Snapshot, affected []db.Affected) []publicAffect
 	for _, service := range s.Services {
 		if slices.ContainsFunc(affected, func(a db.Affected) bool { return a.ID == service.ID }) {
 			v := service.Service
-			out = append(out, publicAffected{service.ID, nameOf(v), v.Logo, v.LogoDark, v.View == "history"})
+			out = append(out, publicAffected{service.ID, nameOf(v), v.Logo, v.LogoDark, hasPage(v.View)})
 		}
 	}
 	return out

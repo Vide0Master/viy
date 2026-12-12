@@ -6,6 +6,7 @@ import { languages, type Language } from './i18n'
 import { daySpans, dayUptime, dayWorst, lift, spanUptime, type DayTotals, type Part } from './rules'
 import { maintenanceLook, statusName } from './StatusBadge'
 import { tag } from './clock'
+import { Button } from './Controls'
 
 const unknown = 'var(--color-slate-200)'
 const ease = { duration: 320, easing: 'cubic-bezier(.2,.8,.2,1)' }
@@ -178,7 +179,7 @@ function DayCard({ language, day, big, color, name, look, onClose }: {
     <>
       <div className="flex h-7 items-center justify-between gap-3 whitespace-nowrap">
         <strong>{date}</strong>
-        {big && <button type="button" className="day-extra button-quiet px-2 py-0.5" aria-label={t.close} onClick={onClose}>✕</button>}
+        {big && <Button className="day-extra" type="button" aria-label={t.close} onClick={onClose}>✕</Button>}
       </div>
       {parts.length === 0 && <span className="text-slate-500">{h.noData}</span>}
       <ul className="day-items flex flex-col">

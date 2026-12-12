@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { errorCode, request, type ErrorCode } from './api'
 import { languages, type Language } from './i18n'
 import { buildOf, compareUrl, parseNotes, readComparison, type Build, type Comparison } from './rules'
+import { Button } from './Controls'
 
 function Notes({ text }: { text: string }) {
   return (
@@ -40,7 +41,7 @@ function Check({ language, build }: { language: Language; build: Build }) {
 
   return (
     <>
-      <button className="button-quiet self-start" disabled={busy} onClick={() => void check()}>{busy ? t.checking : t.check}</button>
+      <Button className="self-start" disabled={busy} onClick={() => void check()}>{busy ? t.checking : t.check}</Button>
       {typeof result === 'string' && <p role="alert" className="text-orange-700">{t[result]}.</p>}
       {typeof result === 'object' && (
         <div role="status" className="flex flex-col gap-2">

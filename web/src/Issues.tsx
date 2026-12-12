@@ -2,7 +2,7 @@ import { IconBell, IconBrandTelegram, IconCpu, IconDatabaseOff, IconDeviceFloppy
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { errorCode, request, type ErrorCode, type IssueKind, type Issues, type Limits } from './api'
-import { NumberField } from './Controls'
+import { NumberField, Button } from './Controls'
 import { Panel, Tab } from './Layout'
 import { languages, type Language } from './i18n'
 import { bySeverity, issueText, severity, type Severity } from './rules'
@@ -85,7 +85,7 @@ function LimitsForm({ language, start, onSaved }: { language: Language; start: L
         {field('disk')}
         {field('memory')}
         {field('cpu')}
-        <button className="button">{saved ? t.history.saved : t.save}</button>
+        <Button variant="primary">{saved ? t.history.saved : t.save}</Button>
       </form>
       {error && <p role="alert" className="text-red-700">{t.errors[error]}</p>}
     </Panel>

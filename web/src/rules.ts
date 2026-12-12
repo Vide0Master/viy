@@ -1,5 +1,5 @@
 // Decisions of the page worth testing on their own; type imports only, so Node can run this file.
-import type { AgentSettings, Status } from './api'
+import type { AgentSettings, LogEntry, Service, Status } from './api'
 
 // A new status is checked first, so it starts with an unfinished condition: the
 // server refuses to save it until the admin says when it applies.
@@ -147,7 +147,7 @@ export function pending(dictated: AgentSettings | null, reported: AgentSettings 
   return !reported || !(Object.keys(dictated) as (keyof AgentSettings)[]).every(same)
 }
 
-export const adminTabs = ['services', 'tags', 'incidents', 'statuses', 'agents', 'issues', 'notifications', 'appearance', 'settings'] as const
+export const adminTabs = ['services', 'checks', 'tags', 'incidents', 'statuses', 'agents', 'issues', 'notifications', 'appearance', 'settings'] as const
 export type AdminTab = (typeof adminTabs)[number]
 
 // What /admin/<tab>/<item> opens; an address that names nothing is sent to one that does.
@@ -199,8 +199,15 @@ export function same(a: unknown, b: unknown): boolean {
 }
 
 /** Which tab of the service dialog holds a value the server refused. */
-export const tabOf = (field: string): 'checks' | 'look' | 'visitors' =>
-  /^(checks|rule)(\.|$)/.test(field) ? 'checks' : field === 'view' || field === 'internal' ? 'visitors' : 'look'
+export const tabOf = (field: string): 'checks' | 'look' =>
+  /^(checks|rule)(\.|$)/.test(field) || field === 'view' || field === 'internal' ? 'checks' : 'look'
+
+/** Checks in the order the checks tab shows them: by the name of the service, or by type and then service. */
+export function sortChecks<T extends { name: string; type: string }>(rows: T[], by: 'service' | 'type'): T[] {
+  const name = (a: T, b: T) => a.name.localeCompare(b.name)
+  const type = (a: T, b: T) => a.type.localeCompare(b.type)
+  return [...rows].sort(by === 'service' ? (a, b) => name(a, b) || type(a, b) : (a, b) => type(a, b) || name(a, b))
+}
 
 /** The list with id put where over stands; the same list when there is nothing to do. */
 export function reordered(ids: number[], id: number, over: number) {
@@ -394,4 +401,28 @@ export function spread({ tags = [], services, overrides = [] }: { tags?: Marked[
 export function timeTag(language: string, hourCycle: string | undefined, monthFirst: boolean): string {
   const base = language === 'en' ? (monthFirst ? 'en-US' : 'en-GB') : language
   return hourCycle ? `${base}-u-hc-${hourCycle}` : base
+}
+
+/** How many edits of a service wait to be saved: each changed, added or removed check, and each changed setting of the service itself. */
+export function countChanges(saved: Service, draft: Service): number {
+  const own = (['view', 'rule', 'group', 'tags'] as const).filter((k) => !same(saved[k], draft[k])).length
+  const kept = draft.checks.filter((c) => {
+    const old = saved.checks.find((o) => c.id && o.id === c.id)
+    return !old || !same(c, old)
+  }).length
+  return own + kept + saved.checks.filter((o) => !draft.checks.some((c) => c.id === o.id)).length
+}
+
+/** What visitors get of a service at its level of view: the badge alone, the days and a page, or the response graph as well. */
+export const shows = (view: Service['view'], what: 'days' | 'page' | 'graph') => (what === 'graph' ? view === 'history' : view !== 'status')
+
+/** Folds runs that came out alike (same level and reason) one after another into one line; the line keeps the latest of them. */
+export function foldRepeats(entries: LogEntry[]): (LogEntry & { from: number; to: number; count: number })[] {
+  const rows: (LogEntry & { from: number; to: number; count: number })[] = []
+  for (const e of entries) {
+    const last = rows[rows.length - 1]
+    if (last && last.level === e.level && (last.reason ?? '') === (e.reason ?? '')) rows[rows.length - 1] = { ...e, from: last.from, to: e.at, count: last.count + 1 }
+    else rows.push({ ...e, from: e.at, to: e.at, count: 1 })
+  }
+  return rows
 }

@@ -3,9 +3,10 @@ import { ApiError, errorCode } from './api'
 import type { Strings } from './i18n'
 import { leave } from './leave'
 import { Actions, Modal } from './Modal'
+import { Button } from './Controls'
 
 /** A choice among many, drawn as a pill around a hidden box. */
-export const choice = 'flex min-h-9 max-w-full cursor-pointer items-center gap-1.5 rounded-full px-3 py-1 ring-1 ring-slate-300 has-checked:bg-accent/15 has-checked:ring-2 has-checked:ring-accent-ink has-disabled:cursor-default has-disabled:opacity-70 has-focus-visible:outline-2 has-focus-visible:outline-accent-ink'
+export const choice = 'flex max-w-full cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-sm ring-1 ring-slate-300 has-checked:bg-accent/15 has-checked:ring-2 has-checked:ring-accent-ink has-disabled:cursor-default has-disabled:opacity-70 has-focus-visible:outline-2 has-focus-visible:outline-accent-ink'
 
 /** A form over the page; it closes once the server has taken it. */
 export function Window({ t, title, send, onClose, children }: { t: Strings; title: string; send: (data: FormData) => Promise<unknown>; onClose: () => void; children: ReactNode }) {
@@ -28,7 +29,7 @@ export function Window({ t, title, send, onClose, children }: { t: Strings; titl
   }
   return (
     <Modal ref={dialog} t={t} label={title} title={title} onCancel={close} onSubmit={submit}
-      footer={<Actions error={error}><button type="button" className="button-quiet" onClick={close}>{t.cancel}</button><button className="button" disabled={busy}>{t.save}</button></Actions>}>
+      footer={<Actions error={error}><Button type="button" onClick={close}>{t.cancel}</Button><Button variant="primary" disabled={busy}>{t.save}</Button></Actions>}>
       {children}
     </Modal>
   )

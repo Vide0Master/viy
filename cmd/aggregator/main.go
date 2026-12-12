@@ -25,6 +25,7 @@ import (
 	viyv1 "github.com/Vide0Master/viy/gen/viy/v1"
 	"github.com/Vide0Master/viy/internal/aggregator/api"
 	"github.com/Vide0Master/viy/internal/aggregator/auth"
+	"github.com/Vide0Master/viy/internal/aggregator/checklog"
 	"github.com/Vide0Master/viy/internal/aggregator/db"
 	"github.com/Vide0Master/viy/internal/aggregator/history"
 	"github.com/Vide0Master/viy/internal/aggregator/hub"
@@ -215,6 +216,16 @@ func run(ctx context.Context, o options) error {
 		}
 	}()
 	mon.Record = func(check int64, at time.Time, ms float64, ok bool) { recorder.Add(db.CheckSeries(check), at, ms, ok) }
+	// Told under the monitor's lock, so the write goes on beside it; keeping is rare, once per failure.
+	mon.Keep = func(check int64, e checklog.Entry) {
+		go func() {
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			if err := database.AddCheckLog(ctx, check, e); err != nil {
+				log.Printf("check log: %v", err)
+			}
+		}()
+	}
 	if err := api.Reload(ctx, database, mon); err != nil {
 		return err
 	}

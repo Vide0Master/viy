@@ -1,6 +1,7 @@
 import { useEffect, type DragEvent, type ReactNode, type Ref } from 'react'
 import { createPortal } from 'react-dom'
 import type { Strings } from './i18n'
+import { Button } from './Controls'
 
 const widths = { sm: 'w-[min(24rem,calc(100%-2rem))]', md: 'w-[min(34rem,calc(100%-2rem))]', lg: 'w-[min(42rem,calc(100%-2rem))]' }
 
@@ -49,7 +50,7 @@ export function Modal({ t, label, title, sub, footer, size = 'md', tall, ref, on
         <div className={`flex flex-col gap-3 px-5 pt-4 ${sub ? 'border-b border-slate-200 pb-3' : 'pb-2'}`}>
           <div className="flex items-center gap-2">
             <h2 className="min-w-0 flex-1 text-lg font-semibold break-words">{title}</h2>
-            <button type="button" className="button-quiet" aria-label={t.close} onClick={onCancel}>✕</button>
+            <Button type="button" aria-label={t.close} onClick={onCancel}>✕</Button>
           </div>
           {sub}
         </div>

@@ -73,13 +73,14 @@ func (d *DB) Hours(ctx context.Context, series string, since int64) ([]Bucket, e
 // lastBefore picks, per service, the event in force just before a time.
 const lastBefore = `SELECT (SELECT id FROM events WHERE service_id = s.id AND at < ?1 ORDER BY at DESC, id DESC LIMIT 1) AS id FROM services s`
 
-// Prune forgets what is older than before: hours, events, resolved incidents and
-// ended maintenance; and the hours of checks that are gone.
+// Prune forgets what is older than before: hours, events, the log of checks, resolved
+// incidents and ended maintenance; and what belongs to checks that are gone.
 func (d *DB) Prune(ctx context.Context, before int64) error {
 	return d.tx(ctx, func(tx *sql.Tx) error {
 		for _, query := range []string{
 			`DELETE FROM history_hours WHERE hour < ?1
 				OR series LIKE 'check/%' AND CAST(substr(series, 7) AS INTEGER) NOT IN (SELECT id FROM checks)`,
+			`DELETE FROM check_log WHERE at < ?1 * 1000 OR check_id NOT IN (SELECT id FROM checks)`,
 			// The event in force at the edge stays, or a quiet service would lose its status.
 			`DELETE FROM events WHERE at < ?1 AND id NOT IN (SELECT id FROM (` + lastBefore + `) WHERE id IS NOT NULL)`,
 			// An open incident stays however old it is: it is still being told.

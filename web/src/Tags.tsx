@@ -7,6 +7,7 @@ import { named } from './rules'
 import { ServiceName } from './ServiceArt'
 import { choice, Window } from './Window'
 import { Tab } from './Layout'
+import { Button, IconButton } from './Controls'
 
 export function TagsSection({ language, tags, services, act, reload }:
   { language: Language; tags: Tag[]; services: Service[]; act: (action: () => Promise<unknown>) => unknown; reload: () => Promise<unknown> }) {
@@ -18,18 +19,15 @@ export function TagsSection({ language, tags, services, act, reload }:
     await reload()
   }
   return (
-    <Tab title={t.tabs.tags} hint={t.tags.hint} action={<button type="button" className="button" onClick={() => setOpen({})}>{t.tags.add}</button>}>
+    <Tab title={t.tabs.tags} hint={t.tags.hint} action={<Button variant="primary" type="button" onClick={() => setOpen({})}>{t.tags.add}</Button>}>
       {tags.length > 0 && <ul className="card divide-y divide-slate-200">
       {tags.map((tag) => (
         <li key={tag.id} className="flex flex-wrap items-center gap-x-2 gap-y-1 px-4 py-2.5 text-sm">
           <h3 className="min-w-0 flex-1 text-base font-semibold break-words">{tag.name}</h3>
           <span className="text-slate-500">{t.tags.count}: {tag.services.length}</span>
-          <button type="button" className="shrink-0 cursor-pointer rounded-full p-1.5 text-slate-500 transition hover:bg-slate-500/15 hover:text-accent-ink"
-            aria-label={t.incidents.edit} title={t.incidents.edit} onClick={() => setOpen({ of: tag })}>
-            <IconPencil aria-hidden="true" className="size-4.5" />
-          </button>
+          <IconButton label={t.incidents.edit} icon={<IconPencil aria-hidden="true" className="size-4" />} onClick={() => setOpen({ of: tag })} />
           <ConfirmButton t={t} label={t.remove} question={t.tags.remove} onYes={() => void act(() => request('DELETE', `/api/tags/${tag.id}`))}
-            icon={<IconTrash aria-hidden="true" className="size-4.5" />} />
+            icon={<IconTrash aria-hidden="true" className="size-4" />} />
         </li>
       ))}
       </ul>}

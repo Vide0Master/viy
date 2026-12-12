@@ -1,4 +1,4 @@
-import { NumberField } from './Controls'
+import { NumberField, Button } from './Controls'
 import { useCallback, useState, type FormEvent } from 'react'
 import { ApiError, errorCode, request, type Agent, type AgentSettings, type AgentSettingsView, type ErrorCode } from './api'
 import { usePolled } from './History'
@@ -142,8 +142,8 @@ function Form({ t, path, start, dictated, onChanged }: { t: Strings; path: strin
       )}
       {error && <p role="alert" className="text-red-700">{error}</p>}
       <div className="flex flex-wrap gap-2">
-        <button className="button">{saved ? a.saved : t.save}</button>
-        {dictated && <button type="button" className="button-quiet" onClick={() => void send('DELETE')}>{a.release}</button>}
+        <Button variant="primary">{saved ? a.saved : t.save}</Button>
+        {dictated && <Button type="button" onClick={() => void send('DELETE')}>{a.release}</Button>}
       </div>
     </form>
   )

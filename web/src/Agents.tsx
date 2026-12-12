@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { AgentSettingsPanel } from './AgentSettings'
-import { NumberField, Segmented } from './Controls'
+import { NumberField, Segmented, Button, IconButton } from './Controls'
 import { Panel, Tab } from './Layout'
 import { GearIcon } from './Icons'
+import { EditableText } from './EditableText'
 import { errorCode, request, type Agent, type ErrorCode, type Service } from './api'
 import type { Strings } from './i18n'
 import { differs, envOf } from './rules'
@@ -57,7 +58,10 @@ export function Agents({ t, locale, version, agents, services, onChanged }: Prop
           {agents.map((a) => (
             <li key={a.Name} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
               <div className="min-w-0 flex-1 basis-full sm:basis-0">
-                <Link className="font-medium break-all hover:underline" to={`/admin/agents/${encodeURIComponent(a.Name)}`}>{a.Name}</Link>
+                <EditableText t={t} label={`${t.renameAgent}: ${a.Name}`} value={a.Name} maxLength={64} pattern={/^[A-Za-z0-9._-]+$/}
+                  className="font-medium break-all"
+                  shown={<Link className="hover:underline" to={`/admin/agents/${encodeURIComponent(a.Name)}`}>{a.Name}</Link>}
+                  onSave={async ({ name }) => { await request('PUT', `/api/agents/${encodeURIComponent(a.Name)}/name`, { name }); onChanged() }} />
                 <div className="text-sm text-slate-500">
                   {a.LastSeen.startsWith('0001')
                     ? t.never
@@ -78,13 +82,13 @@ export function Agents({ t, locale, version, agents, services, onChanged }: Prop
                       {t.revokeAsk}
                       {checksOf(a.Name) > 0 && ` ${t.revokeChecks}: ${checksOf(a.Name)}.`}
                     </span>
-                  <button className="button-danger" onClick={() => revoke(a.Name)}>{t.revokeYes}</button>
-                  <button className="button-quiet" onClick={() => setRevoking(undefined)}>{t.cancel}</button>
+                  <Button variant="danger" onClick={() => revoke(a.Name)}>{t.revokeYes}</Button>
+                  <Button onClick={() => setRevoking(undefined)}>{t.cancel}</Button>
                 </span>
               ) : (
                 <span className="flex gap-1">
-                  <button className="button-quiet" aria-expanded={open === a.Name} aria-label={`${t.settings}: ${a.Name}`} onClick={() => setOpen(open === a.Name ? undefined : a.Name)}><GearIcon /></button>
-                  <button className="button-quiet" onClick={() => setRevoking(a.Name)}>{t.revoke}</button>
+                  <IconButton look="fill" aria-expanded={open === a.Name} label={`${t.settings}: ${a.Name}`} icon={<GearIcon />} onClick={() => setOpen(open === a.Name ? undefined : a.Name)} />
+                  <Button onClick={() => setRevoking(a.Name)}>{t.revoke}</Button>
                 </span>
               )}
               {open === a.Name && <AgentSettingsPanel t={t} name={a.Name} />}
@@ -99,7 +103,7 @@ export function Agents({ t, locale, version, agents, services, onChanged }: Prop
         <Panel title={t.addAgent} hint={t.nameHint}>
           <form onSubmit={add} className="flex flex-wrap gap-2">
             <input id="agent-name" name="name" aria-label={t.agentName} className="input min-w-0 flex-1" required maxLength={64} pattern="[A-Za-z0-9._\-]+" />
-            <button className="button">{t.addAgent}</button>
+            <Button variant="primary">{t.addAgent}</Button>
           </form>
         </Panel>
       )}
@@ -144,7 +148,7 @@ export function ConnectionSection({ t }: { t: Strings }) {
               {t.connection.port}
               <NumberField min={1} max={65535} placeholder={String(connection.inner)} value={port} onChange={(e) => { setPort(e.target.value); setSaved(false) }} />
             </label>
-            <button className="button">{saved ? t.history.saved : t.save}</button>
+            <Button variant="primary">{saved ? t.history.saved : t.save}</Button>
           </form>
           <p className="text-sm break-all">{t.connection.address}: <code>{connection.address}</code></p>
           <p className="text-sm text-slate-500">{t.connection.hint}</p>
@@ -181,8 +185,8 @@ function NewKey({ t, name, config, onClose }: { t: Strings; name: string; config
       <pre ref={block} className="my-3 overflow-x-auto rounded-lg bg-slate-900 p-3 text-sm text-white">{text}</pre>
       <p className="mb-3 text-sm font-medium text-orange-800">{t.configWarning}</p>
       <div className="flex gap-2">
-        <button className="button" onClick={copyConfig}>{copy ? t[copy] : t.copy}</button>
-        <button className="button-quiet" onClick={onClose}>{t.close}</button>
+        <Button variant="primary" onClick={copyConfig}>{copy ? t[copy] : t.copy}</Button>
+        <Button onClick={onClose}>{t.close}</Button>
       </div>
     </section>
   )
