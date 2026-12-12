@@ -2,7 +2,7 @@
 
 Written by hand: what an owner of a running Viy would notice. Newest first.
 
-## 0.2.7 — 2026-12-09
+## 0.2.9 — 2026-12-12
 
 - The admin uses one set of controls: buttons, icon buttons, dropdowns (menu opens below or above the list and animates that way), and names edited in place with a pencil; the language of a name is picked from a vertical plate.
 - Telegram writes about incidents and maintenance: one message for each, pinned (the bot's note about the pin is deleted). Every update edits that message; when the incident is resolved or the maintenance is over, a new message says so and the old one is unpinned. Work not yet announced is not sent. The end message answers the first one, which is also rewritten to say it is over. A stage without text has no dash. Times in these messages show in the time zone and clock of whoever reads them. Pinning needs the right to pin in the chat; without it the message is still sent.
@@ -12,6 +12,10 @@ Written by hand: what an owner of a running Viy would notice. Newest first.
 - A service has one page in the admin panel instead of the settings window. Each check is a card with its graph, and its plates are controls: the kind and the agent are picked from a list, the address or container is typed. The other options of a check are under "Details", and one bar at the bottom saves or discards all edits of the page. Clicking the logo (or an icon of a picture when there is none) replaces it, the pencil by the name renames the service; both are saved at once. The gear of a service and of a group is gone: a group has a list for how it is shown and a pencil for its name right in its header, both saved at once.
 - A service can be shown to visitors as "Status and days": the badge, the day bars with their cards and the page of the service with its status changes, but no response graph (the way the big status pages show most components). The table "As a list" under a graph is gone from the public page and from the check cards of the admin panel.
 - A check card in the admin panel has a "Log" switch that replaces the graph with the runs of that check: OK, WARN or ERROR, the time, the latency, the code, the reason in words and the raw error text under it; identical runs in a row fold into one line with the span of time and the count. The last 200 runs of a check are kept in memory; warnings and errors are also stored (the same one at most every 5 minutes) and cleaned with the history retention. Visitors never see the log.
+
+## 0.2.7 — 2026-12-09
+
+- Telegram writes about incidents and maintenance: one message for each, pinned (the bot's note about the pin is deleted). Every update edits that message; when the incident is resolved or the maintenance is over, a new message says so and the old one is unpinned. Work not yet announced is not sent. Times in these messages show in the time zone and clock of whoever reads them. Pinning needs the right to pin in the chat; without it the message is still sent.
 - Times and dates follow the system: a 12-hour or a 24-hour clock, and for English the American or the European order of the date.
 
 ## 0.2.6 — 2026-12-09
