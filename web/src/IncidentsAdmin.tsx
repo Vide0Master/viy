@@ -1,7 +1,7 @@
-import { IconCircleCheck, IconPencil, IconTrash } from '@tabler/icons-react'
+import { IconCircleCheck, IconHash, IconPencil, IconTrash } from '@tabler/icons-react'
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { errorCode, request, type AdminIncidents, type Affected, type Maintenance, type Service, type Stage, type Status, type Tag, type Template } from './api'
-import { DateTimeField, NumberField, Segmented } from './Controls'
+import { DateTimeField, NumberField, Segmented, Button, IconButton, Select } from './Controls'
 import { ConfirmButton } from './Groups'
 import { languages, type Language, type Strings } from './i18n'
 import { duration, fromLocalInput, named, spread, toggleTag } from './rules'
@@ -24,7 +24,6 @@ type Open =
 // How long before its start maintenance may be announced on the main page, in seconds.
 const leads = [3600, 6 * 3600, 86400, 3 * 86400, 7 * 86400]
 const stages: Stage[] = ['reported', 'investigating', 'identified', 'monitoring', 'resolved']
-const iconButton = 'shrink-0 cursor-pointer rounded-full p-1.5 text-slate-500 transition hover:bg-slate-500/15 hover:text-accent-ink'
 const when = (seconds: number, language: Language) => new Date(seconds * 1000).toLocaleString(tag(language), { dateStyle: 'medium', timeStyle: 'short' })
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
@@ -69,13 +68,13 @@ function ServicePicker({ language, services, statuses, tags, chosen = [], presse
       {offered.map((x) => <option key={x.id} value={x.id}>{statusName(x, language)}</option>)}
     </>
   )
-  const row = (key: string, label: string, name: string, value: number, inherit?: boolean) => (
+  const row = (key: string, label: string, name: string, value: number, inherit?: boolean, tag?: boolean) => (
     <div key={key} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-      <span className="min-w-0 break-words">{label}</span>
-      <select name={name} className="input w-auto" aria-label={`${label}: ${t.incidents.status}`} defaultValue={value}>
+      <span className="min-w-0 break-words">{tag ? <><IconHash aria-hidden="true" className="inline size-[1em] align-[-0.1em]" /> {label.slice(2)}</> : label}</span>
+      <Select name={name} className="input w-auto" aria-label={`${label}: ${t.incidents.status}`} defaultValue={value}>
         {inherit && <option value={asTag}>{t.tags.asTag}</option>}
         {options}
-      </select>
+      </Select>
     </div>
   )
   return (
@@ -85,7 +84,7 @@ function ServicePicker({ language, services, statuses, tags, chosen = [], presse
         <div role="group" aria-label={t.tabs.tags} className="flex flex-wrap gap-2">
           {tags.map((x) => (
             <button key={x.id} type="button" aria-pressed={down.has(x.id)} onClick={() => press(x.id)}
-              className="cursor-pointer rounded-lg bg-slate-500/10 px-2.5 py-1 break-all aria-pressed:bg-accent aria-pressed:text-on-accent"># {x.name}</button>
+              className="cursor-pointer rounded-lg bg-slate-500/10 px-2.5 py-1 break-all aria-pressed:bg-accent aria-pressed:text-on-accent"><IconHash aria-hidden="true" className="inline size-[1em] align-[-0.1em]" /> {x.name}</button>
           ))}
         </div>
       )}
@@ -101,18 +100,18 @@ function ServicePicker({ language, services, statuses, tags, chosen = [], presse
       {template && tags.filter((x) => down.has(x.id)).map((x) => (
         <div key={x.id}>
           <input type="hidden" name="tags" value={x.id} />
-          {row(`tag${x.id}`, `# ${x.name}`, `tag-${x.id}`, kept?.tags?.find((k) => k.id === x.id)?.status ?? usual)}
+          {row(`tag${x.id}`, `# ${x.name}`, `tag-${x.id}`, kept?.tags?.find((k) => k.id === x.id)?.status ?? usual, undefined, true)}
         </div>
       ))}
       {!template && shown.length > 1 && (
         <label className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-slate-200 pb-2 text-slate-500">
           {t.tags.all}
           {/* It only sets the ones below, each of which can then be changed. */}
-          <select className="input w-auto" value="" onChange={(e) => e.currentTarget.closest('fieldset')!
+          <Select value="" onChange={(e) => e.currentTarget.closest('fieldset')!
             .querySelectorAll<HTMLSelectElement>('select[name^="status-"]').forEach((x) => { x.value = e.currentTarget.value })}>
             <option value="" disabled>—</option>
             {options}
-          </select>
+          </Select>
         </label>
       )}
       {shown.map((s) => {
@@ -167,10 +166,10 @@ function DescriptionField({ t, value }: { t: Strings; value?: string }) {
 function NoticeField({ t, value }: { t: Strings; value?: number }) {
   return (
     <Field label={t.incidents.notice}>
-      <select name="notice" className="input" defaultValue={value ?? 0}>
+      <Select name="notice" className="input" defaultValue={value ?? 0}>
         <option value={0}>{t.incidents.noticeAlways}</option>
         {leads.map((s) => <option key={s} value={s}>{t.incidents.noticeBefore.replace('{}', duration(s * 1000, t.incidents.units))}</option>)}
-      </select>
+      </Select>
     </Field>
   )
 }
@@ -202,13 +201,13 @@ function MaintenanceFields({ value, pressed, ...picker }: PickerProps & { value?
               {t.incidents.message}
               <input name="deadlineMessage" className="input" maxLength={2000} defaultValue={d.message} />
             </label>
-            <button type="button" className="button-quiet" aria-label={t.incidents.removeDeadline} onClick={() => setRows(rows.filter((x) => x.key !== d.key))}>✕</button>
+            <Button type="button" aria-label={t.incidents.removeDeadline} onClick={() => setRows(rows.filter((x) => x.key !== d.key))}>✕</Button>
           </div>
         ))}
         {rows.length < 10 && (
-          <button type="button" className="button-quiet self-start" onClick={() => setRows([...rows, { at: 0, message: '', key: Math.max(-1, ...rows.map((x) => x.key)) + 1 }])}>
+          <Button className="self-start" type="button" onClick={() => setRows([...rows, { at: 0, message: '', key: Math.max(-1, ...rows.map((x) => x.key)) + 1 }])}>
             {t.incidents.addDeadline}
-          </button>
+          </Button>
         )}
       </fieldset>
       <NoticeField t={t} value={value?.notice} />
@@ -227,10 +226,10 @@ function FromTemplate({ t, templates, value, onChange }: { t: Strings; templates
   if (templates.length === 0) return null
   return (
     <Field label={t.incidents.fromTemplate}>
-      <select className="input" value={value ?? 0} onChange={(e) => onChange(templates.find((x) => x.id === Number(e.target.value)))}>
+      <Select className="w-full" value={value ?? 0} onChange={(e) => onChange(templates.find((x) => x.id === Number(e.target.value)))}>
         <option value={0}>{t.incidents.noTemplate}</option>
         {templates.map((x) => <option key={x.id} value={x.id}>{x.title}</option>)}
-      </select>
+      </Select>
     </Field>
   )
 }
@@ -312,13 +311,11 @@ function UpdateText({ t, text, className, save }: { t: Strings; text: string; cl
   const [busy, setBusy] = useState(false)
   if (!editing) {
     return (
-      <p className={className}>
-        {text}
-        <button type="button" className="ml-1.5 inline cursor-pointer align-[-0.15em] text-slate-500 hover:text-accent-ink"
-          aria-label={t.incidents.amend} title={t.incidents.amend} onClick={() => { setError(undefined); setEditing(true) }}>
-          <IconPencil aria-hidden="true" className="inline size-[1em]" />
-        </button>
-      </p>
+      <div className="flex items-start gap-1">
+        <p className={`min-w-0 ${className}`}>{text}</p>
+        <IconButton className="-my-1" label={t.incidents.amend} icon={<IconPencil aria-hidden="true" className="size-4" />}
+          onClick={() => { setError(undefined); setEditing(true) }} />
+      </div>
     )
   }
   async function submit(e: FormEvent<HTMLFormElement>) {
@@ -337,8 +334,8 @@ function UpdateText({ t, text, className, save }: { t: Strings; text: string; cl
       <textarea name="text" className="input" rows={3} maxLength={2000} autoFocus aria-label={t.incidents.text} defaultValue={text} />
       {error && <p role="alert" className="text-red-700">{error}</p>}
       <div className="flex gap-2">
-        <button className="button" disabled={busy}>{t.save}</button>
-        <button type="button" className="button-quiet" onClick={() => setEditing(false)}>{t.cancel}</button>
+        <Button variant="primary" disabled={busy}>{t.save}</Button>
+        <Button type="button" onClick={() => setEditing(false)}>{t.cancel}</Button>
       </div>
     </form>
   )
@@ -351,10 +348,8 @@ function Head({ t, title, badge, tone, onEdit, question, onRemove }:
     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
       <h3 className="min-w-0 flex-1 text-base font-semibold break-words">{title}</h3>
       {badge && <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium tabular-nums ${tone}`}>{badge}</span>}
-      <button type="button" className={iconButton} aria-label={t.incidents.edit} title={t.incidents.edit} onClick={onEdit}>
-        <IconPencil aria-hidden="true" className="size-4.5" />
-      </button>
-      <ConfirmButton t={t} label={t.remove} question={question} onYes={onRemove} icon={<IconTrash aria-hidden="true" className="size-4.5" />} />
+      <IconButton label={t.incidents.edit} icon={<IconPencil aria-hidden="true" className="size-4" />} onClick={onEdit} />
+      <ConfirmButton t={t} label={t.remove} question={question} onYes={onRemove} icon={<IconTrash aria-hidden="true" className="size-4" />} />
     </div>
   )
 }
@@ -433,7 +428,7 @@ export function IncidentsSection({ language, services, statuses, tags }: PickerP
           })}
         </ol>
         {followers(`incident-${i.id}`)}
-        <button type="button" className="button-quiet self-start" onClick={() => setOpen({ kind: 'update', of: i })}>{t.incidents.update}</button>
+        <Button className="self-start" type="button" onClick={() => setOpen({ kind: 'update', of: i })}>{t.incidents.update}</Button>
       </article>
     )
   }
@@ -466,7 +461,7 @@ export function IncidentsSection({ language, services, statuses, tags }: PickerP
   } as const
   const forms = { language, services, statuses, tags, send, onClose: () => setOpen(undefined), templates: data?.templates ?? [] }
   return (
-    <Tab title={t.tabs.incidents} action={<button type="button" className="button" onClick={() => setOpen(add[tab][1])}>{add[tab][0]}</button>}>
+    <Tab title={t.tabs.incidents} action={<Button variant="primary" type="button" onClick={() => setOpen(add[tab][1])}>{add[tab][0]}</Button>}>
       <Segmented label={t.incidents.title} value={tab} onChange={setTab}
         options={[['incidents', t.incidents.title], ['maintenance', t.incidents.maintenance], ['templates', t.incidents.templates]]} />
       {error && <p role="alert" className="text-red-700">{error}</p>}

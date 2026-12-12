@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
-import { Link } from 'react-router'
 import { errorCode, request, type ErrorCode } from './api'
 import type { Strings } from './i18n'
+import { Button } from './Controls'
 
 const field = 'flex flex-col gap-1'
 const panel = 'mx-auto flex max-w-sm flex-col gap-4'
@@ -34,8 +34,8 @@ export function Forgot({ t, language, onBack }: { t: Strings; language: string; 
       </label>
       {done && <p role="status">{t.reset.sent}</p>}
       {error && <p role="alert" className="text-red-700">{t.errors[error]}</p>}
-      <button className="button" disabled={busy}>{t.reset.send}</button>
-      <button type="button" className="button-quiet" onClick={onBack}>{t.cancel}</button>
+      <Button variant="primary" disabled={busy}>{t.reset.send}</Button>
+      <Button type="button" onClick={onBack}>{t.cancel}</Button>
     </form>
   )
 }
@@ -68,7 +68,7 @@ export function NewPassword({ t, canLogin, onDone }: { t: Strings; canLogin: boo
     return (
       <div className={panel}>
         <p role="status">{t.reset.done}</p>
-        <Link className="button self-start" to="/admin">{t.login}</Link>
+        <Button variant="primary" className="self-start" to="/admin">{t.login}</Button>
       </div>
     )
   return (
@@ -80,7 +80,7 @@ export function NewPassword({ t, canLogin, onDone }: { t: Strings; canLogin: boo
         <span className="text-sm text-slate-500">{t.passwordHint}</span>
       </label>
       {error && <p role="alert" className="text-red-700">{t.errors[error]}</p>}
-      <button className="button" disabled={busy}>{t.save}</button>
+      <Button variant="primary" disabled={busy}>{t.save}</Button>
     </form>
   )
 }

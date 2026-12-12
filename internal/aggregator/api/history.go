@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/Vide0Master/viy/internal/aggregator/checklog"
 	"github.com/Vide0Master/viy/internal/aggregator/db"
 	"github.com/Vide0Master/viy/internal/aggregator/history"
 	"github.com/Vide0Master/viy/internal/aggregator/monitor"
@@ -23,6 +24,7 @@ type publicDetail struct {
 	publicName
 	Logo     string          `json:"logo,omitempty"`
 	LogoDark string          `json:"logoDark,omitempty"`
+	View     string          `json:"view"`
 	Status   int64           `json:"status"`
 	Statuses []publicStatus  `json:"statuses"`
 	Points   []history.Point `json:"points"`
@@ -61,6 +63,9 @@ type pastEvent struct {
 	Status int64 `json:"status"`
 }
 
+// hasPage tells whether visitors get the days and a page of the service; "status" gives them the badge alone.
+func hasPage(view string) bool { return view == "history" || view == "days" }
+
 // publicEvents lists what happened on the days the page draws, newest first.
 func (o Options) publicEvents(w http.ResponseWriter, r *http.Request) {
 	settings, events, now, err := o.days(r)
@@ -72,7 +77,7 @@ func (o Options) publicEvents(w http.ResponseWriter, r *http.Request) {
 	s := o.snapshot()
 	past := []pastEvent{}
 	for _, service := range s.Services {
-		if service.Service.View != "history" {
+		if !hasPage(service.Service.View) {
 			continue
 		}
 		for _, e := range events[service.ID] {
@@ -145,7 +150,7 @@ func (o Options) publicHistory(w http.ResponseWriter, r *http.Request) {
 	snapshot := o.snapshot()
 	used := map[int64]bool{}
 	for _, s := range snapshot.Services {
-		if s.Service.View == "history" {
+		if hasPage(s.Service.View) {
 			b := bars(events[s.ID], settings.PageDays, now)
 			inDays(used, b)
 			services[strconv.FormatInt(s.ID, 10)] = b
@@ -181,13 +186,14 @@ func writeHistoryError(w http.ResponseWriter, err error) {
 func (o Options) publicService(w http.ResponseWriter, r *http.Request) {
 	s, service := o.find(r)
 	// A service shown by status alone looks to visitors like one that is not there.
-	if service == nil || service.Service.View != "history" {
+	if service == nil || !hasPage(service.Service.View) {
 		writeError(w, db.ErrNotFound)
 		return
 	}
 	var all [][]history.Point
 	for _, c := range service.Service.Checks {
-		if c.Internal {
+		// Visitors of a service shown by days get no response graph.
+		if c.Internal || service.Service.View != "history" {
 			continue
 		}
 		points, err := o.points(r, db.CheckSeries(c.ID))
@@ -202,7 +208,7 @@ func (o Options) publicService(w http.ResponseWriter, r *http.Request) {
 		writeError(w, err)
 		return
 	}
-	out := publicDetail{publicName: nameOf(service.Service), Logo: service.Service.Logo, LogoDark: service.Service.LogoDark, Status: service.Status, Maintenance: service.Maintenance,
+	out := publicDetail{publicName: nameOf(service.Service), Logo: service.Service.Logo, LogoDark: service.Service.LogoDark, View: service.Service.View, Status: service.Status, Maintenance: service.Maintenance,
 		Points: history.Combine(all), Events: []publicEvent{}, serviceHistory: bars(events[service.ID], settings.PageDays, now)}
 	used := map[int64]bool{service.Status: true}
 	list := events[service.ID]
@@ -243,6 +249,30 @@ func (o Options) publicService(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, out)
 }
 
+// checkLog gives the runs of a check as an administrator reads them: what is stored of the
+// warnings and errors before the runs the memory still holds, then those, oldest first.
+func (o Options) checkLog(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		writeCode(w, http.StatusBadRequest, "bad_request")
+		return
+	}
+	stored, err := o.DB.CheckLog(r.Context(), id, 0)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	recent := o.Monitor.Log(id)
+	out := []checklog.Entry{}
+	for _, e := range stored {
+		if len(recent) == 0 || e.At < recent[0].At {
+			out = append(out, e)
+		}
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	writeJSON(w, http.StatusOK, append(out, recent...))
+}
+
 func (o Options) historyRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/public/history", o.publicHistory)
 	mux.HandleFunc("GET /api/public/services/{id}", o.publicService)
@@ -277,6 +307,7 @@ func (o Options) historyRoutes(mux *http.ServeMux) {
 			Statuses []publicStatus `json:"statuses"`
 		}{nameOf(service.Service), checks, behind, usedStatuses(snapshot, used)})
 	}))
+	mux.Handle("GET /api/checks/{id}/log", o.protect(o.checkLog))
 	mux.Handle("GET /api/agents/{agent}/history", o.protect(func(w http.ResponseWriter, r *http.Request) {
 		points, err := o.points(r, db.AgentSeries(r.PathValue("agent"), r.URL.Query().Get("metric")))
 		if err != nil {

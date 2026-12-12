@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { toggleTag, spread, bySeverity, severity, issueText, transitionKind, tabDirection, same, tabOf, envOf, captionColor, spanUptime, dayWorst, duration, lift, dayUptime, named, contrast, darkPage, outputSize, themeColors, flat, moveService, placeOf, reordered, adminPlace, pending, words, fromLocalInput, toLocalInput, bindCommand, buildOf, compareUrl, daySpans, hexToHsl, hslToHex, monthDays, daysLeft, memorySize, groupByDay, differs, niceTop, segments, stepOf, newStatus, parseNotes, passwordMayTravel, readComparison, screen, timeTag } from './rules.ts'
+import { toggleTag, spread, bySeverity, severity, issueText, transitionKind, tabDirection, same, tabOf, envOf, captionColor, spanUptime, dayWorst, duration, lift, dayUptime, named, contrast, darkPage, outputSize, themeColors, flat, moveService, placeOf, reordered, adminPlace, pending, words, fromLocalInput, toLocalInput, bindCommand, buildOf, compareUrl, daySpans, hexToHsl, hslToHex, monthDays, daysLeft, memorySize, groupByDay, differs, niceTop, segments, stepOf, newStatus, parseNotes, passwordMayTravel, readComparison, screen, timeTag, sortChecks, countChanges, shows, foldRepeats } from './rules.ts'
 
 test('the way a move between tabs goes', () => {
   assert.equal(tabDirection('/admin/tags', '/admin/agents'), 1)
@@ -279,7 +279,7 @@ test('a refused value opens the tab it is on', () => {
   assert.equal(tabOf('checks.1.target'), 'checks')
   assert.equal(tabOf('rule'), 'checks')
   for (const field of ['name', 'translations', 'group']) assert.equal(tabOf(field), 'look')
-  for (const field of ['view', 'internal']) assert.equal(tabOf(field), 'visitors')
+  for (const field of ['view', 'internal']) assert.equal(tabOf(field), 'checks')
 })
 
 test('a form that says the same as before has nothing to save', () => {
@@ -326,4 +326,38 @@ test('the locale of times follows the system', () => {
   assert.equal(timeTag('en', 'h12', true), 'en-US-u-hc-h12')
   assert.equal(timeTag('en', 'h23', false), 'en-GB-u-hc-h23')
   assert.equal(timeTag('uk', undefined, true), 'uk')
+})
+
+test('checks sorted by service or by type', () => {
+  const rows = [{ name: 'b', type: 'http' }, { name: 'a', type: 'tcp' }, { name: 'c', type: 'http' }, { name: 'a', type: 'dns' }]
+  assert.deepEqual(sortChecks(rows, 'service').map((r) => r.name + r.type), ['adns', 'atcp', 'bhttp', 'chttp'])
+  assert.deepEqual(sortChecks(rows, 'type').map((r) => r.name + r.type), ['adns', 'bhttp', 'chttp', 'atcp'])
+  assert.equal(rows[0].name, 'b')
+})
+
+test('how many edits wait to be saved on a service page', () => {
+  const check = { id: 1, type: 'tcp', target: 'a:1', agent: 'x', interval: 30, timeout: 5, expectCode: 0, skipVerify: false, expect: '', record: 'A', resolver: '' }
+  const saved = { id: 7, name: 's', group: 0, rule: 'all', view: 'history', checks: [check, { ...check, id: 2 }] }
+  assert.equal(countChanges(saved, saved), 0)
+  assert.equal(countChanges(saved, { ...saved, checks: [{ ...check, target: 'b:2' }, saved.checks[1]] }), 1)
+  assert.equal(countChanges(saved, { ...saved, checks: [saved.checks[0]] }), 1)
+  assert.equal(countChanges(saved, { ...saved, checks: [...saved.checks, { ...check, id: undefined }] }), 1)
+  assert.equal(countChanges(saved, { ...saved, view: 'status', group: 3, tags: [1] }), 3)
+})
+
+test('what each level of view gives visitors', () => {
+  assert.deepEqual(['status', 'days', 'history'].map((v) => shows(v, 'days')), [false, true, true])
+  assert.deepEqual(['status', 'days', 'history'].map((v) => shows(v, 'page')), [false, true, true])
+  assert.deepEqual(['status', 'days', 'history'].map((v) => shows(v, 'graph')), [false, false, true])
+})
+
+test('runs of a check that came out alike fold into one line', () => {
+  const e = (at, level, reason = '', ms = 1) => ({ at, level, reason, ms })
+  assert.deepEqual(foldRepeats([]), [])
+  const rows = foldRepeats([e(1, 'ok'), e(2, 'ok'), e(3, 'error', 'refused'), e(4, 'error', 'refused', 9), e(5, 'error', 'timeout'), e(6, 'ok')])
+  assert.deepEqual(rows.map((r) => [r.level, r.reason, r.count, r.from, r.to]), [['ok', '', 2, 1, 2], ['error', 'refused', 2, 3, 4], ['error', 'timeout', 1, 5, 5], ['ok', '', 1, 6, 6]])
+  // The line says what the latest of the alike said.
+  assert.equal(rows[1].ms, 9)
+  // Alike only in a row: the same come back after others as a line of their own.
+  assert.equal(foldRepeats([e(1, 'ok'), e(2, 'error', 'dns'), e(3, 'ok')]).length, 3)
 })

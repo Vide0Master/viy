@@ -3,6 +3,7 @@ import { ApiError, errorCode, request } from './api'
 import { FileDialog } from './FileDialog'
 import { Actions } from './Modal'
 import { languages, type Language } from './i18n'
+import { Button } from './Controls'
 
 /** The configuration as a file, out and back in. */
 export function BackupSection({ language, onRestored }: { language: Language; onRestored: () => void }) {
@@ -45,15 +46,15 @@ export function BackupSection({ language, onRestored }: { language: Language; on
     <section className="flex flex-col gap-3">
       <h3 className="text-base font-semibold">{b.title}</h3>
       <p className="text-sm text-slate-500">{b.intro}</p>
-      <a className="button-quiet self-start" href="/api/config/export" download>{b.download}</a>
+      <Button className="self-start" href="/api/config/export" download>{b.download}</Button>
       <p className="text-sm">{b.restore}</p>
-      <button type="button" className="button-quiet self-start" onClick={() => { setResult(undefined); setError(undefined); setOpen(true) }}>{b.choose}</button>
+      <Button className="self-start" type="button" onClick={() => { setResult(undefined); setError(undefined); setOpen(true) }}>{b.choose}</Button>
       <FileDialog t={t} title={b.choose} hint={t.files.drop} or={t.files.or} accept=".json,application/json"
         open={open} onClose={() => { if (!busy) drop() }}
         footer={chosen && (
           <Actions error={error}>
-            <button type="button" className="button-quiet" disabled={busy} onClick={() => setChosen(undefined)}>{t.cancel}</button>
-            <button type="button" className="button-danger" disabled={busy} onClick={() => void restore(chosen)}>{b.yes}</button>
+            <Button type="button" disabled={busy} onClick={() => setChosen(undefined)}>{t.cancel}</Button>
+            <Button variant="danger" type="button" disabled={busy} onClick={() => void restore(chosen)}>{b.yes}</Button>
           </Actions>
         )} onFile={(f) => { if (!busy) setChosen(f) }}>
         {chosen && (

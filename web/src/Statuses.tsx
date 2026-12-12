@@ -1,4 +1,4 @@
-import { ColorField, NumberField } from './Controls'
+import { ColorField, NumberField, Button, Select } from './Controls'
 import { Tab } from './Layout'
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { ApiError, errorCode, request, type Effect, type ErrorCode, type Kind, type Status } from './api'
@@ -28,8 +28,8 @@ export function Statuses({ language, statuses, act, onSaved }: Props) {
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         {handle}
         <span className="min-w-0 flex-1"><StatusBadge status={s} language={language} /></span>
-        <button className="button-quiet ml-auto" aria-expanded={open === s.id} aria-label={`${t.settings}: ${statusName(s, language)}`}
-          onClick={() => setOpen(open === s.id ? undefined : s.id)}><GearIcon /></button>
+        <Button className="ml-auto" aria-expanded={open === s.id} aria-label={`${t.settings}: ${statusName(s, language)}`}
+          onClick={() => setOpen(open === s.id ? undefined : s.id)}><GearIcon /></Button>
       </div>
       {open === s.id && (
         <>
@@ -48,7 +48,7 @@ export function Statuses({ language, statuses, act, onSaved }: Props) {
 
   return (
     <Tab title={t.statuses} hint={t.statusHint}
-      action={open !== 0 && <button type="button" className="button" onClick={() => setOpen(0)}>{t.addStatus}</button>}>
+      action={open !== 0 && <Button variant="primary" type="button" onClick={() => setOpen(0)}>{t.addStatus}</Button>}>
       <SortableList t={t} ids={ranked} className="card divide-y divide-slate-200"
         onOrder={(ids) => act(() => request('POST', '/api/order/statuses', { ids }))}>
         {(ids) => (
@@ -130,9 +130,9 @@ function StatusEditor({ language, status, onClose, onSaved }: { language: Langua
         <>
           <label className={label}>
             {t.effect}
-            <select className="input font-normal" value={draft.effect} onChange={(e) => set({ effect: e.target.value as Effect, internal: draft.internal && e.target.value === 'degraded' })}>
+            <Select className="w-full font-normal" value={draft.effect} onChange={(e) => set({ effect: e.target.value as Effect, internal: draft.internal && e.target.value === 'degraded' })}>
               {(['ok', 'degraded', 'outage'] as const).map((v) => <option key={v} value={v}>{t.effects[v]}</option>)}
-            </select>
+            </Select>
             {hint('effect')}
           </label>
           {draft.effect === 'degraded' && (
@@ -144,9 +144,9 @@ function StatusEditor({ language, status, onClose, onSaved }: { language: Langua
           )}
           <label className={label}>
             {t.condition}
-            <select className="input font-normal" value={draft.condition.kind} onChange={(e) => setCondition({ kind: e.target.value as Kind })}>
+            <Select className="w-full font-normal" value={draft.condition.kind} onChange={(e) => setCondition({ kind: e.target.value as Kind })}>
               {(['success', 'failure', 'slower', 'code', 'expiring'] as const).map((v) => <option key={v} value={v}>{t.kinds[v]}</option>)}
-            </select>
+            </Select>
           </label>
           {draft.condition.kind === 'slower' && (
             <label className={label}>
@@ -175,8 +175,8 @@ function StatusEditor({ language, status, onClose, onSaved }: { language: Langua
       )}
       {error && <p role="alert" className="text-sm text-red-700">{t.errors[error.code]}</p>}
       <div className="flex flex-wrap gap-2">
-        <button className="button" disabled={busy}>{t.save}</button>
-        <button type="button" className="button-quiet" onClick={onClose}>{t.cancel}</button>
+        <Button variant="primary" disabled={busy}>{t.save}</Button>
+        <Button type="button" onClick={onClose}>{t.cancel}</Button>
       </div>
     </form>
   )

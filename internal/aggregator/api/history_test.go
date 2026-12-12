@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Vide0Master/viy/internal/aggregator/checklog"
 	"github.com/Vide0Master/viy/internal/aggregator/db"
 )
 
@@ -69,6 +70,7 @@ func TestVisitorsSeeHistoryWithoutAddresses(t *testing.T) {
 	for _, id := range []string{strconv.FormatInt(closed, 10), "999", "x"} {
 		e.expect(t, "GET", "/api/public/services/"+id+"?range=24h", "", 404, `"not_found"`)
 	}
+	e.expect(t, "GET", "/api/public/services/"+strconv.FormatInt(open, 10)+"?range=1h", "", 200, `"view":"history"`)
 	e.expect(t, "GET", "/api/public/services/"+strconv.FormatInt(open, 10)+"?range=1y", "", 400, `"bad_request"`)
 }
 
@@ -135,4 +137,44 @@ func TestVisitorsGetNothingOfAnInternalCheck(t *testing.T) {
 	if got := e.expect(t, "GET", path, "", 200, `"points"`); strings.Contains(got, "777") {
 		t.Fatal(got)
 	}
+}
+
+func TestDaysViewShowsDaysButNoGraph(t *testing.T) {
+	e := setup(t)
+	e.register(t)
+	days, _ := e.watched(t, "days")
+	e.expect(t, "POST", "/api/logout", "", 204, "")
+	id := strconv.FormatInt(days, 10)
+
+	e.expect(t, "GET", "/api/public", "", 200, `"view":"days"`)
+	all := e.expect(t, "GET", "/api/public/history", "", 200, `"pageDays":90`)
+	if !strings.Contains(all, `"`+id+`":{`) {
+		t.Fatal("day bars missing", all)
+	}
+	e.expect(t, "GET", "/api/public/events", "", 200, `"name":"site days"`)
+	for _, span := range []string{"5m", "1h", "24h", "7d", "30d", "90d"} {
+		got := e.expect(t, "GET", "/api/public/services/"+id+"?range="+span, "", 200, `"view":"days"`)
+		if strings.Contains(got, `"avg"`) || strings.Contains(got, "secret.internal") {
+			t.Fatal(span, got)
+		}
+	}
+}
+
+func TestAdminCheckLog(t *testing.T) {
+	e := setup(t)
+	e.register(t)
+	_, check := e.watched(t, "status")
+	path := "/api/checks/" + strconv.FormatInt(check, 10) + "/log"
+	old := checklog.Entry{At: time.Now().Add(-time.Hour).UnixMilli(), Level: "error", Reason: "refused", Error: "connection refused"}
+	if err := e.db.AddCheckLog(t.Context(), check, old); err != nil {
+		t.Fatal(err)
+	}
+	body := e.expect(t, "GET", path, "", 200, `"reason":"refused"`)
+	if !strings.HasPrefix(body, `[`) {
+		t.Fatal(body)
+	}
+	e.expect(t, "GET", "/api/checks/999/log", "", 200, `[]`)
+	e.expect(t, "GET", "/api/checks/x/log", "", 400, `"bad_request"`)
+	e.expect(t, "POST", "/api/logout", "", 204, "")
+	e.expect(t, "GET", path, "", 401, "")
 }

@@ -1,25 +1,26 @@
 import { IconArrowLeft, IconHome } from '@tabler/icons-react'
-import { NumberField } from './Controls'
+import { NumberField, Button, Select } from './Controls'
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router'
-import { errorCode, request, type ErrorCode, type HistorySettings, type PastEvents, type PublicService, type ServiceHistory, type StatusLook } from './api'
+import { errorCode, request, type ErrorCode, type HistorySettings, type PastEvents, type PublicService, type StatusLook } from './api'
 import { Chart, SpanPicker, type Span } from './Chart'
 import { DayBars } from './DayBars'
 import { IncidentCard, Notices } from './Incidents'
 import { languages, type Language } from './i18n'
-import { ServiceGlow, ServiceName, type Pictured } from './ServiceArt'
-import { duration, groupByDay, type Point, named } from './rules'
+import { ServiceGlow, ServiceName } from './ServiceArt'
+import { duration, groupByDay, type Point, named, shows } from './rules'
 import { maintenanceLook, StatusBadge } from './StatusBadge'
 import { tag } from './clock'
 
 /** Asks again every few seconds: often for the freshest range, rarely for long ones. */
-export function usePolled<T>(path: string, seconds: number, onLost?: () => void) {
+/** `keep` leaves the old answer on show while a new path is asked for, so that switching a range does not blank the page. */
+export function usePolled<T>(path: string, seconds: number, onLost?: () => void, keep = false) {
   const [data, setData] = useState<T>()
   const [error, setError] = useState<ErrorCode>()
   useEffect(() => {
     let timer: number | undefined
     let gone = false
-    setData(undefined)
+    if (!keep) setData(undefined)
     setError(undefined)
     const poll = async () => {
       try {
@@ -39,23 +40,23 @@ export function usePolled<T>(path: string, seconds: number, onLost?: () => void)
       gone = true
       clearTimeout(timer)
     }
-  }, [path, seconds, onLost])
+  }, [path, seconds, onLost, keep])
   return { data, error }
 }
 
-const every = (span: Span) => (span === '5m' ? 2 : span === '1h' ? 15 : 60)
+export const every = (span: Span) => (span === '5m' ? 2 : span === '1h' ? 15 : 60)
 
 /** What visitors see of one service. */
 export function ServicePage({ language }: { language: Language }) {
   const t = languages[language]
   const { id } = useParams()
   const [span, setSpan] = useState<Span>('24h')
-  const { data, error } = usePolled<PublicService>(`/api/public/services/${encodeURIComponent(id!)}?range=${span}`, every(span))
+  const { data, error } = usePolled<PublicService>(`/api/public/services/${encodeURIComponent(id!)}?range=${span}`, every(span), undefined, true)
   const look = (status: number) => (status === maintenanceLook.id ? maintenanceLook : data?.statuses.find((s) => s.id === status || (status === 0 && s.builtin === 'nodata')))
   const service = data && { ...data, id: Number(id) }
   return (
     <div className="flex flex-col gap-4">
-      <Link className="button-quiet inline-flex items-center gap-1.5 self-start" to="/"><IconHome aria-hidden="true" className="size-4" />{t.publicPage}</Link>
+      <Button className="self-start" to="/"><IconHome aria-hidden="true" className="size-4" />{t.publicPage}</Button>
       {error && <p role="alert" className="text-red-700">{t.errors[error]}</p>}
       {!data && !error && <p data-loading>{t.loading}</p>}
       {data && service && (
@@ -68,10 +69,10 @@ export function ServicePage({ language }: { language: Language }) {
             <div className="basis-full"><DayBars language={language} statuses={data.statuses} days={data.days} uptime={data.uptime} /></div>
           </div>
           <Notices language={language} incidents={data.incidents} maintenance={data.notices} follow={{ mail: data.subscriptions, push: data.push }} />
-          <div className="card p-4">
-            <Chart t={t} locale={language} points={data.points} span={span} unit={t.ms} label={t.history.responseTime}
+          {shows(data.view, 'graph') && <div className="card p-4">
+            <Chart t={t} locale={language} points={data.points} span={span} table={false} unit={t.ms} label={t.history.responseTime}
               head={<SpanPicker t={t} value={span} onChange={setSpan} />} />
-          </div>
+          </div>}
           <Changes language={language} events={data.events} look={look} />
         </>
       )}
@@ -111,7 +112,7 @@ function Changes({ language, events, look }: { language: Language; events: Publi
           </ul>
         </div>
       ))}
-      {!all && rows.length > firstChanges && <button type="button" className="button-quiet self-start" onClick={() => setAll(true)}>{t.history.showMore}</button>}
+      {!all && rows.length > firstChanges && <Button className="self-start" type="button" onClick={() => setAll(true)}>{t.history.showMore}</Button>}
     </section>
   )
 }
@@ -123,7 +124,7 @@ export function EventsPage({ language }: { language: Language }) {
   const look = (status: number) => (status === maintenanceLook.id ? maintenanceLook : data?.statuses.find((s) => s.id === status || (status === 0 && s.builtin === 'nodata')))
   return (
     <div className="flex flex-col gap-5">
-      <Link className="button-quiet inline-flex items-center gap-1.5 self-start" to="/"><IconHome aria-hidden="true" className="size-4" />{t.publicPage}</Link>
+      <Button className="self-start" to="/"><IconHome aria-hidden="true" className="size-4" />{t.publicPage}</Button>
       <h1 className="text-xl font-semibold">{t.history.past}</h1>
       {error && <p role="alert" className="text-red-700">{t.errors[error]}</p>}
       {!data && !error && <p>{t.loading}</p>}
@@ -152,41 +153,11 @@ export function EventsPage({ language }: { language: Language }) {
   )
 }
 
-/** Every check of a service, for the administrator. */
-export function ServiceHistoryPage({ id, service, status, language, onSessionLost }:
-  { id: string; service?: Pictured; status?: StatusLook; language: Language; onSessionLost: () => void }) {
-  const t = languages[language]
-  const [span, setSpan] = useState<Span>('24h')
-  const { data, error } = usePolled<ServiceHistory>(`/api/services/${encodeURIComponent(id)}/history?range=${span}`, every(span), onSessionLost)
-  return (
-    <div className="flex flex-col gap-4">
-      <Link className="button-quiet inline-flex items-center gap-1.5 self-start" to="/admin/services"><IconArrowLeft aria-hidden="true" className="size-4" />{t.history.back}</Link>
-      {error && <p role="alert" className="text-red-700">{t.errors[error]}</p>}
-      {!data && !error && <p data-loading>{t.loading}</p>}
-      {data && (
-        <div className="card arted relative flex flex-wrap items-center gap-3 px-4 py-4">
-          {service && <ServiceGlow service={service} />}
-          <h1 className="min-w-0 flex-1 text-xl font-semibold break-words"><ServiceName service={service ?? { id: Number(id) }}>{named(data, language)}</ServiceName></h1>
-          <StatusBadge status={status} language={language} />
-          <div className="basis-full"><DayBars language={language} statuses={data.statuses} days={data.days} uptime={data.uptime} /></div>
-        </div>
-      )}
-      {/* One period for all the graphs below. */}
-      <div className="self-start"><SpanPicker t={t} value={span} onChange={setSpan} /></div>
-      {data?.checks.map((c) => (
-        <div key={c.id} className="card p-4">
-          <Chart t={t} locale={language} points={c.points} span={span} unit={t.ms} label={`${c.type.toUpperCase()} ${c.target} · ${c.agent || t.noAgent}`} />
-        </div>
-      ))}
-    </div>
-  )
-}
-
 const hostMetrics = ['host.cpu.percent', 'host.mem.percent', 'host.disk.percent'] as const
 
 function Metric({ language, agent, metric, span, onSessionLost }: { language: Language; agent: string; metric: (typeof hostMetrics)[number]; span: Span; onSessionLost: () => void }) {
   const t = languages[language]
-  const { data, error } = usePolled<Point[]>(`/api/agents/${encodeURIComponent(agent)}/history?metric=${metric}&range=${span}`, every(span), onSessionLost)
+  const { data, error } = usePolled<Point[]>(`/api/agents/${encodeURIComponent(agent)}/history?metric=${metric}&range=${span}`, every(span), onSessionLost, true)
   if (error) return <p role="alert" className="text-red-700">{t.errors[error]}</p>
   if (!data) return <p>{t.loading}</p>
   return <div className="card p-4"><Chart t={t} locale={language} points={data} span={span} unit="%" top={100} label={t.history.metrics[metric]} /></div>
@@ -197,7 +168,7 @@ export function AgentPage({ name, language, onSessionLost }: { name: string; lan
   const [span, setSpan] = useState<Span>('1h')
   return (
     <div className="flex flex-col gap-5">
-      <Link className="button-quiet inline-flex items-center gap-1.5 self-start" to="/admin/agents"><IconArrowLeft aria-hidden="true" className="size-4" />{t.history.back}</Link>
+      <Button className="self-start" to="/admin/agents"><IconArrowLeft aria-hidden="true" className="size-4" />{t.history.back}</Button>
       <h1 className="card px-4 py-4 text-xl font-semibold break-all">{name}</h1>
       <div className="self-start"><SpanPicker t={t} value={span} onChange={setSpan} /></div>
       {hostMetrics.map((m) => <Metric key={m} language={language} agent={name} metric={m} span={span} onSessionLost={onSessionLost} />)}
@@ -239,11 +210,11 @@ export function HistorySection({ language }: { language: Language }) {
           </label>
           <label className="flex flex-col gap-1 text-sm">
             {t.history.bars}
-            <select className="input" value={settings.pageDays} onChange={(e) => change({ pageDays: Number(e.target.value) })}>
+            <Select className="w-full" value={settings.pageDays} onChange={(e) => change({ pageDays: Number(e.target.value) })}>
               {[30, 60, 90].map((n) => <option key={n} value={n}>{n}</option>)}
-            </select>
+            </Select>
           </label>
-          <button className="button">{saved ? t.history.saved : t.save}</button>
+          <Button variant="primary">{saved ? t.history.saved : t.save}</Button>
         </form>
       )}
     </section>

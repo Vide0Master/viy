@@ -182,6 +182,23 @@ func (o Options) admin(mux *http.ServeMux, changes *changer) {
 		}
 		w.WriteHeader(http.StatusNoContent)
 	}))
+	mux.Handle("PUT /api/agents/{agent}/name", o.protect(func(w http.ResponseWriter, r *http.Request) {
+		c, ok := readBody(w, r)
+		if !ok {
+			return
+		}
+		old := r.PathValue("agent")
+		// Its checks name the new agent, so this changes the configuration.
+		changes.finish(w, changes.change(r.Context(), func(ctx context.Context) error {
+			if err := o.DB.RenameAgent(ctx, old, c.Name); err != nil {
+				return err
+			}
+			// The streams reconnect with the same key and are known by the new name.
+			o.Hub.Remove(old)
+			o.Hub.Add(c.Name)
+			return nil
+		}))
+	}))
 	mux.Handle("DELETE /api/agents/{agent}", o.protect(func(w http.ResponseWriter, r *http.Request) {
 		name := r.PathValue("agent")
 		// Its checks are left without an agent, so this changes the configuration.

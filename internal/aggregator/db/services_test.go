@@ -209,6 +209,52 @@ func TestDeleteAgentUnassigns(t *testing.T) {
 	}
 }
 
+func TestRenameAgentFollowsEverywhere(t *testing.T) {
+	d := temp(t)
+	token := create(t, d, "box")
+	create(t, d, "other")
+	c := httpCheck()
+	c.Agent = "box"
+	s := service(c)
+	save(t, d, &s)
+	if err := d.SaveAgentSettings(ctx, "box", &AgentSettings{Server: "viy.example.com:9443", Interval: 5, Host: true}); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.AddHours(ctx, map[string]Bucket{AgentSeries("box", "host.cpu.percent"): {N: 1}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.RenameAgent(ctx, "box", "crate"); err != nil {
+		t.Fatal(err)
+	}
+	if name, ok, _ := d.LookupToken(ctx, token); !ok || name != "crate" {
+		t.Fatal(name, ok)
+	}
+	if got := services(t, d)[0].Checks[0]; got.Agent != "crate" || got.Revision != 2 {
+		t.Fatalf("%+v", got)
+	}
+	if got, err := d.AgentSettings(ctx, "crate"); err != nil || got == nil {
+		t.Fatal(got, err)
+	}
+	var n int
+	if err := d.SQL.QueryRow(`SELECT count(*) FROM history_hours WHERE series LIKE 'agent/crate/%'`).Scan(&n); err != nil || n != 1 {
+		t.Fatal(n, err)
+	}
+	// The name is taken, or is not a name; the same name is no change.
+	if err := d.RenameAgent(ctx, "crate", "OTHER"); !errors.Is(err, ErrExists) {
+		t.Fatal(err)
+	}
+	if err := d.RenameAgent(ctx, "crate", "a b"); !errors.Is(err, ErrBadName) {
+		t.Fatal(err)
+	}
+	if err := d.RenameAgent(ctx, "gone", "x"); !errors.Is(err, ErrNotFound) {
+		t.Fatal(err)
+	}
+	// Only the letters' case may change.
+	if err := d.RenameAgent(ctx, "crate", "Crate"); err != nil {
+		t.Fatal(err)
+	}
+}
+
 // Overrides of a deleted status go with it, without restarting the check.
 func TestDeleteStatusDropsOverrides(t *testing.T) {
 	d := temp(t)

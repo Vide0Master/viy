@@ -1,4 +1,4 @@
-import { NumberField } from './Controls'
+import { NumberField, Button, Select } from './Controls'
 import { useEffect, useState, type FormEvent } from 'react'
 import { ApiError, errorCode, request, type ErrorCode, type Mail, type MailGuess } from './api'
 import { languages, type Language } from './i18n'
@@ -76,7 +76,7 @@ export function MailSection({ language }: { language: Language }) {
         {text('from', m.from, 'viy@example.com')}
         {hint('email')}
         {text('name', m.name, 'Viy')}
-        <button type="button" className="button-quiet self-start" disabled={busy} onClick={detect}>{m.detect}</button>
+        <Button className="self-start" type="button" disabled={busy} onClick={detect}>{m.detect}</Button>
         {text('server', m.server, 'smtp.example.com')}
         <div className="grid grid-cols-2 items-start gap-3">
           <label className={label}>
@@ -86,11 +86,11 @@ export function MailSection({ language }: { language: Language }) {
           </label>
           <label className={label}>
             {m.security}
-            <select className="input font-normal" value={draft.security} onChange={(e) => set({ security: e.target.value as Mail['security'] })}>
+            <Select className="w-full font-normal" value={draft.security} onChange={(e) => set({ security: e.target.value as Mail['security'] })}>
               <option value="starttls">STARTTLS</option>
               <option value="tls">TLS</option>
               <option value="none">{m.none}</option>
-            </select>
+            </Select>
           </label>
         </div>
         {text('login', m.login)}
@@ -110,11 +110,11 @@ export function MailSection({ language }: { language: Language }) {
         {error && <p role="alert" className="text-red-700 break-words">{t.errors[error.code]}{error.detail && `: ${error.detail}`}</p>}
         <p role="status" className="text-sm text-slate-600">{note}</p>
         <div className="flex flex-wrap gap-2">
-          <button className="button" disabled={busy}>{t.save}</button>
-          <button type="button" className="button-quiet" disabled={busy}
-            onClick={() => void run(async () => { await request('POST', '/api/mail/test', undefined, slow); return m.sent })}>{m.test}</button>
-          <button type="button" className="button-quiet" disabled={busy}
-            onClick={() => void run(async () => { setDraft(shown(await request<Mail>('DELETE', '/api/mail'))); return '' })}>{t.remove}</button>
+          <Button variant="primary" disabled={busy}>{t.save}</Button>
+          <Button type="button" disabled={busy}
+            onClick={() => void run(async () => { await request('POST', '/api/mail/test', undefined, slow); return m.sent })}>{m.test}</Button>
+          <Button type="button" disabled={busy}
+            onClick={() => void run(async () => { setDraft(shown(await request<Mail>('DELETE', '/api/mail'))); return '' })}>{t.remove}</Button>
         </div>
       </form>
     </section>

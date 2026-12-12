@@ -4,19 +4,21 @@ import {
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { useState, type ReactNode } from 'react'
 import { Tab } from './Layout'
+import { IconTrash } from '@tabler/icons-react'
 import { Link } from 'react-router'
 import { request, type Config, type Group, type LiveState, type Service, type Status } from './api'
 import { dragAccessibility, useDragItem, useDragSensors } from './Drag'
-import { GroupPanel, type Act } from './Groups'
-import { ChevronIcon, GearIcon } from './Icons'
+import { ConfirmButton, type Act } from './Groups'
+import { ChevronIcon } from './Icons'
 import { languages, type Language } from './i18n'
 import { ServiceGlow, ServiceName } from './ServiceArt'
 import { flat, moveService, named, placeOf, reordered, type Shelf } from './rules'
 import { StatusBadge, statusName } from './StatusBadge'
+import { Button, Select } from './Controls'
+import { EditableText } from './EditableText'
 
-type Props = { top?: ReactNode; language: Language; config: Config; live: LiveState; act: Act; reload: () => Promise<void>; onEdit: (s: Service) => void; onAdd: () => void }
+type Props = { top?: ReactNode; language: Language; config: Config; live: LiveState; act: Act; reload: () => Promise<void>; onAdd: () => void }
 
-const newGroup: Group = { id: 0, name: '', display: 'expanded', worseThan: 0 }
 const rows = 'divide-y divide-slate-200'
 const row = 'arted relative flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-3'
 const block = 'card'
@@ -43,12 +45,11 @@ const below = ({ active, over }: DragOverEvent) => {
 }
 
 /** Groups as blocks with their services, all ordered by dragging. */
-export function ServicesTab({ top, language, config, live, act, reload, onEdit, onAdd }: Props) {
+export function ServicesTab({ top, language, config, live, act, onAdd }: Props) {
   const t = languages[language]
   const sensors = useDragSensors()
   const [draft, setDraft] = useState<Shelf[]>()
   const [groupDraft, setGroupDraft] = useState<number[]>()
-  const [open, setOpen] = useState<number>() // the group being edited; 0 is the new one
   // Folding in the admin is a matter of this browser only.
   const [collapsed, setCollapsed] = useState<number[]>(() => JSON.parse(localStorage.getItem(folded) ?? '[]'))
 
@@ -100,26 +101,21 @@ export function ServicesTab({ top, language, config, live, act, reload, onEdit, 
           if (!service) return null
           const state = live.services.find((x) => x.id === id)
           const status = config.statuses.find((x) => x.id === state?.full) ?? noData
-          return <ServiceRow key={id} language={language} service={service} status={status} state={state} statuses={config.statuses} act={act} onEdit={onEdit} />
+          return <ServiceRow key={id} language={language} service={service} status={status} state={state} statuses={config.statuses} act={act} />
         })}
         {ids.length === 0 && <li className="px-3 py-3 text-sm text-slate-500">{t.dropHere}</li>}
       </ul>
     </SortableContext>
   )
 
-  const panel = (group: Group) => (
-    <GroupPanel language={language} group={group} statuses={config.statuses} act={act}
-      onClose={() => setOpen(undefined)} onSaved={() => { setOpen(undefined); void reload() }} />
-  )
   const loose = layout[0].ids
 
   return (
     <Tab title={t.tabs.services} action={<>
-      <button type="button" className="button-quiet" aria-expanded={open === 0} onClick={() => setOpen(open === 0 ? undefined : 0)}>{t.addGroup}</button>
-      <button type="button" className="button" onClick={onAdd}>{t.addService}</button>
+      <Button type="button" onClick={() => void act(() => request('POST', '/api/groups', { name: t.newGroup, display: 'expanded', worseThan: 0 }))}>{t.addGroup}</Button>
+      <Button variant="primary" type="button" onClick={onAdd}>{t.addService}</Button>
     </>}>
       {top}
-      {open === 0 && <div className={block}>{panel(newGroup)}</div>}
       {config.services.length === 0 && <p className="text-slate-500">{t.noServices}</p>}
       <DndContext sensors={sensors} collisionDetection={collide} accessibility={dragAccessibility(t)}
         // Only a dragged service gets a draft of the shelves; one left behind would hide later changes.
@@ -134,9 +130,8 @@ export function ServicesTab({ top, language, config, live, act, reload, onEdit, 
             if (!group) return null
             const ids = layout.find((s) => s.group === id)?.ids ?? []
             return (
-              <GroupBlock key={id} language={language} group={group} count={ids.length} shut={collapsed.includes(id)}
-                editing={open === id} onToggle={() => toggle(id)} onEdit={() => setOpen(open === id ? undefined : id)}>
-                {open === id && panel(group)}
+              <GroupBlock key={id} language={language} group={group} count={ids.length} shut={collapsed.includes(id)} statuses={config.statuses} act={act}
+                onToggle={() => toggle(id)}>
                 {!collapsed.includes(id) && rowsOf(ids)}
               </GroupBlock>
             )
@@ -157,30 +152,53 @@ function Loose({ title, children }: { title: string; children: React.ReactNode }
   )
 }
 
-function GroupBlock({ language, group, count, shut, editing, onToggle, onEdit, children }:
-  { language: Language; group: Group; count: number; shut: boolean; editing: boolean; onToggle: () => void; onEdit: () => void; children: React.ReactNode }) {
+function GroupBlock({ language, group, count, shut, statuses, act, onToggle, children }:
+  { language: Language; group: Group; count: number; shut: boolean; statuses: Status[]; act: Act; onToggle: () => void; children: React.ReactNode }) {
   const t = languages[language]
   const { setNodeRef, style, lifted, handle } = useDragItem(t, `g:${group.id}`, group.name)
+  const ranked = statuses.filter((s) => s.builtin !== 'nodata' && s.builtin !== 'maintenance')
+  // Every change goes to the server at once.
+  const put = (change: Partial<Group>) => void act(() => request('PUT', `/api/groups/${group.id}`, { ...group, ...change }))
+  function show(display: Group['display']) {
+    // "Operational" to start with: any trouble then opens the group.
+    const usual = ranked.find((s) => s.builtin === 'up') ?? ranked[0]
+    put({ display, worseThan: display === 'worse' ? group.worseThan || usual.id : 0 })
+  }
   return (
     <section ref={setNodeRef} style={style} className={`${block} ${lifted}`}>
-      <div className={`flex items-center gap-2 border-slate-200 px-3 py-2 ${shut && !editing ? '' : 'border-b'}`}>
+      <div className={`flex flex-wrap items-center gap-2 border-slate-200 px-3 py-2 ${shut ? '' : 'border-b'}`}>
         {handle}
-        <h2 className="min-w-0 flex-1 text-lg font-semibold">
-          <button type="button" className="flex w-full cursor-pointer items-center gap-2 text-left" aria-expanded={!shut} onClick={onToggle}>
-            <ChevronIcon open={!shut} />
-            <span className="min-w-0 break-words">{group.name}</span>
-            <span className="text-sm font-normal text-slate-500">{count}</span>
-          </button>
+        <h2 className="flex min-w-0 flex-1 items-center text-lg font-semibold">
+          <EditableText t={t} label={t.renameGroup} value={group.name} maxLength={80}
+            shown={(
+              <button type="button" className="flex min-w-0 cursor-pointer items-center gap-2 text-left" aria-expanded={!shut} onClick={onToggle}>
+                <ChevronIcon open={!shut} />
+                <span className="min-w-0 break-words">{group.name}</span>
+                <span className="text-sm font-normal text-slate-500">{count}</span>
+              </button>
+            )}
+            onSave={({ name }) => put({ name })} />
         </h2>
-        <button type="button" className="button-quiet" aria-expanded={editing} aria-label={`${t.settings}: ${group.name}`} onClick={onEdit}><GearIcon /></button>
+        <Select aria-label={t.groupDisplay} value={group.display} onChange={(e) => show(e.target.value as Group['display'])}>
+          <option value="expanded">{t.displays.expanded}</option>
+          <option value="collapsed">{t.displays.collapsed}</option>
+          <option value="worse">{t.displays.worse}</option>
+        </Select>
+        {group.display === 'worse' && (
+          <Select aria-label={t.worseThan} value={group.worseThan} onChange={(e) => put({ worseThan: Number(e.target.value) })}>
+            {ranked.map((s) => <option key={s.id} value={s.id}>{statusName(s, language)}</option>)}
+          </Select>
+        )}
+        <ConfirmButton t={t} label={t.remove} question={t.removeGroup} icon={<IconTrash aria-hidden="true" className="size-4" />}
+          onYes={() => void act(() => request('DELETE', `/api/groups/${group.id}`))} />
       </div>
       {children}
     </section>
   )
 }
 
-function ServiceRow({ language, service, status, state, statuses, act, onEdit }:
-  { language: Language; service: Service; status?: Status; state?: LiveState['services'][number]; statuses: Status[]; act: Act; onEdit: (s: Service) => void }) {
+function ServiceRow({ language, service, status, state, statuses, act }:
+  { language: Language; service: Service; status?: Status; state?: LiveState['services'][number]; statuses: Status[]; act: Act }) {
   const t = languages[language]
   const [open, setOpen] = useState(false)
   // With checks already passing there is no "data returned" moment to wait for.
@@ -201,18 +219,17 @@ function ServiceRow({ language, service, status, state, statuses, act, onEdit }:
           </div>
         )}
       </div>
-      <button type="button" className="button-quiet" aria-expanded={open} title={t.manual.title} onClick={() => setOpen(!open)}>
+      <Button className="ml-auto" type="button" aria-expanded={open} title={t.manual.title} onClick={() => setOpen(!open)}>
         <StatusBadge status={status} language={language} />
-      </button>
-      <button type="button" className="button-quiet ml-auto" aria-label={`${t.settings}: ${named(service, language)}`} onClick={() => onEdit(service)}><GearIcon /></button>
+      </Button>
       {open && (
         <div className="appear flex basis-full flex-wrap items-center gap-x-4 gap-y-2 text-sm">
           <label className="flex items-center gap-2">
             {t.manual.title}
-            <select className="input w-auto" value={service.manual ?? 0} onChange={(e) => set(Number(e.target.value), service.manual ? !!service.manualUntilData : true)}>
+            <Select value={service.manual ?? 0} onChange={(e) => set(Number(e.target.value), service.manual ? !!service.manualUntilData : true)}>
               <option value={0}>{t.manual.auto}</option>
               {statuses.filter((s) => s.builtin !== 'nodata').map((s) => <option key={s.id} value={s.id}>{statusName(s, language)}</option>)}
-            </select>
+            </Select>
           </label>
           {!!service.manual && !passing && (
             <label className="flex items-center gap-1.5">

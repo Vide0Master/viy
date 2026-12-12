@@ -1,4 +1,5 @@
-import { useId, useLayoutEffect, useRef, useState, type InputHTMLAttributes } from 'react'
+import { useId, useLayoutEffect, useRef, useState, type ComponentProps, type InputHTMLAttributes, type ReactNode } from 'react'
+import { Link } from 'react-router'
 import { fromLocalInput, hexToHsl, hslToHex, monthDays, toLocalInput } from './rules'
 import { tag } from './clock'
 
@@ -26,6 +27,45 @@ export function useMark<E extends HTMLElement>(chosen: string, deps: unknown[]) 
   return { box, mark }
 }
 
+const looks = { primary: 'button', quiet: 'button-quiet', remove: 'button-remove', danger: 'button-danger' }
+
+/**
+ * The one button. Size, font and spacing come from here; a caller adds only layout (`self-start`, `ml-auto`).
+ * `to` makes it a link to a route, `href` a plain link.
+ */
+export function Button({ variant = 'quiet', icon, to, href, className = '', children, ...rest }:
+  { variant?: keyof typeof looks; icon?: ReactNode; to?: string; href?: string; download?: boolean } & ComponentProps<'button'>) {
+  const cls = `${looks[variant]} inline-flex items-center justify-center gap-1.5 ${className}`.trim()
+  const inside = <>{icon}{children}</>
+  if (to) return <Link className={cls} to={to} onClick={rest.onClick as ComponentProps<typeof Link>['onClick']}>{inside}</Link>
+  if (href) return <a className={cls} href={href} {...(rest as ComponentProps<'a'>)}>{inside}</a>
+  return <button className={cls} {...rest}>{inside}</button>
+}
+
+/**
+ * A dropdown looks like a quiet button with an arrow on the right (the arrow is drawn by `select::picker-icon`, the menu by the
+ * rules in `index.css`). It is a native select, so keyboards and phones keep working. `w-full` in a form, nothing in a row of buttons. It does not shrink when pressed like a button: its menu is part of it and would shrink too.
+ */
+export function Select({ className = '', children, onMouseDown, onKeyDown, ...rest }: ComponentProps<'select'>) {
+  // The browser opens the menu above the list when there is no room below; the animation has to know, to rise and not fall.
+  const where = (e: { currentTarget: HTMLSelectElement }) => {
+    const s = e.currentTarget, r = s.getBoundingClientRect(), need = s.options.length * 36 + 16
+    if (r.bottom + need > window.innerHeight && r.top > window.innerHeight - r.bottom) s.dataset.up = ''
+    else delete s.dataset.up
+  }
+  return <select onMouseDown={(e) => { where(e); onMouseDown?.(e) }} onKeyDown={(e) => { where(e); onKeyDown?.(e) }} className={`button-quiet flex items-center gap-1.5 border-0 text-left active:!scale-100 ${className}`.trim()} {...rest}>{children}</select>
+}
+
+/** A lone icon on a 32 px square. "fill" has the quiet button's backing; "ghost" has none, as a pencil beside a text should. */
+export function IconButton({ icon, label, look = 'ghost', danger, className = '', ...rest }:
+  { icon: ReactNode; label: string; look?: 'fill' | 'ghost'; danger?: boolean } & ComponentProps<'button'>) {
+  const ghost = `grid size-8 shrink-0 cursor-pointer place-items-center rounded-full text-slate-500 transition ${danger ? 'hover:bg-red-600/12 hover:text-red-700' : 'hover:bg-slate-500/15 hover:text-accent-ink'}`
+  return <button type="button" className={`${look === 'fill' ? 'button-icon' : ghost} ${className}`.trim()} aria-label={label} title={label} {...rest}>{icon}</button>
+}
+
+/** What an item of a row of choices (`Segmented`) and a tab of the side panel share: the size and the font. */
+export const segmentItem = 'rounded-full px-3 py-1.5 text-sm font-medium whitespace-nowrap'
+
 export const markClass = 'tab-mark absolute top-0 left-0 rounded-full bg-accent shadow-sm'
 
 /** A choice of a few, all in sight. */
@@ -37,7 +77,7 @@ export function Segmented<T extends string>({ label, value, options, onChange }:
       <span ref={mark} aria-hidden="true" className={markClass} />
       {options.map(([v, text]) => (
         <button key={v} type="button" aria-pressed={v === value} onClick={() => onChange(v)}
-          className="relative cursor-pointer rounded-full px-3.5 py-1.5 text-sm font-medium whitespace-nowrap transition hover:bg-slate-500/10 aria-pressed:text-on-accent aria-pressed:hover:bg-transparent">{text}</button>
+          className={`relative cursor-pointer ${segmentItem} transition hover:bg-slate-500/10 aria-pressed:text-on-accent aria-pressed:hover:bg-transparent`}>{text}</button>
       ))}
     </div>
   )

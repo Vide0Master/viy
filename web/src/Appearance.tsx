@@ -1,4 +1,4 @@
-import { ColorField } from './Controls'
+import { ColorField, Button } from './Controls'
 import { useState, type FormEvent } from 'react'
 import { errorCode, imageUrl, request, type Appearance, type ErrorCode } from './api'
 import { languages, type Language } from './i18n'
@@ -50,7 +50,7 @@ export function AppearanceSection({ language, look, onSaved }: Props) {
             {a.accent}
             <ColorField label={a.accent} value={themeColors(draft.accent, false).accent} onChange={(accent) => set({ accent })} />
           </div>
-          {draft.accent && <button type="button" className="button-quiet" onClick={() => set({ accent: '' })}>{a.defaultAccent}</button>}
+          {draft.accent && <Button type="button" onClick={() => set({ accent: '' })}>{a.defaultAccent}</Button>}
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
           {[false, true].map((dark) => {
@@ -75,7 +75,7 @@ export function AppearanceSection({ language, look, onSaved }: Props) {
         </div>
         {error && <p role="alert" className="text-red-700">{t.errors[error]}</p>}
         <div className="flex flex-wrap items-center gap-3">
-          <button className="button">{t.save}</button>
+          <Button variant="primary">{t.save}</Button>
           {saved && <span role="status" className="text-green-700">{a.saved}</span>}
         </div>
       </form>

@@ -8,7 +8,7 @@ import { fly } from './transitions'
 export type Pictured = { id: number; logo?: string; logoDark?: string }
 
 // With only a dark one, the light theme has none.
-function Logo({ service: { id, logo, logoDark }, className, onLoad }:
+export function Logo({ service: { id, logo, logoDark }, className, onLoad }:
   { service: Pictured; className: string; onLoad?: (picture: HTMLImageElement, themes: string[]) => void }) {
   return (
     <>

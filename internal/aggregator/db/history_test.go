@@ -274,3 +274,14 @@ func TestEventsAreFoundByIndex(t *testing.T) {
 		t.Fatal(text)
 	}
 }
+
+func TestServiceViewDays(t *testing.T) {
+	d := temp(t)
+	s := Service{Name: "s", Rule: "all", View: "days"}
+	if err := d.SaveService(ctx, &s); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := d.Services(ctx); got[0].View != "days" {
+		t.Fatal(got[0].View)
+	}
+}

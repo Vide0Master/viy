@@ -3,6 +3,7 @@ import { errorCode, request, type ErrorCode, type Telegram } from './api'
 import { languages, type Language } from './i18n'
 import { bindCommand } from './rules'
 import { tag } from './clock'
+import { Button, Select } from './Controls'
 
 const languageNames: Record<Language, string> = { en: 'English', uk: 'Українська', ru: 'Русский' }
 
@@ -62,7 +63,7 @@ export function Notifications({ language }: { language: Language }) {
           <label htmlFor="bot-token" className="font-medium">{a.token}</label>
           <div className="flex flex-wrap gap-2">
             <input id="bot-token" name="token" type="password" className="input min-w-0 flex-1 font-mono" required autoComplete="off" />
-            <button className="button" disabled={busy}>{t.save}</button>
+            <Button variant="primary" disabled={busy}>{t.save}</Button>
           </div>
           <span className="text-sm text-slate-500">{a.tokenHint}</span>
         </form>
@@ -84,11 +85,11 @@ export function Notifications({ language }: { language: Language }) {
               <div className="text-sm text-slate-500">{t.adminChat.hint}</div>
             </div>
             <div className="flex flex-wrap gap-2">
-              <button className="button-quiet" disabled={busy} onClick={() => void send('POST', '/api/telegram/admin/bind')}>{view.admin ? a.bindAnother : t.adminChat.bind}</button>
+              <Button disabled={busy} onClick={() => void send('POST', '/api/telegram/admin/bind')}>{view.admin ? a.bindAnother : t.adminChat.bind}</Button>
               {view.admin && (
                 <>
-                  <button className="button-quiet" disabled={busy} onClick={() => void send('POST', '/api/telegram/admin/test')}>{a.test}</button>
-                  <button className="button-quiet" disabled={busy} onClick={() => void send('DELETE', '/api/telegram/admin')}>{t.adminChat.unbind}</button>
+                  <Button disabled={busy} onClick={() => void send('POST', '/api/telegram/admin/test')}>{a.test}</Button>
+                  <Button disabled={busy} onClick={() => void send('DELETE', '/api/telegram/admin')}>{t.adminChat.unbind}</Button>
                 </>
               )}
             </div>
@@ -96,30 +97,30 @@ export function Notifications({ language }: { language: Language }) {
           </div>
           <label className="flex flex-wrap items-center gap-2">
             <span className="font-medium">{a.messageLanguage}</span>
-            <select className="rounded-xl border border-slate-300 px-2 py-1 text-sm" value={view.language} disabled={busy}
+            <Select value={view.language} disabled={busy}
               onChange={(e) => void send('PUT', '/api/telegram/language', { language: e.target.value })}>
               {Object.entries(languageNames).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
-            </select>
+            </Select>
           </label>
           {view.code && !view.forAdmin && <BindCode language={language} view={view} />}
           <div className="flex flex-wrap gap-2">
-            <button className="button" disabled={busy} onClick={() => void send('POST', '/api/telegram/bind')}>
+            <Button variant="primary" disabled={busy} onClick={() => void send('POST', '/api/telegram/bind')}>
               {view.chat ? a.bindAnother : a.bind}
-            </button>
+            </Button>
             {view.chat && (
               <>
-                <button className="button-quiet" disabled={busy} onClick={() => void send('POST', '/api/telegram/test')}>{a.test}</button>
-                <button className="button-quiet" disabled={busy} onClick={() => void send('DELETE', '/api/telegram/chat')}>{a.unbind}</button>
+                <Button disabled={busy} onClick={() => void send('POST', '/api/telegram/test')}>{a.test}</Button>
+                <Button disabled={busy} onClick={() => void send('DELETE', '/api/telegram/chat')}>{a.unbind}</Button>
               </>
             )}
             {deleting ? (
               <span className="flex flex-wrap items-center gap-2">
                 <span className="text-sm">{a.deleteAsk}</span>
-                <button className="button-danger" onClick={() => { setDeleting(false); void send('DELETE', '/api/telegram/token') }}>{t.removeYes}</button>
-                <button className="button-quiet" onClick={() => setDeleting(false)}>{t.cancel}</button>
+                <Button variant="danger" onClick={() => { setDeleting(false); void send('DELETE', '/api/telegram/token') }}>{t.removeYes}</Button>
+                <Button onClick={() => setDeleting(false)}>{t.cancel}</Button>
               </span>
             ) : (
-              <button className="button-quiet" onClick={() => setDeleting(true)}>{a.deleteToken}</button>
+              <Button onClick={() => setDeleting(true)}>{a.deleteToken}</Button>
             )}
           </div>
         </>
